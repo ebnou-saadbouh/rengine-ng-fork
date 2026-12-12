@@ -478,3 +478,18 @@ ENGINE_DISPLAY_NAMES = [
 
 # Engine names for internal use
 ENGINE_NAMES = [engine[0] for engine in ENGINE_DISPLAY_NAMES]
+
+
+# ======================================================================
+# ASM fork configuration (EPSS / KEV enrichment & triage)
+# ======================================================================
+# FIRST EPSS public API - https://www.first.org/epss/api
+EPSS_API_URL = 'https://api.first.org/data/v1/epss'
+EPSS_BATCH_SIZE = 100            # CVEs per EPSS request
+EPSS_HIGH_THRESHOLD = 0.5        # EPSS >= this is considered "high" for tiering
+
+# CISA KEV catalog - https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+CISA_KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'
+
+# Shared HTTP timeout (seconds) for ASM external lookups.
+ASM_HTTP_TIMEOUT = 30

@@ -41,6 +41,11 @@ from reNgine.tasks.vulnerability import (
     s3scanner,
     vulnerability_scan,
 )
+# ASM fork tasks
+from reNgine.tasks.asm_enrichment import (
+    refresh_kev_catalog,
+    enrich_vulnerabilities,
+)
 
 # Export all tasks
 __all__ = [
@@ -48,6 +53,7 @@ __all__ = [
     'dalfox_xss_scan', 
     'dir_file_fuzz',
     'dorking',
+    'enrich_vulnerabilities',
     'fetch_url',
     'geo_localize',
     'h8mail',
@@ -67,6 +73,7 @@ __all__ = [
     'query_ip_history',
     'query_reverse_whois', 
     'query_whois',
+    'refresh_kev_catalog',
     'remove_duplicate_endpoints',
     'report',
     'run_cmseek',
