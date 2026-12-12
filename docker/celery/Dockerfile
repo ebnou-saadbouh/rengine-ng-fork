@@ -109,7 +109,15 @@ RUN mkdir -p $TOOLPATH/.github && \
 
 
 # Download Go packages
-RUN ARCH=$(dpkg --print-architecture) \
+# ASM fork: GOFLAGS/GOMEMLIMIT are exported INSIDE this RUN only (not as ENV),
+# so they cap memory pressure during the build but do NOT constrain the
+# compiled tools (nuclei, subfinder...) at runtime. This prevents systemd-oomd
+# (userspace OOM, triggers on PSI/swap pressure, not real OOM) from killing the
+# heavy compile of nuclei/amass/cgo go-sqlite3. -p=1 serializes compilation;
+# GOMEMLIMIT makes the Go linker GC harder to keep RSS down. Robust on
+# pressure-sensitive hosts (incl. the internal server); slower to build.
+RUN export GOFLAGS="-p=1" GOMEMLIMIT="2GiB" \
+    && ARCH=$(dpkg --print-architecture) \
     && if [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; then \
         GOARCH=$ARCH go install -v github.com/jaeles-project/gospider@v1.1.6 \
         && GOARCH=$ARCH go install -ldflags="-s -w" -v github.com/tomnomnom/gf@dcd4c361f9f5ba302294ed38b8ce278e8ba69006 \
