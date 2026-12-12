@@ -142,7 +142,8 @@ ENV PYTHONUNBUFFERED=1
 ENV PATH="${PATH}:${BINPATH}"
 
 # Install python tools
-RUN python3.10 -m pip install pipx && pipx ensurepath && printf "poetry\n\
+# ASM fork: pin Poetry (>=1.8 for `package-mode`); see web/Dockerfile note.
+RUN python3.10 -m pip install pipx && pipx ensurepath && printf "poetry==1.8.5\n\
     watchdog\n\
     https://github.com/aboul3la/Sublist3r/archive/refs/tags/1.1.zip\n\
     https://github.com/laramies/theHarvester/archive/refs/tags/4.6.0.zip\n\

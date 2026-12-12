@@ -26,8 +26,11 @@ ENV PATH=/home/$USERNAME/.local/bin:${PATH}
 
 COPY --chown=$USERNAME:$USERNAME ./pyproject.toml /home/$USERNAME/pyproject.toml
 WORKDIR /home/$USERNAME
+# ASM fork: pin Poetry to a known-good version that supports `package-mode`
+# (>=1.8). Unpinned installs could backtrack to an ancient Poetry (1.0.x) on a
+# flaky/mirrored network, which rejects pyproject.toml and breaks the build.
 RUN echo 'PATH="$HOME/.local/bin:${PATH}"' >> $HOME/.bashrc && \
-    pip install pipx && pipx install poetry && poetry install
+    pip install pipx && pipx install 'poetry==1.8.5' && poetry install
 
 EXPOSE 8000
 USER $USERNAME
