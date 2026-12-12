@@ -853,6 +853,23 @@ class Vulnerability(models.Model):
 	request = models.TextField(blank=True, null=True)
 	response = models.TextField(blank=True, null=True)
 	is_llm_used = models.BooleanField(null=True, blank=True, default=False)
+
+	# === ASM fork additions: EPSS / KEV enrichment & risk-based triage ===
+	# Populated by the post-scan enrichment task (reNgine.tasks.asm_enrichment).
+	# EPSS = FIRST exploit-prediction score (probability of exploitation in next 30 days).
+	epss_score = models.FloatField(null=True, blank=True, default=None)
+	epss_percentile = models.FloatField(null=True, blank=True, default=None)
+	# KEV = CISA Known Exploited Vulnerabilities (evidence of active exploitation).
+	is_kev = models.BooleanField(default=False)
+	kev_date_added = models.DateField(null=True, blank=True)
+	# Exposure of the affected asset, used as the volume filter in triage.
+	exposure = models.CharField(max_length=20, null=True, blank=True)  # internet | internal | unknown
+	# Triage tier (lower = more urgent): 1=KEV, 2=high-EPSS & exposed, 3=remaining, 4=info/non-exposed.
+	priority_tier = models.IntegerField(null=True, blank=True)
+	priority_reason = models.CharField(max_length=500, null=True, blank=True)
+	enrichment_date = models.DateTimeField(null=True, blank=True)
+	# === end ASM fork additions ===
+
 	# used for subscans
 	vuln_subscan_ids = models.ManyToManyField('SubScan', related_name='vuln_subscan_ids', blank=True)
 
@@ -1205,3 +1222,101 @@ class S3Bucket(models.Model):
 	num_objects = models.IntegerField(default=0)
 	size = models.IntegerField(default=0)
 
+
+
+# ======================================================================
+# ASM fork additions: scan-to-scan diffing and KEV catalog cache
+# ----------------------------------------------------------------------
+# Kept in a clearly delimited block at the end of the file so that
+# upstream (rengine-ng) updates to the models above rarely conflict.
+# ======================================================================
+
+# Triage priority tiers (lower value = higher urgency).
+PRIORITY_TIER_KEV = 1          # Actively exploited (CISA KEV) -> top priority, regardless of EPSS.
+PRIORITY_TIER_EXPLOITABLE = 2  # High EPSS AND internet-exposed asset.
+PRIORITY_TIER_STANDARD = 3     # Everything else with a real severity.
+PRIORITY_TIER_LOW = 4          # Informational or non-exposed.
+
+PRIORITY_TIER_CHOICES = (
+	(PRIORITY_TIER_KEV, 'KEV - actively exploited'),
+	(PRIORITY_TIER_EXPLOITABLE, 'Likely exploitable & exposed'),
+	(PRIORITY_TIER_STANDARD, 'Standard'),
+	(PRIORITY_TIER_LOW, 'Low / non-exposed'),
+)
+
+
+class ScanDiff(models.Model):
+	"""Snapshot of what changed between two scans of the same domain.
+
+	Built by the post-scan diff task by comparing the current ScanHistory
+	with the most recent previous completed scan of the same Domain.
+	The *_detail JSONFields store the actual items; the counters are kept
+	denormalized for fast dashboard/alert rendering.
+	"""
+	id = models.AutoField(primary_key=True)
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='scan_diffs')
+	current_scan = models.ForeignKey(
+		ScanHistory, on_delete=models.CASCADE, related_name='diff_as_current')
+	previous_scan = models.ForeignKey(
+		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True,
+		related_name='diff_as_previous')
+	created_at = models.DateTimeField(default=timezone.now)
+
+	# Vulnerability deltas
+	vulns_added = models.IntegerField(default=0)
+	vulns_removed = models.IntegerField(default=0)
+	vulns_unchanged = models.IntegerField(default=0)
+	# Highest-priority new finding in this diff (1=KEV ... 4=low); null if none added.
+	max_new_priority_tier = models.IntegerField(null=True, blank=True)
+
+	# Port / asset deltas
+	ports_opened = models.IntegerField(default=0)
+	ports_closed = models.IntegerField(default=0)
+	subdomains_added = models.IntegerField(default=0)
+	subdomains_removed = models.IntegerField(default=0)
+
+	# Detailed payloads (lists of dicts) for drill-down and export.
+	vulns_added_detail = models.JSONField(default=list, blank=True)
+	vulns_removed_detail = models.JSONField(default=list, blank=True)
+	ports_detail = models.JSONField(default=dict, blank=True)
+	subdomains_detail = models.JSONField(default=dict, blank=True)
+
+	# Alerting bookkeeping
+	notified = models.BooleanField(default=False)
+
+	class Meta:
+		ordering = ['-created_at']
+
+	def __str__(self):
+		return f'Diff {self.domain} | scan {self.current_scan_id} vs {self.previous_scan_id}'
+
+	def has_changes(self):
+		return any([
+			self.vulns_added, self.vulns_removed,
+			self.ports_opened, self.ports_closed,
+			self.subdomains_added, self.subdomains_removed,
+		])
+
+
+class KevCatalog(models.Model):
+	"""Local cache of the CISA Known Exploited Vulnerabilities catalog.
+
+	Refreshed periodically by a Celery beat task so enrichment can test KEV
+	membership with a single local lookup instead of calling CISA per CVE.
+	"""
+	id = models.AutoField(primary_key=True)
+	cve_id = models.CharField(max_length=50, unique=True, db_index=True)
+	vulnerability_name = models.CharField(max_length=1000, null=True, blank=True)
+	vendor_project = models.CharField(max_length=500, null=True, blank=True)
+	product = models.CharField(max_length=500, null=True, blank=True)
+	date_added = models.DateField(null=True, blank=True)
+	due_date = models.DateField(null=True, blank=True)
+	known_ransomware_use = models.CharField(max_length=50, null=True, blank=True)
+	notes = models.TextField(null=True, blank=True)
+	fetched_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		verbose_name_plural = 'KEV catalog entries'
+
+	def __str__(self):
+		return self.cve_id
