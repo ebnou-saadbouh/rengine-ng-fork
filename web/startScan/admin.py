@@ -56,6 +56,7 @@ class ScanDiffAdmin(admin.ModelAdmin):
 	readonly_fields = (
 		'vulns_added_detail', 'vulns_removed_detail',
 		'ports_detail', 'subdomains_detail',
+		'ai_digest', 'ai_digest_at',
 	)
 
 

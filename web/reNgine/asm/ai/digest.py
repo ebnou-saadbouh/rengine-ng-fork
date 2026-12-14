@@ -98,3 +98,43 @@ def build_diff_digest(scan_diff_id=None, provider=None):
     result['facts'] = facts
     result['scan_diff_id'] = diff.id
     return result
+
+
+def is_notable(diff):
+    """True if the diff has something worth a digest/alert: new vulns, new open
+    ports, or new subdomains."""
+    return bool(
+        (diff.vulns_added or 0) > 0
+        or (diff.ports_opened or 0) > 0
+        or (diff.subdomains_added or 0) > 0
+    )
+
+
+def generate_and_store_digest(scan_diff_id, provider=None, only_if_notable=True):
+    """Generate the AI digest for a ScanDiff and store it on the row.
+
+    By default only runs when the diff is notable (avoids calling the LLM for
+    'nothing changed'). Returns the client result dict (with 'stored': bool).
+    Fail-soft: always returns a dict, never raises.
+    """
+    from django.utils import timezone
+    from startScan.models import ScanDiff
+
+    diff = ScanDiff.objects.filter(pk=scan_diff_id).first()
+    if diff is None:
+        return {'status': False, 'text': '', 'error': 'ScanDiff not found', 'stored': False}
+
+    if only_if_notable and not is_notable(diff):
+        logger.info('ASM digest skipped for diff %s (nothing notable)', diff.id)
+        return {'status': True, 'text': '', 'error': None, 'stored': False,
+                'skipped': 'not notable', 'scan_diff_id': diff.id}
+
+    result = build_diff_digest(scan_diff_id=diff.id, provider=provider)
+    if result.get('status') and result.get('text'):
+        diff.ai_digest = result['text']
+        diff.ai_digest_at = timezone.now()
+        diff.save(update_fields=['ai_digest', 'ai_digest_at'])
+        result['stored'] = True
+    else:
+        result['stored'] = False
+    return result

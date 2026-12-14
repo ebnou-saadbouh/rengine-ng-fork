@@ -1281,6 +1281,10 @@ class ScanDiff(models.Model):
 	ports_detail = models.JSONField(default=dict, blank=True)
 	subdomains_detail = models.JSONField(default=dict, blank=True)
 
+	# AI digest generated from this diff (stored so it is not recomputed).
+	ai_digest = models.TextField(null=True, blank=True)
+	ai_digest_at = models.DateTimeField(null=True, blank=True)
+
 	# Alerting bookkeeping
 	notified = models.BooleanField(default=False)
 

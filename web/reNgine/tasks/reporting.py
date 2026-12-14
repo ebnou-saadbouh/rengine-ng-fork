@@ -79,9 +79,16 @@ def report(ctx=None, description=None):
             logger.error(f'ASM enrichment failed for scan {scan_id}: {e}')
         try:
             from reNgine.asm.diff import build_diff
-            build_diff(scan_id)
+            diff = build_diff(scan_id)
         except Exception as e:
+            diff = None
             logger.error(f'ASM scan diff failed for scan {scan_id}: {e}')
+        try:
+            from reNgine.asm.ai.digest import generate_and_store_digest
+            if diff is not None:
+                generate_and_store_digest(diff.id)
+        except Exception as e:
+            logger.error(f'ASM digest failed for scan {scan_id}: {e}')
     # === end ASM fork ===
 
     # Send scan status notif
