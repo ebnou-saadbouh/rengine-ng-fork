@@ -17,16 +17,31 @@ logger = logging.getLogger(__name__)
 
 
 def get_known_subdomains(domain_id):
-    """Return the sorted, de-duplicated list of subdomain names ever found
-    for this domain (its inventory)."""
+    """Return the sorted, de-duplicated list of real subdomain names ever found
+    for this domain (its inventory).
+
+    Only names that actually belong to the domain are kept (the apex itself or
+    a '*.apex' subdomain). This drops IP addresses and stray entries that some
+    discovery tools store as Subdomain rows, which reNgine's import step would
+    reject anyway.
+    """
     from startScan.models import Subdomain
-    return sorted(set(
+    from targetApp.models import Domain
+
+    apex = (Domain.objects.get(pk=domain_id).name or '').strip().lower().rstrip('.')
+    names = (
         Subdomain.objects
         .filter(target_domain_id=domain_id)
         .exclude(name__isnull=True)
         .exclude(name='')
         .values_list('name', flat=True)
-    ))
+    )
+    out = set()
+    for n in names:
+        nn = (n or '').strip().lower().rstrip('.')
+        if nn == apex or nn.endswith('.' + apex):
+            out.add(nn)
+    return sorted(out)
 
 
 def launch_monitoring_scan(domain_id, engine_id, initiated_by_id=None):
