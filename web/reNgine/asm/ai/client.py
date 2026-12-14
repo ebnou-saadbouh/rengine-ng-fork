@@ -7,13 +7,16 @@ errors are returned, never raised, so an AI hiccup never breaks a scan.
 """
 
 import logging
+import os
 
 import requests
 
 logger = logging.getLogger(__name__)
 
-# Local models can be slow to load on first call; keep a generous timeout.
-DEFAULT_TIMEOUT = 180
+# Local models (CPU, no GPU) can be slow to load and generate, especially large
+# ones. The digest is a background task, so a generous timeout is fine. Tunable
+# via the ASM_AI_TIMEOUT environment variable (seconds).
+DEFAULT_TIMEOUT = int(os.environ.get('ASM_AI_TIMEOUT', '600'))
 
 
 def get_provider(provider=None):
