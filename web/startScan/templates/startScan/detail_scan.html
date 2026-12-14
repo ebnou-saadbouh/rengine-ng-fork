@@ -1593,7 +1593,7 @@ $(document).ready(function() {
 				// ASM fork: triage priority (1=KEV, 2=Exploitable, 3=Standard, 4=Low) + EPSS
 				"render": function ( data, type, row ) {
 					var label, badge;
-					switch (data) {
+					switch (parseInt(data, 10)) {
 						case 1: label = 'KEV'; badge = 'critical'; break;
 						case 2: label = 'Exploitable'; badge = 'danger'; break;
 						case 3: label = 'Standard'; badge = 'warning'; break;
