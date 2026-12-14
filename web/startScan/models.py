@@ -1320,3 +1320,48 @@ class KevCatalog(models.Model):
 
 	def __str__(self):
 		return self.cve_id
+
+
+# === ASM fork: scope guardrail ===
+class ScopePolicy(models.Model):
+	"""Per-project scope enforcement.
+
+	When strict_mode is on, a scan whose target is not covered by an active
+	ScopeRule of the project is blocked before it starts. Default off, so the
+	operator's own assets are never hindered.
+	"""
+	id = models.AutoField(primary_key=True)
+	project = models.OneToOneField(
+		'dashboard.Project', on_delete=models.CASCADE, related_name='scope_policy')
+	strict_mode = models.BooleanField(default=False)
+	updated_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		verbose_name_plural = 'Scope policies'
+
+	def __str__(self):
+		return f'ScopePolicy(project={self.project_id}, strict={self.strict_mode})'
+
+
+class ScopeRule(models.Model):
+	"""An authorized target pattern for a project (scope allowlist entry).
+
+	`pattern` is matched against the scanned domain name: an exact host
+	('bpm.mr'), a wildcard ('*.bpm.mr'), or a bare domain which also covers its
+	subdomains. `mandate_reference` records the written authorization (contract
+	number, date, ...).
+	"""
+	id = models.AutoField(primary_key=True)
+	project = models.ForeignKey(
+		'dashboard.Project', on_delete=models.CASCADE, related_name='scope_rules')
+	pattern = models.CharField(max_length=300)
+	mandate_reference = models.CharField(max_length=500, null=True, blank=True)
+	is_active = models.BooleanField(default=True)
+	created_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		unique_together = ('project', 'pattern')
+
+	def __str__(self):
+		return f'{self.pattern} (project {self.project_id})'
+# === end ASM fork ===

@@ -98,6 +98,24 @@ def initiate_scan(
                 initiated_by_id=initiated_by_id,
             )
         scan = ScanHistory.objects.get(pk=scan_history_id)
+
+        # === ASM fork: scope guardrail — block out-of-scope targets ===
+        try:
+            from reNgine.asm.scope import is_scan_allowed
+            scope_allowed, scope_reason = is_scan_allowed(domain)
+        except Exception as e:
+            scope_allowed, scope_reason = True, f'scope check skipped (error: {e})'
+        if not scope_allowed:
+            logger.error(f'Scan {scan_history_id} blocked by scope guardrail: {scope_reason}')
+            scan.scan_status = FAILED_TASK
+            scan.error_message = f'Blocked by scope guardrail: {scope_reason}'
+            scan.stop_scan_date = timezone.now()
+            scan.save()
+            send_scan_notif.delay(
+                scan_history_id, subscan_id=None, engine_id=engine_id, status='FAILED')
+            return {'success': False, 'error': scope_reason}
+        # === end ASM fork ===
+
         scan.scan_status = RUNNING_TASK
 
         scan.scan_type = engine
