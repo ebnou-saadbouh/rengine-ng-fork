@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 TIER_LABEL = {
     1: 'KEV/exploité activement',
-    2: 'Exploitable',
+    2: 'Exploitabilité élevée (non KEV)',
     3: 'Standard',
     4: 'Faible',
 }
@@ -32,6 +32,9 @@ SYSTEM_PROMPT = (
     "- Priorise selon : KEV (exploité activement) > EPSS élevé > sévérité, et "
     "l'exposition Internet. Si un PoC/exploit public est signalé, présente-le comme "
     "un facteur d'URGENCE DE CORRECTION.\n"
+    "- N'affirme qu'une vuln est 'exploitée activement' / 'activement exploitée' QUE "
+    "si 'KEV oui' est indiqué pour elle. Si 'KEV non', ne la décris JAMAIS comme "
+    "exploitée : dis au plus qu'elle est 'à corriger en priorité'.\n"
     "- Si la couverture a chuté (moins d'actifs trouvés qu'avant), signale que "
     "c'est probablement un changement de configuration de scan, PAS une vraie "
     "remédiation.\n"
