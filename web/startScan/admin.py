@@ -42,4 +42,22 @@ class ScopeRuleAdmin(admin.ModelAdmin):
 
 admin.site.register(ScopePolicy, ScopePolicyAdmin)
 admin.site.register(ScopeRule, ScopeRuleAdmin)
+
+
+class ScanDiffAdmin(admin.ModelAdmin):
+	list_display = (
+		'domain', 'current_scan', 'previous_scan', 'created_at',
+		'vulns_added', 'vulns_removed', 'max_new_priority_tier',
+		'ports_opened', 'ports_closed',
+		'subdomains_added', 'subdomains_removed', 'notified',
+	)
+	list_filter = ('notified', 'domain')
+	date_hierarchy = 'created_at'
+	readonly_fields = (
+		'vulns_added_detail', 'vulns_removed_detail',
+		'ports_detail', 'subdomains_detail',
+	)
+
+
+admin.site.register(ScanDiff, ScanDiffAdmin)
 # === end ASM fork ===
