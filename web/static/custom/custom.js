@@ -2706,6 +2706,26 @@ function render_vuln_offcanvas(vuln){
 	body += `<p><b>URL: </b><a href="${vuln.http_url}" target="_blank">${vuln.http_url}</a></p>`;
 	body += `<p><b>Severity: </b>${vuln.severity}<br><b>Type: </b>${vuln.type.toUpperCase()}<br><b>Source: </b> ${vuln.source.toUpperCase()}</p>`;
 
+	// === ASM fork: prioritization detail (EPSS / KEV / CVSS / exposure / tier) ===
+	var asm_tierMap = {1:['KEV','critical'],2:['Exploitable','danger'],3:['Standard','warning'],4:['Low','soft-secondary']};
+	var asm_t = parseInt(vuln.priority_tier, 10);
+	var asm_tierInfo = asm_tierMap[asm_t];
+	var asm_tierBadge = asm_tierInfo ? `<span class="badge badge-${asm_tierInfo[1]}">${asm_tierInfo[0]}</span>` : `<span class="text-muted">Not analyzed</span>`;
+	var asm_reason = vuln.priority_reason ? ` <small class="text-muted">(${vuln.priority_reason})</small>` : '';
+	var asm_epss = (vuln.epss_score !== null && vuln.epss_score !== undefined) ? `${(vuln.epss_score*100).toFixed(1)}%` : '<span class="text-muted">N/A (no CVE)</span>';
+	var asm_kev = vuln.is_kev ? `<span class="badge badge-critical">YES</span>` + (vuln.kev_date_added ? ` <small class="text-muted">since ${vuln.kev_date_added}</small>` : '') : '<span class="text-muted">No</span>';
+	var asm_cvss = (vuln.cvss_score !== null && vuln.cvss_score !== undefined && vuln.cvss_score > 0) ? vuln.cvss_score : '<span class="text-muted">N/A</span>';
+	var asm_exposure = vuln.exposure ? vuln.exposure : '<span class="text-muted">unknown</span>';
+	body += `<div class="card border mt-2 mb-2"><div class="card-body py-2">
+		<h5 class="mt-0 mb-2">Prioritization (ASM)</h5>
+		<p class="mb-1"><b>Priority: </b>${asm_tierBadge}${asm_reason}</p>
+		<p class="mb-1"><b>EPSS: </b>${asm_epss}</p>
+		<p class="mb-1"><b>CISA KEV: </b>${asm_kev}</p>
+		<p class="mb-1"><b>CVSS score: </b>${asm_cvss}</p>
+		<p class="mb-0"><b>Exposure: </b>${asm_exposure}</p>
+	</div></div>`;
+	// === end ASM fork ===
+
 	if (vuln.description) {
 		// Sanitize with DOMPurify before inserting into the DOM
 		body += `<div class="accordion custom-accordion mt-2">
