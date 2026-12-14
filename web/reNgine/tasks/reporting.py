@@ -66,6 +66,17 @@ def report(ctx=None, description=None):
     scan.stop_scan_date = timezone.now()
     scan.save()
 
+    # === ASM fork: scan-to-scan diff ===
+    # On a successful FULL scan (not a subscan), compare with the previous
+    # successful scan of the same domain. Fails soft: never breaks the report.
+    if not subscan and status == SUCCESS_TASK:
+        try:
+            from reNgine.asm.diff import build_diff
+            build_diff(scan_id)
+        except Exception as e:
+            logger.error(f'ASM scan diff failed for scan {scan_id}: {e}')
+    # === end ASM fork ===
+
     # Send scan status notif
     send_scan_notif.delay(
         scan_history_id=scan_id,

@@ -45,12 +45,14 @@ from reNgine.tasks.vulnerability import (
 from reNgine.tasks.asm_enrichment import (
     refresh_kev_catalog,
     enrich_vulnerabilities,
+    build_scan_diff,
 )
 
 # Export all tasks
 __all__ = [
+    'build_scan_diff',
     'crlfuzz_scan',
-    'dalfox_xss_scan', 
+    'dalfox_xss_scan',
     'dir_file_fuzz',
     'dorking',
     'enrich_vulnerabilities',
