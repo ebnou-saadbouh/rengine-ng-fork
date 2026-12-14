@@ -1365,3 +1365,37 @@ class ScopeRule(models.Model):
 	def __str__(self):
 		return f'{self.pattern} (project {self.project_id})'
 # === end ASM fork ===
+
+
+# === ASM fork: AI provider registry ===
+class AIProvider(models.Model):
+	"""A configurable LLM endpoint for the ASM AI layer.
+
+	Any OpenAI-compatible endpoint works by setting base_url + api_key + model:
+	  - OpenAI      -> https://api.openai.com/v1
+	  - Anthropic   -> https://api.anthropic.com/v1
+	  - OpenRouter  -> https://openrouter.ai/api/v1  (Claude, Gemini, ...)
+	  - Ollama (local) -> http://ollama:11434/v1     (no api_key needed)
+
+	The ASM AI features pick the provider flagged is_default (and is_active),
+	falling back to the first active one. Kept separate from reNgine's own LLM
+	config so the core LLM features stay untouched.
+	"""
+	id = models.AutoField(primary_key=True)
+	name = models.CharField(max_length=100, unique=True)
+	base_url = models.CharField(max_length=500, default='http://ollama:11434/v1')
+	api_key = models.CharField(max_length=500, null=True, blank=True)
+	model = models.CharField(max_length=200)
+	is_active = models.BooleanField(default=True)
+	is_default = models.BooleanField(default=False)
+	max_tokens = models.IntegerField(default=1024)
+	temperature = models.FloatField(default=0.3)
+	created_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		ordering = ['-is_default', 'name']
+
+	def __str__(self):
+		flag = ' [default]' if self.is_default else ''
+		return f'{self.name} ({self.model}){flag}'
+# === end ASM fork ===

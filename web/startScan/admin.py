@@ -60,4 +60,14 @@ class ScanDiffAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ScanDiff, ScanDiffAdmin)
+
+
+class AIProviderAdmin(admin.ModelAdmin):
+	list_display = ('name', 'model', 'base_url', 'is_active', 'is_default', 'created_at')
+	list_filter = ('is_active', 'is_default')
+	list_editable = ('is_active', 'is_default')
+	search_fields = ('name', 'model', 'base_url')
+
+
+admin.site.register(AIProvider, AIProviderAdmin)
 # === end ASM fork ===
