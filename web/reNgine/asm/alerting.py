@@ -36,6 +36,33 @@ def build_alert_message(diff):
     return '\n'.join(lines)
 
 
+def send_email_alert(subject, body):
+    """Send the alert by email via Django's SMTP backend.
+
+    No-op (not an error) when EMAIL_HOST or ASM_ALERT_EMAIL_RECIPIENTS are not
+    configured in the environment. Fail-soft.
+    """
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    recipients = getattr(settings, 'ASM_ALERT_EMAIL_RECIPIENTS', []) or []
+    if not recipients or not getattr(settings, 'EMAIL_HOST', ''):
+        return {'sent': False, 'reason': 'email not configured'}
+    try:
+        send_mail(
+            subject=f'[ASM] {subject}',
+            message=body,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+            recipient_list=recipients,
+            fail_silently=False,
+        )
+        logger.info('ASM email alert sent to %s', recipients)
+        return {'sent': True, 'recipients': recipients}
+    except Exception as e:
+        logger.error('ASM email alert failed: %s', e)
+        return {'sent': False, 'reason': f'error: {e}'}
+
+
 def send_alert_for_diff(scan_diff_id, force=False):
     """Send a notification for a notable diff, once. Returns a small status dict.
 
@@ -56,13 +83,22 @@ def send_alert_for_diff(scan_diff_id, force=False):
     domain = diff.domain.name if diff.domain_id else ''
     title = f'ASM — changements détectés sur {domain}'
     message = build_alert_message(diff)
+
+    channels = []
+    # Native reNgine channels (Discord/Slack/Telegram/Lark); no-op if unset.
     try:
         send_notif.delay(message, scan_history_id=diff.current_scan_id, title=title)
+        channels.append('native')
     except Exception as e:
-        logger.error('ASM alert send failed for diff %s: %s', diff.id, e)
-        return {'sent': False, 'reason': f'error: {e}'}
+        logger.error('ASM alert (native) failed for diff %s: %s', diff.id, e)
+    # Email channel; no-op if SMTP/recipients unset.
+    if send_email_alert(title, message).get('sent'):
+        channels.append('email')
+
+    if not channels:
+        return {'sent': False, 'reason': 'no channel delivered'}
 
     diff.notified = True
     diff.save(update_fields=['notified'])
-    logger.info('ASM alert sent for diff %s (%s)', diff.id, domain)
-    return {'sent': True, 'title': title}
+    logger.info('ASM alert sent for diff %s (%s) via %s', diff.id, domain, channels)
+    return {'sent': True, 'channels': channels, 'title': title}

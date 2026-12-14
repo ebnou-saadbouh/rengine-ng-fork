@@ -51,6 +51,21 @@ DEFAULT_RETRIES = env.int('DEFAULT_RETRIES', default=1)
 DEFAULT_THREADS = env.int('DEFAULT_THREADS', default=30)
 DEFAULT_GET_LLM_REPORT = env.bool('DEFAULT_GET_LLM_REPORT', default=True)
 
+# === ASM fork: email alerting (SMTP) ===
+# All read from the environment (.env) so credentials stay out of the code.
+# Email alerts are sent only when EMAIL_HOST and ASM_ALERT_EMAIL_RECIPIENTS are set.
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=20)
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='rengine-asm@localhost')
+ASM_ALERT_EMAIL_RECIPIENTS = env.list('ASM_ALERT_EMAIL_RECIPIENTS', default=[])
+# === end ASM fork ===
+
 # Globals
 ALLOWED_HOSTS = ['*']
 SECRET_KEY = first_run(SECRET_FILE, BASE_DIR)
