@@ -24,3 +24,22 @@ admin.site.register(CountryISO)
 admin.site.register(Command)
 admin.site.register(LLMVulnerabilityReport)
 admin.site.register(S3Bucket)
+
+# === ASM fork: scope guardrail admin ===
+class ScopePolicyAdmin(admin.ModelAdmin):
+	list_display = ('project', 'strict_mode', 'updated_at')
+	list_filter = ('strict_mode',)
+	list_editable = ('strict_mode',)
+	search_fields = ('project__name',)
+
+
+class ScopeRuleAdmin(admin.ModelAdmin):
+	list_display = ('pattern', 'project', 'is_active', 'mandate_reference', 'created_at')
+	list_filter = ('is_active', 'project')
+	list_editable = ('is_active',)
+	search_fields = ('pattern', 'mandate_reference', 'project__name')
+
+
+admin.site.register(ScopePolicy, ScopePolicyAdmin)
+admin.site.register(ScopeRule, ScopeRuleAdmin)
+# === end ASM fork ===
