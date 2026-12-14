@@ -89,6 +89,12 @@ def report(ctx=None, description=None):
                 generate_and_store_digest(diff.id)
         except Exception as e:
             logger.error(f'ASM digest failed for scan {scan_id}: {e}')
+        try:
+            from reNgine.asm.alerting import send_alert_for_diff
+            if diff is not None:
+                send_alert_for_diff(diff.id)
+        except Exception as e:
+            logger.error(f'ASM alert failed for scan {scan_id}: {e}')
     # === end ASM fork ===
 
     # Send scan status notif
