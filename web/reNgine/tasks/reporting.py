@@ -66,10 +66,17 @@ def report(ctx=None, description=None):
     scan.stop_scan_date = timezone.now()
     scan.save()
 
-    # === ASM fork: scan-to-scan diff ===
-    # On a successful FULL scan (not a subscan), compare with the previous
-    # successful scan of the same domain. Fails soft: never breaks the report.
+    # === ASM fork: enrichment + scan-to-scan diff ===
+    # On a successful FULL scan (not a subscan): first enrich the scan's
+    # vulnerabilities (EPSS/KEV/priority), then compare with the previous
+    # successful scan of the same domain. Enrichment runs before the diff so the
+    # diff carries priority info. Each step fails soft: never breaks the report.
     if not subscan and status == SUCCESS_TASK:
+        try:
+            from reNgine.asm.enrichment import enrich_scan
+            enrich_scan(scan_id)
+        except Exception as e:
+            logger.error(f'ASM enrichment failed for scan {scan_id}: {e}')
         try:
             from reNgine.asm.diff import build_diff
             build_diff(scan_id)
