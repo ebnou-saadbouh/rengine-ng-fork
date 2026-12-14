@@ -2716,14 +2716,20 @@ function render_vuln_offcanvas(vuln){
 	var asm_kev = vuln.is_kev ? `<span class="badge badge-critical">YES</span>` + (vuln.kev_date_added ? ` <small class="text-muted">since ${vuln.kev_date_added}</small>` : '') : '<span class="text-muted">No</span>';
 	var asm_cvss = (vuln.cvss_score !== null && vuln.cvss_score !== undefined && vuln.cvss_score > 0) ? vuln.cvss_score : '<span class="text-muted">N/A</span>';
 	var asm_exposure = vuln.exposure ? vuln.exposure : '<span class="text-muted">unknown</span>';
-	body += `<div class="card border mt-2 mb-2"><div class="card-body py-2">
-		<h5 class="mt-0 mb-2">Prioritization (ASM)</h5>
+	body += `<div class="accordion custom-accordion mt-2">
+		<h5 class="m-0 position-relative">
+		<a class="custom-accordion-title text-reset d-block" data-bs-toggle="collapse" href="#asm_prioritization" aria-expanded="true" aria-controls="asm_prioritization">
+		Prioritization (ASM) <i class="mdi mdi-chevron-down accordion-arrow"></i>
+		</a>
+		</h5>
+		<div id="asm_prioritization" class="collapse show mt-2">
 		<p class="mb-1"><b>Priority: </b>${asm_tierBadge}${asm_reason}</p>
 		<p class="mb-1"><b>EPSS: </b>${asm_epss}</p>
 		<p class="mb-1"><b>CISA KEV: </b>${asm_kev}</p>
 		<p class="mb-1"><b>CVSS score: </b>${asm_cvss}</p>
 		<p class="mb-0"><b>Exposure: </b>${asm_exposure}</p>
-	</div></div>`;
+		</div>
+	</div>`;
 	// === end ASM fork ===
 
 	if (vuln.description) {
