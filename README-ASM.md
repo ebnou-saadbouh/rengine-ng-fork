@@ -1,0 +1,188 @@
+# Fork ASM de reNgine-ng
+
+Extension **ASM (Attack Surface Management)** de reNgine-ng, orientée
+**surveillance défensive** : découverte, priorisation et suivi de la surface
+d'attaque, **sous contrôle humain**. L'IA **découvre, résume et priorise** ;
+elle **n'exploite jamais**. La correction se fait via les outils internes
+(gestion de patchs / vulnérabilités).
+
+- **Dépôt** : `ebnou-saadbouh/rengine-ng-fork`
+- **Branche** : `main-asm`
+- **Base** : reNgine-ng v2.2.1
+
+---
+
+## 1. Principe d'architecture
+
+Tout le code ASM est **isolé** et **n'altère pas le cœur de reNgine** :
+
+- Code métier dans **`web/reNgine/asm/`**.
+- Ajouts au cœur uniquement via de **petits hooks « fail-soft »** (si l'ASM
+  plante, le scan continue) et des **migrations additives**.
+- Tout changement dans un fichier cœur est encadré par des blocs
+  `# === ASM fork ===` … `# === end ASM fork ===`.
+
+Objectif : maintenance facile, pas de conflit avec les mises à jour reNgine.
+
+---
+
+## 2. Le pipeline automatique
+
+À chaque **scan réussi** (hook dans `web/reNgine/tasks/reporting.py`) :
+
+```
+Scan terminé
+  → Enrichissement   (EPSS / KEV / exposition / priorité)      reNgine/asm/enrichment.py
+  → Diff             (vs scan précédent réussi du domaine)      reNgine/asm/diff.py
+  → Digest IA        (si changement notable)                    reNgine/asm/ai/digest.py
+  → Alerte           (si changement notable : natif + email)    reNgine/asm/alerting.py
+```
+
+« Changement notable » = nouvelle(s) vuln(s), nouveau(x) port(s) ouvert(s) ou
+nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
+
+---
+
+## 3. Features
+
+### 3.1 Enrichissement & triage
+- **EPSS** (FIRST), **KEV** (CISA), **exposition** (internet / interne / inconnu).
+- **Triage = méthode CISA SSVC** (`reNgine/asm/triage.py`) : paliers
+  **1 = KEV**, **2 = Exploitable**, **3 = Standard**, **4 = Faible**.
+- Fichiers : `enrichment.py`, `triage.py`, `exposure.py`.
+- Visible dans l'onglet Vulnerabilities (colonne **Priority**) et le panneau de
+  détail (« Priorisation (ASM) »).
+
+### 3.2 Diff temporel
+- Compare un scan au **précédent scan réussi** du même domaine.
+- Deltas : vulns, ports, sous-domaines ajoutés/retirés + palier max des
+  nouvelles vulns.
+- Modèle `ScanDiff` ; consultable dans `/admin/` → **Scan diffs**.
+
+### 3.3 Couche IA (multi-fournisseurs)
+- **Registre `AIProvider`** : ajoute des modèles **local (Ollama)** ou
+  **cloud (OpenAI, Anthropic/Claude, OpenRouter…)** via `/admin/` → **AI providers**.
+- **Client unique « compatible OpenAI »** (`reNgine/asm/ai/client.py`) : un seul
+  code pour tous les fournisseurs (il suffit de `base_url` + `api_key` + `model`).
+- **Digest IA** (`reNgine/asm/ai/digest.py`) : résume un diff et priorise, en
+  français. Défensif (jamais d'exploitation). Stocké sur `ScanDiff.ai_digest`.
+
+### 3.4 Couverture du monitoring
+- Problème : un scan passif ne redécouvre qu'une fraction des sous-domaines.
+- Solution : **re-scanner l'inventaire connu** au lieu de redécouvrir.
+  `reNgine/asm/monitoring.py` → `launch_monitoring_scan(domain_id, engine_id)`
+  injecte les sous-domaines connus comme `imported_subdomains`.
+- Moteur dédié **« ASM - Monitoring (inventory) »** (sans `subdomain_discovery`).
+
+### 3.5 Garde-fou périmètre (scope)
+- Bloque un scan **hors périmètre autorisé** en mode strict.
+- Modèles `ScopePolicy` (strict on/off) + `ScopeRule` (motif + référence du
+  mandat). `/admin/` → **Scope policies / Scope rules**.
+- `reNgine/asm/scope.py` ; hook dans `initiate_scan`. Anti-usurpation de suffixe.
+
+### 3.6 Alerting
+- Réutilise les notifications natives (Discord/Slack/Telegram/Lark) **+ email**.
+- `reNgine/asm/alerting.py` ; idempotent via `ScanDiff.notified`.
+
+---
+
+## 4. Configuration
+
+### 4.1 Fournisseur IA (obligatoire pour le digest)
+`/admin/` → **AI providers** → Add :
+
+| Champ | Exemple local | Exemple cloud |
+|---|---|---|
+| name | `Ollama-local` | `OpenRouter-Claude` |
+| base_url | `http://ollama:11434/v1` | `https://openrouter.ai/api/v1` |
+| api_key | *(vide)* | `sk-or-...` |
+| model | `llama3.2:3b` | `anthropic/claude-3.5-sonnet` |
+| is_active / is_default | ✅ / ✅ | ✅ / ✅ |
+
+Télécharger un modèle local : `docker compose -f docker/docker-compose.yml exec ollama ollama pull llama3.2:3b`
+
+### 4.2 Alerting — canaux natifs
+Configurer un webhook dans reNgine : **Settings → Notification**.
+
+### 4.3 Alerting — email (SMTP)
+À ajouter dans le `.env` (racine du projet) :
+```
+EMAIL_HOST=smtp.exemple.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=compte@exemple.com
+EMAIL_HOST_PASSWORD=mot_de_passe_application
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=rengine-asm@exemple.com
+ASM_ALERT_EMAIL_RECIPIENTS=toi@exemple.com,equipe@exemple.com
+```
+Secrets → restent dans `.env` (jamais commités).
+
+### 4.4 Garde-fou périmètre
+`/admin/` → **Scope rules** (ajouter motifs + référence mandat), puis
+**Scope policies** → cocher `strict_mode` pour le projet. Ne l'activer qu'une
+fois les règles saisies.
+
+---
+
+## 5. Utilisation
+
+### Lancer un scan de surveillance (sur l'inventaire connu)
+```bash
+docker compose -f docker/docker-compose.yml exec -T celery \
+  poetry run -C /home/rengine/rengine python3 manage.py shell -c "
+from scanEngine.models import EngineType
+from targetApp.models import Domain
+from django.contrib.auth.models import User
+from reNgine.asm.monitoring import launch_monitoring_scan
+e = EngineType.objects.get(engine_name='ASM - Monitoring (inventory)')
+d = Domain.objects.get(name='MON_DOMAINE')
+u = User.objects.filter(is_superuser=True).first()
+print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u else None))
+"
+```
+
+### Workflow recommandé
+- **Périodiquement** : un scan *full* (avec amass) → rafraîchit l'inventaire.
+- **Souvent** : « ASM - Monitoring (inventory) » → re-vérifie l'existant
+  (rapide, sans amass) → alimente diff + digest + alerte.
+
+---
+
+## 6. Interfaces admin (`/admin/` → section STARTSCAN)
+- **Scope policies / Scope rules** — garde-fou
+- **Scan diffs** — diffs + digest IA (`ai_digest`)
+- **AI providers** — modèles IA (local/cloud)
+
+---
+
+## 7. Migrations ASM
+| Migration | Contenu |
+|---|---|
+| `0069_asm_epss_kev_scandiff` | champs EPSS/KEV sur Vulnerability + `ScanDiff` + `KevCatalog` |
+| `0070_asm_scope_guardrail` | `ScopePolicy` + `ScopeRule` |
+| `0071_asm_ai_provider` | `AIProvider` |
+| `0072_asm_scandiff_ai_digest` | `ai_digest` / `ai_digest_at` sur `ScanDiff` |
+
+Appliquer : `… manage.py migrate startScan`
+
+---
+
+## 8. Exploitation / dépannage
+- Après un changement de **code cœur** (hook), **redémarrer celery** quand
+  **aucun scan ne tourne** (une tâche en cours n'est pas reprise après restart).
+- Après un changement **UI/statique**, `restart web` (+ `proxy` si 502) suffit.
+- **amass** (scan *full*) est lent/gourmand en RAM → réservé à la découverte
+  ponctuelle ; le monitoring utilise les moteurs ASM sans amass.
+
+---
+
+## 9. Backlog v2 (idées)
+- **Export** vers les 2 outils internes (patch mgmt + vuln mgmt). *(prioritaire)*
+- Signal **PoC/exploit public** par CVE (renforce le triage).
+- **Historique EPSS** + alerte quand une CVE connue devient plus exploitable.
+- Détection de **takeover** de sous-domaine.
+- Monitoring **TLS / certificats + logs CT** (crt.sh).
+- **Cycle de vie** des vulns (ouverte/corrigée/risque accepté).
+- **Monitoring récurrent planifié** (celery beat).
+- **Intégration UI** des features ASM (à décider après le choix d'interface).
+- Enrichir le **rapport PDF** natif avec les données ASM (priorité, diff, digest).
