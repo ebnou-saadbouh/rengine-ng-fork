@@ -10,7 +10,8 @@ Methodology (aligned with FIRST / CISA guidance):
 
 Tiers (see startScan.models):
     1 PRIORITY_TIER_KEV         - KEV, actively exploited
-    2 PRIORITY_TIER_EXPLOITABLE - high EPSS AND internet-exposed
+    2 PRIORITY_TIER_EXPLOITABLE - high EPSS, or High/Critical severity, while
+                                  internet-exposed
     3 PRIORITY_TIER_STANDARD    - real severity, everything else
     4 PRIORITY_TIER_LOW         - informational or non-exposed
 """
@@ -51,6 +52,17 @@ def compute_priority(is_kev, epss_score, severity, exposure):
         return (
             PRIORITY_TIER_EXPLOITABLE,
             f'High EPSS ({epss:.0%}) on an internet-exposed asset',
+        )
+
+    # 2b) High-impact finding that is internet-exposed -> elevate even without
+    #     EPSS/KEV data. Aligned with CISA SSVC (Exploitation -> Exposure ->
+    #     Technical Impact): a High/Critical finding reachable from the internet
+    #     warrants action regardless of available exploitation data.
+    if severity is not None and severity >= 3 and exposed:
+        sev_label = 'Critical' if severity >= 4 else 'High'
+        return (
+            PRIORITY_TIER_EXPLOITABLE,
+            f'{sev_label} severity on an internet-exposed asset',
         )
 
     # 4) Informational findings, or findings on non-exposed assets, deprioritized.
