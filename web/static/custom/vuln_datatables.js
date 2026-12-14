@@ -1,5 +1,6 @@
 const vuln_datatable_columns = [
 	{'data': 'id'},                    // Checkbox column
+	{'data': 'priority_tier'},         // ASM fork: triage priority (KEV/EPSS/CVSS)
 	{'data': 'source'},                // Source
 	{'data': 'type'},                  // Type
 	{'data': 'name'},                  // Title

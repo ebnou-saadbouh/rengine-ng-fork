@@ -3215,7 +3215,22 @@ class VulnerabilityViewSet(viewsets.ModelViewSet):
             qs = qs.filter(severity=severity)
         if subdomain_id:
             qs = qs.filter(subdomain__id=subdomain_id)
-        
+
+        # === ASM fork: triage filters (priority / KEV / min EPSS) ===
+        priority_tier = safe_int_cast(req.query_params.get('priority_tier'))
+        if priority_tier:
+            qs = qs.filter(priority_tier=priority_tier)
+        is_kev = req.query_params.get('is_kev')
+        if is_kev is not None and str(is_kev).lower() in ('1', 'true', 'yes'):
+            qs = qs.filter(is_kev=True)
+        epss_min = req.query_params.get('epss_min')
+        if epss_min is not None:
+            try:
+                qs = qs.filter(epss_score__gte=float(epss_min))
+            except (TypeError, ValueError):
+                pass
+        # === end ASM fork ===
+
         # Optimize queries with select_related and prefetch_related to avoid N+1 queries
         qs = qs.select_related(
             'subdomain',

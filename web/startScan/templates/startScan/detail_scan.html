@@ -1585,10 +1585,32 @@ $(document).ready(function() {
 						return group + ' (' + rows.count() + ' Vulnerabilities)';
 					}
 				},
-				"order": [[ get_datatable_col_index('cvss_score', vuln_datatable_columns), "desc" ]],
+				"order": [[ get_datatable_col_index('priority_tier', vuln_datatable_columns), "asc" ]],
 				"columns": vuln_datatable_columns,
 							"columnDefs": [
 			{ "orderable": false, "targets": [get_datatable_col_index('action', vuln_datatable_columns)]},
+			{
+				// ASM fork: triage priority (1=KEV, 2=Exploitable, 3=Standard, 4=Low) + EPSS
+				"render": function ( data, type, row ) {
+					var label, badge;
+					switch (data) {
+						case 1: label = 'KEV'; badge = 'critical'; break;
+						case 2: label = 'Exploitable'; badge = 'danger'; break;
+						case 3: label = 'Standard'; badge = 'warning'; break;
+						case 4: label = 'Low'; badge = 'soft-secondary'; break;
+						default: return '<span class="text-muted">&mdash;</span>';
+					}
+					var tip = row['priority_reason'] ? row['priority_reason'] : label;
+					var html = `<span class="badge badge-${badge}" data-toggle="tooltip" data-placement="top" title="${tip}">${label}</span>`;
+					if (row['epss_score'] !== null && row['epss_score'] !== undefined) {
+						var pct = (row['epss_score'] * 100).toFixed(1);
+						html += `<div class="mt-1"><small class="text-muted" data-toggle="tooltip" data-placement="top" title="EPSS: exploitation probability (30 days)">EPSS ${pct}%</small></div>`;
+					}
+					return html;
+				},
+				"searchable": false,
+				"targets": get_datatable_col_index('priority_tier', vuln_datatable_columns),
+			},
 			{
 				"targets": [
 					get_datatable_col_index('type', vuln_datatable_columns),
