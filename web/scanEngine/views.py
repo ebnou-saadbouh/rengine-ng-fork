@@ -295,7 +295,12 @@ def scope_settings(request):
     from django.utils import timezone
     from startScan.models import ScopePolicy, ScopeRule
 
+    from dashboard.utils import get_user_projects
     project = getattr(request, 'current_project', None)
+    if project is None and request.user.is_authenticated:
+        # Same fallback as the project_context processor (superusers are not in
+        # a project's users M2M, so request.current_project can be None here).
+        project = get_user_projects(request.user).first()
     if project is None:
         messages.error(request, "Aucun projet actif pour configurer le périmètre.")
         return http.HttpResponseRedirect(reverse('rengine_settings'))
