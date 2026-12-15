@@ -1,7 +1,9 @@
 """Scan-to-scan diff.
 
 At the end of a scan, compare the current scan with the most recent
-*successfully completed* scan of the same domain, and record the deltas
+*successfully completed* scan of the same domain AND the same scan engine
+(so a monitoring scan is diffed against the previous monitoring scan, not
+against a Full/Fast scan whose coverage differs), and record the deltas
 (vulnerabilities, ports, subdomains) into a ScanDiff row.
 
 The very first scan of a domain has no predecessor: we still create a
@@ -83,6 +85,10 @@ def build_diff(scan_history_id):
     previous = (
         ScanHistory.objects
         .filter(domain=current.domain, scan_status=SUCCESS_TASK)
+        # === ASM fork: compare only against the SAME engine, so a monitoring
+        # scan is diffed against the previous monitoring scan (not a Full/Fast
+        # one), avoiding noise from differing coverage. ===
+        .filter(scan_type=current.scan_type)
         .filter(start_scan_date__lt=current.start_scan_date)
         .exclude(pk=current.pk)
         .order_by('-start_scan_date')
