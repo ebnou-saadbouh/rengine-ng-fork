@@ -362,6 +362,40 @@ def start_scan_ui(request, slug, domain_id):
     return render(request, 'startScan/start_scan_ui.html', context)
 
 
+# === ASM fork: one-click monitoring scan over the known inventory ===
+@has_permission_decorator(PERM_INITATE_SCANS_SUBSCANS, redirect_url=FOUR_OH_FOUR_URL)
+def start_asm_monitoring(request, slug, domain_id):
+    """Launch an ASM monitoring scan: re-check the domain's known subdomain
+    inventory with the 'ASM - Monitoring (inventory)' engine, in one click.
+    Fail-soft: any error is reported as a message, never a 500."""
+    domain = get_object_or_404(Domain, id=domain_id)
+    if request.method != "POST":
+        return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
+    engine = (
+        EngineType.objects
+        .filter(engine_name__iexact='ASM - Monitoring (inventory)')
+        .first()
+    )
+    if not engine:
+        messages.add_message(
+            request, messages.ERROR,
+            "Moteur 'ASM - Monitoring (inventory)' introuvable. Créez-le d'abord dans Scan Engine.")
+        return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
+    try:
+        from reNgine.asm.monitoring import launch_monitoring_scan
+        res = launch_monitoring_scan(domain.id, engine.id, request.user.id)
+        messages.add_message(
+            request, messages.INFO,
+            f"Scan de surveillance ASM lancé pour {domain.name} "
+            f"({res['imported']} actifs connus réévalués).")
+    except Exception as e:
+        messages.add_message(
+            request, messages.ERROR,
+            f"Échec du lancement du scan de surveillance : {e}")
+    return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
+# === end ASM fork ===
+
+
 @has_permission_decorator(PERM_INITATE_SCANS_SUBSCANS, redirect_url=FOUR_OH_FOUR_URL)
 def start_multiple_scan(request, slug):
     # domain = get_object_or_404(Domain, id=host_id)

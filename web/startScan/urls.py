@@ -62,6 +62,12 @@ urlpatterns = [
         '<slug:slug>/target/start/<int:domain_id>',
         views.start_scan_ui,
         name='start_scan'),
+    # === ASM fork: one-click monitoring scan over known inventory ===
+    path(
+        '<slug:slug>/target/asm-monitoring/<int:domain_id>',
+        views.start_asm_monitoring,
+        name='start_asm_monitoring'),
+    # === end ASM fork ===
     path(
         '<slug:slug>/target/schedule/<int:host_id>',
         views.schedule_scan,

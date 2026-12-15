@@ -27,6 +27,20 @@ Target Summary
 
 {% block main_content %}
 <span aria-current="page" style="display: none">{{target.name}}</span>
+{% if user|can:'initiate_scans_subscans' %}
+<!-- === ASM fork: one-click monitoring scan === -->
+<div class="row mb-1">
+	<div class="col-12 text-end">
+		<form method="post" action="{% url 'start_asm_monitoring' current_project.slug target.id %}" class="d-inline">
+			{% csrf_token %}
+			<button type="submit" class="btn btn-primary btn-sm" title="Réévalue l'inventaire connu de ce domaine (ports, crawl, nuclei) sans re-découverte des sous-domaines">
+				<i class="fe-shield"></i>&nbsp;Scan de surveillance (ASM)
+			</button>
+		</form>
+	</div>
+</div>
+<!-- === end ASM fork === -->
+{% endif %}
 <div class="row">
 	<div class="col-12">
 		<div class="card">
