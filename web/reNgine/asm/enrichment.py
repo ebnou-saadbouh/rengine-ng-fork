@@ -38,6 +38,25 @@ def enrich_scan(scan_history_id):
         logger.info('ASM enrichment: no vulnerabilities for scan %s', scan_history_id)
         return 0
 
+    # === ASM fork: backfill structured CVE/CWE ids from the free-text fields
+    # (name/description/references) BEFORE enrichment, so EPSS/KEV and triage
+    # have identifiers even when the nuclei template stored the CVE only in the
+    # references. Re-read afterwards so the prefetch cache sees the new links. ===
+    try:
+        from reNgine.asm.cve_extract import extract_and_link
+        linked = sum(extract_and_link(v)[0] for v in vulns)
+        if linked:
+            logger.info('ASM enrichment: linked %d CVE(s) from text for scan %s',
+                        linked, scan_history_id)
+            vulns = list(
+                Vulnerability.objects
+                .filter(scan_history_id=scan_history_id)
+                .prefetch_related('cve_ids')
+            )
+    except Exception as e:
+        logger.warning('ASM CVE extraction step failed for scan %s: %s', scan_history_id, e)
+    # === end ASM fork ===
+
     # Collect every CVE across the scan for a single batched EPSS lookup.
     all_cves = set()
     vuln_cves = {}
