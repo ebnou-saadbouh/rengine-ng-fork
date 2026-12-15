@@ -284,6 +284,72 @@ def rengine_settings(request):
 
     return render(request, 'scanEngine/settings/rengine.html', context)
 
+
+# === ASM fork: scope policy settings page (per-project allowlist) ===
+@has_permission_decorator(PERM_MODIFY_SCAN_CONFIGURATIONS, redirect_url=FOUR_OH_FOUR_URL)
+def scope_settings(request):
+    """Manage the per-project scope allowlist (ScopePolicy + ScopeRule) from the
+    UI instead of the Django admin. Defensive guardrail: when strict mode is on,
+    a scan whose target is not covered by an active rule is blocked before it
+    starts. Fail-soft and project-scoped."""
+    from django.utils import timezone
+    from startScan.models import ScopePolicy, ScopeRule
+
+    project = getattr(request, 'current_project', None)
+    if project is None:
+        messages.error(request, "Aucun projet actif pour configurer le périmètre.")
+        return http.HttpResponseRedirect(reverse('rengine_settings'))
+
+    policy, _ = ScopePolicy.objects.get_or_create(project=project)
+
+    if request.method == "POST":
+        action = request.POST.get('action', '')
+
+        def _rule_id():
+            try:
+                return int(request.POST.get('rule_id', ''))
+            except (TypeError, ValueError):
+                return None
+
+        if action == 'save_policy':
+            policy.strict_mode = request.POST.get('strict_mode') == 'on'
+            policy.updated_at = timezone.now()
+            policy.save()
+            messages.info(request, "Politique de périmètre mise à jour.")
+        elif action == 'add_rule':
+            pattern = (request.POST.get('pattern') or '').strip()
+            mandate = (request.POST.get('mandate_reference') or '').strip()
+            if not pattern:
+                messages.error(request, "Le motif (pattern) ne peut pas être vide.")
+            else:
+                _, created = ScopeRule.objects.get_or_create(
+                    project=project, pattern=pattern,
+                    defaults={'mandate_reference': mandate, 'is_active': True})
+                if created:
+                    messages.info(request, f"Règle ajoutée : {pattern}")
+                else:
+                    messages.warning(request, f"La règle « {pattern} » existe déjà.")
+        elif action == 'toggle_rule':
+            r = ScopeRule.objects.filter(pk=_rule_id(), project=project).first()
+            if r:
+                r.is_active = not r.is_active
+                r.save()
+        elif action == 'delete_rule':
+            ScopeRule.objects.filter(pk=_rule_id(), project=project).delete()
+            messages.info(request, "Règle supprimée.")
+        return http.HttpResponseRedirect(reverse('scope_settings'))
+
+    context = {
+        'scope_project': project,
+        'scope_policy': policy,
+        'scope_rules': ScopeRule.objects.filter(project=project).order_by('-created_at'),
+        'settings_nav_active': 'active',
+        'settings_ul_show': 'show',
+    }
+    return render(request, 'scanEngine/settings/scope.html', context)
+# === end ASM fork ===
+
+
 @has_permission_decorator(PERM_MODIFY_SYSTEM_CONFIGURATIONS, redirect_url=FOUR_OH_FOUR_URL)
 def notification_settings(request):
     notification = Notification.objects.first()

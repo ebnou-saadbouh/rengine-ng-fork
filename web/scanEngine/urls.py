@@ -52,6 +52,12 @@ urlpatterns = [
         'rengine_settings',
         views.rengine_settings,
         name='rengine_settings'),
+    # === ASM fork: scope settings page ===
+    path(
+        'scope_settings',
+        views.scope_settings,
+        name='scope_settings'),
+    # === end ASM fork ===
     path(
         'report_settings',
         views.report_settings,

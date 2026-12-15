@@ -78,6 +78,9 @@
               {% if user|can:'modify_scan_configurations' %}
               <a href="{% url 'proxy_settings' %}" class="dropdown-item">Proxies</a>
               <a href="{% url 'tool_settings' %}" class="dropdown-item">Tool Settings</a>
+              <!-- === ASM fork === -->
+              <a href="{% url 'scope_settings' %}" class="dropdown-item">ASM — Périmètre (Scope)</a>
+              <!-- === end ASM fork === -->
               {% endif %}
               {% if user|can:'modify_system_configurations' %}
               <a href="{% url 'api_vault' %}" class="dropdown-item">API Vault</a>

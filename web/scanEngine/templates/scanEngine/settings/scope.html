@@ -1,0 +1,113 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load custom_filters %}
+{% block title %}
+ASM — Périmètre (Scope)
+{% endblock title %}
+
+{% block breadcrumb_title %}
+<li class="breadcrumb-item"><a href="#">Settings</a></li>
+<li class="breadcrumb-item active">ASM — Périmètre (Scope)</li>
+{% endblock breadcrumb_title %}
+
+{% block page_title %}
+ASM — Périmètre (Scope)
+{% endblock page_title %}
+
+{% block main_content %}
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title"><i class="fe-shield text-primary"></i> Politique de périmètre — projet « {{ scope_project.name }} »</h4>
+        <p class="text-muted font-13">
+          Garde-fou défensif. En <b>mode strict</b>, un scan dont la cible n'est couverte par
+          <b>aucune règle active</b> ci-dessous est <b>bloqué avant de démarrer</b>.
+          Désactivé par défaut (tes propres actifs ne sont jamais gênés).
+        </p>
+        <form method="post" action="{% url 'scope_settings' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_policy">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="strictModeSwitch" name="strict_mode" {% if scope_policy.strict_mode %}checked{% endif %}>
+            <label class="form-check-label" for="strictModeSwitch">Mode strict (bloquer les cibles hors périmètre)</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Règles de périmètre (allowlist)</h4>
+        <p class="text-muted font-13">
+          Un <b>motif</b> autorise une cible : hôte exact (<code>bpm.mr</code>), joker (<code>*.bpm.mr</code>),
+          ou domaine nu (couvre aussi ses sous-domaines). La <b>référence de mandat</b> trace
+          l'autorisation écrite (n° de contrat, date…).
+        </p>
+
+        <form method="post" action="{% url 'scope_settings' %}" class="row g-2 align-items-end mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_rule">
+          <div class="col-md-5">
+            <label class="form-label mb-0">Motif (pattern)</label>
+            <input type="text" name="pattern" class="form-control form-control-sm" placeholder="ex. *.bpm.mr" required>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label mb-0">Référence de mandat (optionnel)</label>
+            <input type="text" name="mandate_reference" class="form-control form-control-sm" placeholder="ex. Contrat #2026-014">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Ajouter</button>
+          </div>
+        </form>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-centered mb-0">
+            <thead>
+              <tr>
+                <th>Motif</th>
+                <th>Référence de mandat</th>
+                <th>Statut</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rule in scope_rules %}
+              <tr>
+                <td><code>{{ rule.pattern }}</code></td>
+                <td>{{ rule.mandate_reference|default:"—" }}</td>
+                <td>
+                  {% if rule.is_active %}<span class="badge bg-success">Active</span>
+                  {% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                </td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'scope_settings' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_rule">
+                    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">{% if rule.is_active %}Désactiver{% else %}Activer{% endif %}</button>
+                  </form>
+                  <form method="post" action="{% url 'scope_settings' %}" class="d-inline" onsubmit="return confirm('Supprimer cette règle ?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_rule">
+                    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+                  </form>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-muted text-center">Aucune règle. En mode strict, tous les scans seraient bloqués — ajoute au moins un motif.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock main_content %}
