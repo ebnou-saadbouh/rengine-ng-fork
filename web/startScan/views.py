@@ -243,6 +243,19 @@ def detail_scan(request, id, slug):
         last_scan = last_scans.order_by('-start_scan_date')[1]
         ctx['last_scan'] = last_scan
 
+    # === ASM fork: latest diff + AI digest for this scan (fail-soft) ===
+    try:
+        from startScan.models import ScanDiff
+        ctx['asm_diff'] = (
+            ScanDiff.objects
+            .filter(current_scan_id=id)
+            .order_by('-created_at')
+            .first()
+        )
+    except Exception:
+        ctx['asm_diff'] = None
+    # === end ASM fork ===
+
     return render(request, 'startScan/detail_scan.html', ctx)
 
 

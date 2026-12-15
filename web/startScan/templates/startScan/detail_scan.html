@@ -90,6 +90,11 @@ Scan Findings
 				<li class="nav-item">
 					<a class="nav-link" id="pills-visualisation-tab" data-bs-toggle="tab" aria-expanded="false" class="nav-link" href="#visualisation-tab">Visualization</a>
 				</li>
+				{% if asm_diff %}
+				<li class="nav-item">
+					<a class="nav-link" id="pills-asm-tab" data-bs-toggle="tab" aria-expanded="false" href="#asm-tab"><i class="fe-shield text-primary"></i>&nbsp;ASM</a>
+				</li>
+				{% endif %}
 			</ul>
 		</div>
 	</div>
@@ -918,6 +923,72 @@ Scan Findings
 			</div>
 		</div>
 	</div>
+	{% if asm_diff %}
+	<!-- === ASM fork: changes + AI digest === -->
+	<div class="tab-pane" id="asm-tab">
+		<div class="row">
+			<div class="col-12">
+				<div class="card">
+					<div class="card-body">
+						<h4 class="header-title mb-1"><i class="fe-shield text-primary"></i> ASM — Changements depuis le scan précédent</h4>
+						{% if asm_diff.previous_scan_id %}
+						<p class="text-muted font-13 mb-3">Scan #{{ asm_diff.current_scan_id }} comparé au scan #{{ asm_diff.previous_scan_id }} · {{ asm_diff.created_at|naturaltime }}</p>
+						{% else %}
+						<p class="text-muted font-13 mb-3">Scan de référence (aucun scan précédent à comparer).</p>
+						{% endif %}
+
+						<div class="row text-center">
+							<div class="col-md-4">
+								<div class="card bg-light mb-2"><div class="card-body p-2">
+									<h5 class="text-muted mb-1">Vulnérabilités</h5>
+									<span class="h4 text-danger">+{{ asm_diff.vulns_added }}</span>
+									<span class="text-muted">&nbsp;/&nbsp;-{{ asm_diff.vulns_removed }}</span>
+								</div></div>
+							</div>
+							<div class="col-md-4">
+								<div class="card bg-light mb-2"><div class="card-body p-2">
+									<h5 class="text-muted mb-1">Ports ouverts</h5>
+									<span class="h4 text-warning">+{{ asm_diff.ports_opened }}</span>
+									<span class="text-muted">&nbsp;/&nbsp;-{{ asm_diff.ports_closed }}</span>
+								</div></div>
+							</div>
+							<div class="col-md-4">
+								<div class="card bg-light mb-2"><div class="card-body p-2">
+									<h5 class="text-muted mb-1">Sous-domaines</h5>
+									<span class="h4 text-info">+{{ asm_diff.subdomains_added }}</span>
+									<span class="text-muted">&nbsp;/&nbsp;-{{ asm_diff.subdomains_removed }}</span>
+								</div></div>
+							</div>
+						</div>
+
+						<p class="mb-3">Priorité max parmi les nouvelles vulnérabilités :
+							{% if asm_diff.max_new_priority_tier == 1 %}<span class="badge bg-danger">KEV / exploité activement</span>
+							{% elif asm_diff.max_new_priority_tier == 2 %}<span class="badge bg-warning text-dark">Exploitabilité élevée</span>
+							{% elif asm_diff.max_new_priority_tier == 3 %}<span class="badge bg-info">Standard</span>
+							{% elif asm_diff.max_new_priority_tier == 4 %}<span class="badge bg-secondary">Faible</span>
+							{% else %}<span class="badge bg-secondary">aucune</span>{% endif %}
+						</p>
+
+						{% if asm_diff.ai_digest %}
+						<div class="card border mb-0">
+							<div class="card-header py-2">
+								<i class="fe-cpu"></i> Digest IA (défensif)
+								{% if asm_diff.ai_digest_at %}<span class="text-muted font-12 float-end">{{ asm_diff.ai_digest_at|naturaltime }}</span>{% endif %}
+							</div>
+							<div class="card-body">
+								<div style="white-space: pre-wrap;">{{ asm_diff.ai_digest }}</div>
+							</div>
+						</div>
+						{% else %}
+						<p class="text-muted font-13 mb-0">Pas encore de digest IA pour ce scan.</p>
+						{% endif %}
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<!-- === end ASM fork === -->
+	{% endif %}
 	<div class="tab-pane" id="subdomain-tab">
 		{% include 'base/_items/subdomain_tab_content.html' with detail_scan=True%}
 	</div>
