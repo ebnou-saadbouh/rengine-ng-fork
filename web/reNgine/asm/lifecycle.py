@@ -137,23 +137,33 @@ def update_lifecycle(scan_history_id):
             lc.updated_at = now
             lc.save()
 
-        # 2) Vulns absent from this scan -> coverage rule + flapping smoothing.
+        # 2) Vulns absent from this scan -> decay + coverage rule + smoothing.
         for k, lc in existing.items():
             if k in present_keys:
                 continue
-            # Only a covering engine (one that has already seen this vuln) may
-            # change its state. An engine that never saw it does not cover it.
-            if engine_id not in (lc.engines_seen or []):
+            orig_status = lc.status
+            orig_missing = lc.consecutive_missing or 0
+
+            # (a) Decay "new" -> "open": a later scan is running, so the vuln is
+            #     no longer brand-new. This is coverage-INDEPENDENT and safe (it
+            #     is not a "fixed" claim), so it applies to every engine.
+            if lc.status == VULN_STATUS_NEW and lc.first_seen_scan_id != scan.id:
+                lc.status = VULN_STATUS_OPEN
+
+            # (b) "Fixed" inference: only a COVERING engine (one that has already
+            #     seen this vuln) may count the absence toward "fixed".
+            covered = engine_id in (lc.engines_seen or [])
+            if covered and lc.status != VULN_STATUS_FIXED:
+                lc.consecutive_missing = (lc.consecutive_missing or 0) + 1
+                if lc.consecutive_missing >= FIX_CONFIRM_SCANS:
+                    lc.status = VULN_STATUS_FIXED
+                    summary['fixed'].append(k)
+            elif not covered:
                 summary['ignored_absent'] += 1
-                continue
-            if lc.status == VULN_STATUS_FIXED:
-                continue
-            lc.consecutive_missing = (lc.consecutive_missing or 0) + 1
-            if lc.consecutive_missing >= FIX_CONFIRM_SCANS:
-                lc.status = VULN_STATUS_FIXED
-                summary['fixed'].append(k)
-            lc.updated_at = now
-            lc.save()
+
+            if lc.status != orig_status or (lc.consecutive_missing or 0) != orig_missing:
+                lc.updated_at = now
+                lc.save()
 
         logger.info(
             'ASM lifecycle scan %s (domain %s, engine %s): +%d new, %d reappeared, '
