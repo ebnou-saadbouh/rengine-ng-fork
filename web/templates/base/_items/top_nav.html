@@ -40,6 +40,13 @@
               <i class="fe-alert-triangle me-1"></i> Vulnerabilities
             </a>
           </li>
+          <!-- === ASM fork === -->
+          <li class="nav-item dropdown">
+            <a class="nav-link arrow-none" href="{% url 'asm_register' current_project.slug %}">
+              <i class="fe-shield me-1"></i> ASM
+            </a>
+          </li>
+          <!-- === end ASM fork === -->
           <li class="nav-item dropdown {{recon_note_active}}">
             <a class="nav-link arrow-none" href="{% url 'list_note' current_project.slug %}">
               <i class="fe-check-square me-1"></i> To-do

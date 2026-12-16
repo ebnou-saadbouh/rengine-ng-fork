@@ -38,6 +38,11 @@ urlpatterns = [
     path(
         'scan/',
         include('startScan.urls')),
+    # === ASM fork: dedicated ASM UI section ===
+    path(
+        'asm/',
+        include('reNgine.asm.ui_urls')),
+    # === end ASM fork ===
     path(
         'recon_note/',
         include('recon_note.urls')),

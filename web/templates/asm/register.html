@@ -1,0 +1,108 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load humanize %}
+{% block title %}ASM — Registre des vulnérabilités{% endblock title %}
+
+{% block breadcrumb_title %}
+<li class="breadcrumb-item">ASM</li>
+<li class="breadcrumb-item active" aria-current="page">Registre des vulnérabilités</li>
+{% endblock breadcrumb_title %}
+
+{% block page_title %}ASM — Registre des vulnérabilités{% endblock page_title %}
+
+{% block main_content %}
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+
+        <p class="text-muted font-13 mb-2">
+          Source de vérité unique : <b>une ligne par vulnérabilité</b>, suivie dans le temps.
+          <span class="ms-1">Projet : <b>{{ project.name }}</b></span>
+        </p>
+
+        {# --- Filtres par état (chips) --- #}
+        <div class="btn-group btn-group-sm mb-3 flex-wrap" role="group">
+          {% with base="?status=" tail="" %}
+          <a href="?status=todo{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'todo' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             À traiter <span class="badge bg-light text-dark ms-1">{{ counts.todo }}</span></a>
+          <a href="?status=new{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'new' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Nouvelles <span class="badge bg-light text-dark ms-1">{{ counts.new }}</span></a>
+          <a href="?status=reappeared{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'reappeared' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Réapparues <span class="badge bg-light text-dark ms-1">{{ counts.reappeared }}</span></a>
+          <a href="?status=fixed{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'fixed' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Corrigées <span class="badge bg-light text-dark ms-1">{{ counts.fixed }}</span></a>
+          <a href="?status=all{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Toutes <span class="badge bg-light text-dark ms-1">{{ counts.all }}</span></a>
+          {% endwith %}
+        </div>
+
+        {# --- Recherche + priorité --- #}
+        <form method="get" class="row g-2 align-items-end mb-3">
+          <input type="hidden" name="status" value="{{ f_status }}">
+          <div class="col-md-5">
+            <label class="form-label mb-0 font-12">Recherche</label>
+            <input type="text" name="q" value="{{ f_q }}" class="form-control form-control-sm" placeholder="nom, sous-domaine, template…">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label mb-0 font-12">Priorité</label>
+            <select name="tier" class="form-select form-select-sm">
+              <option value="" {% if not f_tier %}selected{% endif %}>Toutes</option>
+              <option value="1" {% if f_tier == '1' %}selected{% endif %}>1 — KEV</option>
+              <option value="2" {% if f_tier == '2' %}selected{% endif %}>2 — Exploitabilité élevée</option>
+              <option value="3" {% if f_tier == '3' %}selected{% endif %}>3 — Standard</option>
+              <option value="4" {% if f_tier == '4' %}selected{% endif %}>4 — Faible</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Filtrer</button>
+          </div>
+        </form>
+
+        <p class="text-muted font-12">{{ shown }} vulnérabilité(s) affichée(s).</p>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-centered table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Priorité</th>
+                <th>État</th>
+                <th>Vulnérabilité</th>
+                <th>Sous-domaine</th>
+                <th>Sévérité</th>
+                <th class="text-center">Vue</th>
+                <th>Dernière vérif.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+              <tr>
+                <td><span class="badge bg-{{ row.tier_class }}">{{ row.tier_label }}</span></td>
+                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span></td>
+                <td>{{ row.obj.name|default:row.obj.vuln_key|truncatechars:70 }}</td>
+                <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}</code></td>
+                <td>{{ row.severity_label }}</td>
+                <td class="text-center">{{ row.obj.times_seen }}×</td>
+                <td class="font-12">
+                  {% if row.obj.last_seen_date %}{{ row.obj.last_seen_date|naturaltime }}{% else %}—{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="7" class="text-center text-muted">
+                Aucune vulnérabilité pour ce filtre. (Le registre se remplit à la fin de chaque scan.)
+              </td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock main_content %}
