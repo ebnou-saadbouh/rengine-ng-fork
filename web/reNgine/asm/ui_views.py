@@ -22,6 +22,10 @@ STATUS_CLASS = {'new': 'primary', 'open': 'info',
                 'fixed': 'success', 'reappeared': 'warning'}
 SEVERITY_LABEL = {-1: 'Inconnue', 0: 'Info', 1: 'Faible',
                   2: 'Moyenne', 3: 'Élevée', 4: 'Critique'}
+DISPOSITION_LABEL = {'remediate': 'À corriger', 'false_positive': 'Faux positif',
+                     'risk_accepted': 'Risque accepté', 'wont_fix': 'Ne pas corriger'}
+DISPOSITION_CLASS = {'remediate': 'light', 'false_positive': 'secondary',
+                     'risk_accepted': 'warning', 'wont_fix': 'secondary'}
 
 
 def _current_project(request):
@@ -41,7 +45,8 @@ def _current_project(request):
 def asm_register(request, slug):
     """The central screen: one row per logical vulnerability (the cahier),
     with filters (to-do / new / reappeared / fixed / all), tier and search."""
-    from startScan.models import VulnerabilityLifecycle, VULN_STATUS_FIXED
+    from startScan.models import (VulnerabilityLifecycle, VULN_STATUS_FIXED,
+                                   DISPOSITION_REMEDIATE)
 
     project = _current_project(request)
     base = VulnerabilityLifecycle.objects.filter(domain__project=project) \
@@ -53,10 +58,13 @@ def asm_register(request, slug):
 
     rows = base
     if status == 'todo':
-        rows = rows.exclude(status=VULN_STATUS_FIXED)
+        # Actionable: not fixed AND still to remediate (no human disposition).
+        rows = rows.exclude(status=VULN_STATUS_FIXED).filter(disposition=DISPOSITION_REMEDIATE)
+    elif status == 'treated':
+        rows = rows.exclude(disposition=DISPOSITION_REMEDIATE)
     elif status in ('new', 'open', 'fixed', 'reappeared'):
         rows = rows.filter(status=status)
-    # 'all' -> no status filter
+    # 'all' -> no filter
 
     if tier.isdigit():
         rows = rows.filter(priority_tier=int(tier))
@@ -78,13 +86,17 @@ def asm_register(request, slug):
             'status_label': STATUS_LABEL.get(r.status, r.status),
             'status_class': STATUS_CLASS.get(r.status, 'secondary'),
             'severity_label': SEVERITY_LABEL.get(r.severity, '—'),
+            'disposition_label': DISPOSITION_LABEL.get(r.disposition, r.disposition),
+            'disposition_class': DISPOSITION_CLASS.get(r.disposition, 'secondary'),
+            'is_treated': r.disposition != DISPOSITION_REMEDIATE,
         })
 
     counts = {
-        'todo': base.exclude(status=VULN_STATUS_FIXED).count(),
+        'todo': base.exclude(status=VULN_STATUS_FIXED).filter(disposition=DISPOSITION_REMEDIATE).count(),
         'new': base.filter(status='new').count(),
         'reappeared': base.filter(status='reappeared').count(),
         'fixed': base.filter(status='fixed').count(),
+        'treated': base.exclude(disposition=DISPOSITION_REMEDIATE).count(),
         'all': base.count(),
     }
 
@@ -107,7 +119,7 @@ def asm_vuln_detail(request, slug, lc_id):
     lifecycle history."""
     from django.shortcuts import get_object_or_404
     from scanEngine.models import EngineType
-    from startScan.models import VulnerabilityLifecycle
+    from startScan.models import VulnerabilityLifecycle, DISPOSITION_CHOICES
 
     project = _current_project(request)
     lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id)
@@ -138,6 +150,41 @@ def asm_vuln_detail(request, slug, lc_id):
         'cves': cves,
         'cwes': cwes,
         'references_text': references_text,
+        'disposition_label': DISPOSITION_LABEL.get(lc.disposition, lc.disposition),
+        'disposition_class': DISPOSITION_CLASS.get(lc.disposition, 'secondary'),
+        'disposition_choices': DISPOSITION_CHOICES,
         'asm_register_active': 'active',
     }
     return render(request, 'asm/vuln_detail.html', ctx)
+
+
+@login_required
+def asm_set_disposition(request, slug, lc_id):
+    """Record a HUMAN risk disposition on a register row (false positive /
+    risk accepted / won't fix / remediate), with a mandatory justification for
+    anything other than 'remediate'. Never automatic — a person decides."""
+    from django.contrib import messages
+    from django.shortcuts import get_object_or_404, redirect
+    from django.utils import timezone
+    from django.utils.dateparse import parse_date
+    from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
+                                   DISPOSITION_REMEDIATE)
+
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id)
+    if request.method == 'POST':
+        disp = request.POST.get('disposition', DISPOSITION_REMEDIATE)
+        if disp not in {k for k, _ in DISPOSITION_CHOICES}:
+            disp = DISPOSITION_REMEDIATE
+        reason = (request.POST.get('disposition_reason') or '').strip()
+        if disp != DISPOSITION_REMEDIATE and not reason:
+            messages.error(request, "Une justification est obligatoire pour traiter une vulnérabilité.")
+        else:
+            lc.disposition = disp
+            lc.disposition_reason = reason or None
+            lc.disposition_by = request.user if request.user.is_authenticated else None
+            lc.disposition_at = timezone.now()
+            lc.review_date = parse_date(request.POST.get('review_date') or '') or None
+            lc.updated_at = timezone.now()
+            lc.save()
+            messages.info(request, "Disposition enregistrée.")
+    return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)

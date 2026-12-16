@@ -36,6 +36,9 @@
           <a href="?status=fixed{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'fixed' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              Corrigées <span class="badge bg-light text-dark ms-1">{{ counts.fixed }}</span></a>
+          <a href="?status=treated{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'treated' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Traitées <span class="badge bg-light text-dark ms-1">{{ counts.treated }}</span></a>
           <a href="?status=all{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              Toutes <span class="badge bg-light text-dark ms-1">{{ counts.all }}</span></a>
@@ -83,7 +86,7 @@
               {% for row in rows %}
               <tr>
                 <td><span class="badge bg-{{ row.tier_class }}">{{ row.tier_label }}</span></td>
-                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span></td>
+                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}</td>
                 <td><a href="{% url 'asm_vuln_detail' project.slug row.obj.id %}">{{ row.obj.name|default:row.obj.vuln_key|truncatechars:70 }}</a></td>
                 <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}</code></td>
                 <td>{{ row.severity_label }}</td>

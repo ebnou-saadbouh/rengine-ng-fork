@@ -209,14 +209,17 @@ def changes_for_scan(scan_id):
       fixed      = rows whose fixed_at_scan is this scan.
     Each value is a list of VulnerabilityLifecycle rows (priority first).
     Fail-soft: returns empty lists on error."""
-    from startScan.models import VulnerabilityLifecycle
+    from startScan.models import VulnerabilityLifecycle, DISPOSITION_REMEDIATE
     out = {'new': [], 'reappeared': [], 'fixed': []}
     try:
         qs = VulnerabilityLifecycle.objects.select_related('last_vuln')
+        # Only vulns still "to remediate" count as actionable changes: a human
+        # disposition (accepted / false positive / won't fix) suppresses alerts.
+        actionable = qs.filter(disposition=DISPOSITION_REMEDIATE)
         out['new'] = list(
-            qs.filter(first_seen_scan_id=scan_id).order_by('priority_tier', 'name'))
+            actionable.filter(first_seen_scan_id=scan_id).order_by('priority_tier', 'name'))
         out['reappeared'] = list(
-            qs.filter(reappeared_at_scan_id=scan_id).order_by('priority_tier', 'name'))
+            actionable.filter(reappeared_at_scan_id=scan_id).order_by('priority_tier', 'name'))
         out['fixed'] = list(
             qs.filter(fixed_at_scan_id=scan_id).order_by('priority_tier', 'name'))
     except Exception as e:

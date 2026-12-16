@@ -17,6 +17,46 @@
 </div>
 
 <div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Traitement <span class="text-muted font-13">(décision humaine)</span></h4>
+        <p class="mb-2">
+          Disposition actuelle : <span class="badge bg-{{ disposition_class }}">{{ disposition_label }}</span>
+          {% if lc.disposition_at %}<span class="text-muted font-12 ms-1">— {{ lc.disposition_at|date:"d/m/Y H:i" }}{% if lc.disposition_by %} par {{ lc.disposition_by.username }}{% endif %}</span>{% endif %}
+        </p>
+        {% if lc.disposition_reason %}<p class="font-13 mb-2"><b>Raison :</b> {{ lc.disposition_reason }}{% if lc.review_date %} <span class="text-muted">(réexamen : {{ lc.review_date|date:"d/m/Y" }})</span>{% endif %}</p>{% endif %}
+        <form method="post" action="{% url 'asm_set_disposition' project.slug lc.id %}" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-3">
+            <label class="form-label mb-0 font-12">Disposition</label>
+            <select name="disposition" class="form-select form-select-sm">
+              {% for val, label in disposition_choices %}
+              <option value="{{ val }}" {% if lc.disposition == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label mb-0 font-12">Justification (obligatoire si ≠ « À corriger »)</label>
+            <input type="text" name="disposition_reason" value="{{ lc.disposition_reason|default:'' }}" class="form-control form-control-sm" placeholder="ex. sous-domaine de test, pas de données sensibles">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label mb-0 font-12">Réexamen (optionnel)</label>
+            <input type="date" name="review_date" value="{{ lc.review_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Enregistrer</button>
+          </div>
+        </form>
+        <p class="text-muted font-12 mt-2 mb-0">
+          Une vuln « Faux positif / Risque accepté / Ne pas corriger » sort de « À traiter » et ne déclenche plus d'alerte (décision tracée). Jamais automatique.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
   {# --- Bloc 1 : Priorité expliquée --- #}
   <div class="col-lg-6">
     <div class="card">

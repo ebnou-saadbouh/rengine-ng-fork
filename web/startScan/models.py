@@ -1417,6 +1417,19 @@ VULN_STATUS_CHOICES = (
 	(VULN_STATUS_REAPPEARED, 'Réapparue'),
 )
 
+# Human risk disposition (ISO 27005 / NIST RMF): decided by a PERSON with a
+# justification, never automatically. 'remediate' is the default (to act on).
+DISPOSITION_REMEDIATE = 'remediate'
+DISPOSITION_FALSE_POSITIVE = 'false_positive'
+DISPOSITION_RISK_ACCEPTED = 'risk_accepted'
+DISPOSITION_WONT_FIX = 'wont_fix'
+DISPOSITION_CHOICES = (
+	(DISPOSITION_REMEDIATE, 'À corriger'),
+	(DISPOSITION_FALSE_POSITIVE, 'Faux positif'),
+	(DISPOSITION_RISK_ACCEPTED, 'Risque accepté'),
+	(DISPOSITION_WONT_FIX, 'Ne pas corriger'),
+)
+
 
 class VulnerabilityLifecycle(models.Model):
 	"""Single source of truth for a domain's vulnerabilities over time.
@@ -1453,6 +1466,14 @@ class VulnerabilityLifecycle(models.Model):
 		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	fixed_at_scan = models.ForeignKey(
 		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	# Human risk disposition (decided by a person, with a justification).
+	disposition = models.CharField(
+		max_length=20, choices=DISPOSITION_CHOICES, default=DISPOSITION_REMEDIATE)
+	disposition_reason = models.TextField(null=True, blank=True)
+	disposition_by = models.ForeignKey(
+		User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	disposition_at = models.DateTimeField(null=True, blank=True)
+	review_date = models.DateField(null=True, blank=True)
 	updated_at = models.DateTimeField(default=timezone.now)
 
 	class Meta:
