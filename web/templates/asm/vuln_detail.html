@@ -46,8 +46,12 @@
         <h4 class="header-title">Cycle de vie</h4>
         <ul class="list-unstyled mb-0 font-13">
           <li><b>État</b> : <span class="badge bg-{{ status_class }}">{{ status_label }}</span></li>
-          <li><b>1ʳᵉ fois vue</b> : {{ lc.first_seen_date|naturaltime }}{% if lc.first_seen_scan_id %} (scan #{{ lc.first_seen_scan_id }}){% endif %}</li>
-          <li><b>Dernière vérif.</b> : {% if lc.last_seen_date %}{{ lc.last_seen_date|naturaltime }}{% else %}—{% endif %}{% if lc.last_seen_scan_id %} (scan #{{ lc.last_seen_scan_id }}){% endif %}</li>
+          <li><b>1ʳᵉ fois vue</b> :
+            {% if lc.first_seen_scan %}{{ lc.first_seen_scan.start_scan_date|date:"d/m/Y H:i" }}{% if lc.first_seen_scan.scan_type %} — <span class="text-muted">{{ lc.first_seen_scan.scan_type.engine_name }}</span>{% endif %}
+            <span class="text-muted font-12">({{ lc.first_seen_date|naturaltime }})</span>{% else %}{{ lc.first_seen_date|naturaltime }}{% endif %}</li>
+          <li><b>Dernière vérif.</b> :
+            {% if lc.last_seen_scan %}{{ lc.last_seen_scan.start_scan_date|date:"d/m/Y H:i" }}{% if lc.last_seen_scan.scan_type %} — <span class="text-muted">{{ lc.last_seen_scan.scan_type.engine_name }}</span>{% endif %}
+            <span class="text-muted font-12">({{ lc.last_seen_date|naturaltime }})</span>{% elif lc.last_seen_date %}{{ lc.last_seen_date|naturaltime }}{% else %}—{% endif %}</li>
           <li><b>Vue</b> : {{ lc.times_seen }} fois</li>
           <li><b>Absences consécutives</b> : {{ lc.consecutive_missing }}</li>
           <li><b>Moteurs qui l'ont vue</b> : {% if engine_names %}{{ engine_names|join:", " }}{% else %}—{% endif %}</li>
