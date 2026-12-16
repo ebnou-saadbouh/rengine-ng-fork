@@ -116,6 +116,7 @@ def update_lifecycle(scan_history_id):
                 summary['new'].append(k)
             elif lc.status == VULN_STATUS_FIXED:
                 lc.status = VULN_STATUS_REAPPEARED
+                lc.reappeared_at_scan = scan
                 summary['reappeared'].append(k)
             else:
                 lc.status = VULN_STATUS_OPEN
@@ -158,6 +159,7 @@ def update_lifecycle(scan_history_id):
                 lc.consecutive_missing = (lc.consecutive_missing or 0) + 1
                 if lc.consecutive_missing >= FIX_CONFIRM_SCANS:
                     lc.status = VULN_STATUS_FIXED
+                    lc.fixed_at_scan = scan
                     summary['fixed'].append(k)
             elif not covered:
                 summary['ignored_absent'] += 1
@@ -197,3 +199,26 @@ def rebuild_for_domain(domain_id):
         n += 1
     logger.info('ASM lifecycle: rebuilt domain %s from %d scans', domain_id, n)
     return {'scans_replayed': n, 'last': last, 'domain_id': domain_id}
+
+
+def changes_for_scan(scan_id):
+    """Lifecycle-based changes attributable to one scan, via STABLE per-scan
+    markers (robust even if the digest is regenerated after later scans):
+      new        = rows whose first_seen_scan is this scan,
+      reappeared = rows whose reappeared_at_scan is this scan,
+      fixed      = rows whose fixed_at_scan is this scan.
+    Each value is a list of VulnerabilityLifecycle rows (priority first).
+    Fail-soft: returns empty lists on error."""
+    from startScan.models import VulnerabilityLifecycle
+    out = {'new': [], 'reappeared': [], 'fixed': []}
+    try:
+        qs = VulnerabilityLifecycle.objects.select_related('last_vuln')
+        out['new'] = list(
+            qs.filter(first_seen_scan_id=scan_id).order_by('priority_tier', 'name'))
+        out['reappeared'] = list(
+            qs.filter(reappeared_at_scan_id=scan_id).order_by('priority_tier', 'name'))
+        out['fixed'] = list(
+            qs.filter(fixed_at_scan_id=scan_id).order_by('priority_tier', 'name'))
+    except Exception as e:
+        logger.error('ASM lifecycle changes_for_scan(%s) failed: %s', scan_id, e)
+    return out

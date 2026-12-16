@@ -16,22 +16,31 @@ TIER_LABEL = {1: 'KEV', 2: 'Exploitable', 3: 'Standard', 4: 'Faible'}
 
 
 def build_alert_message(diff):
-    """Build the alert text: the AI digest if present, plus a factual line."""
+    """Build the alert text: the AI digest if present, plus a factual line.
+
+    Vulnerability counts come from the lifecycle register (reliable: truly new /
+    reappeared / fixed), not the raw diff; ports/subdomains come from the diff.
+    """
+    from reNgine.asm.lifecycle import changes_for_scan
+
     domain = diff.domain.name if diff.domain_id else ''
+    ch = changes_for_scan(diff.current_scan_id)
+    n_new, n_reap, n_fixed = len(ch['new']), len(ch['reappeared']), len(ch['fixed'])
+
     lines = []
     if diff.ai_digest:
         lines.append(diff.ai_digest)
         lines.append('')
         lines.append('—')
     lines.append(
-        f"Surface {domain} : +{diff.vulns_added} vulns, "
-        f"+{diff.ports_opened} ports, +{diff.subdomains_added} sous-domaines "
-        f"(vs scan #{diff.previous_scan_id})."
+        f"Surface {domain} : {n_new} vulns vraiment nouvelles, {n_reap} réapparues, "
+        f"{n_fixed} corrigées ; +{diff.ports_opened} ports, "
+        f"+{diff.subdomains_added} sous-domaines."
     )
-    if diff.max_new_priority_tier:
+    tiers = [lc.priority_tier for lc in ch['new'] if lc.priority_tier]
+    if tiers:
         lines.append(
-            f"Priorité max des nouvelles vulns : "
-            f"{TIER_LABEL.get(diff.max_new_priority_tier, '?')}."
+            f"Priorité max des nouvelles vulns : {TIER_LABEL.get(min(tiers), '?')}."
         )
     return '\n'.join(lines)
 

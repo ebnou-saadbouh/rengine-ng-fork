@@ -52,26 +52,55 @@ def _fmt_vuln(d):
     return f"- [{label}] {d.get('name', '?')} | {cves} | EPSS {epss_s} | KEV {kev} | {url}"
 
 
+def _fmt_lc(lc):
+    """Format a lifecycle row as a fact line, using its latest raw finding."""
+    label = TIER_LABEL.get(lc.priority_tier, 'n/a')
+    v = lc.last_vuln
+    cves = ', '.join(v.cve_ids.values_list('name', flat=True)) if v else ''
+    cves = cves or 'aucun CVE'
+    kev = 'oui' if (v and v.is_kev) else 'non'
+    epss = v.epss_score if v else None
+    epss_s = f'{epss:.2f}' if isinstance(epss, (int, float)) else 'n/a'
+    return f"- [{label}] {lc.name or lc.vuln_key} | {cves} | EPSS {epss_s} | KEV {kev} | {lc.subdomain_name or ''}"
+
+
 def build_facts(diff):
-    """Build the factual summary text handed to the model."""
+    """Build the factual summary handed to the model.
+
+    Vulnerabilities come from the lifecycle register (the cahier): only the
+    RELIABLE changes of this scan (truly new / reappeared / fixed), so flapping
+    never appears as a change. Ports and subdomains still come from the diff.
+    """
+    from reNgine.asm.lifecycle import changes_for_scan
+
+    domain = diff.domain.name if diff.domain_id else '?'
+    baseline = not diff.previous_scan_id
+    ch = {'new': [], 'reappeared': [], 'fixed': []} if baseline \
+        else changes_for_scan(diff.current_scan_id)
+    new, reap, fixed = ch['new'], ch['reappeared'], ch['fixed']
+
     lines = [
-        f"Domaine: {diff.domain.name if diff.domain_id else '?'}",
-        f"Scans comparés: actuel #{diff.current_scan_id} vs précédent #{diff.previous_scan_id}",
-        f"Vulnérabilités: +{diff.vulns_added} nouvelles, -{diff.vulns_removed} disparues, "
-        f"{diff.vulns_unchanged} inchangées",
+        f"Domaine: {domain}",
+        ("Scan de référence (aucun scan précédent du même moteur à comparer)."
+         if baseline else
+         "Scan comparé au précédent scan réussi du même moteur."),
+        f"Vulnérabilités: {len(new)} vraiment nouvelles, {len(reap)} réapparues, "
+        f"{len(fixed)} corrigées",
         f"Ports: +{diff.ports_opened} ouverts, -{diff.ports_closed} fermés",
         f"Sous-domaines: +{diff.subdomains_added} ajoutés, -{diff.subdomains_removed} retirés",
-        f"Priorité max parmi les nouvelles vulns: {TIER_LABEL.get(diff.max_new_priority_tier, 'aucune')}",
     ]
 
-    added = sorted(
-        diff.vulns_added_detail or [],
-        key=lambda d: (d.get('priority_tier') or 99),
-    )[:10]
-    if added:
+    if new:
         lines.append("")
         lines.append("Nouvelles vulnérabilités (top 10 par priorité):")
-        lines.extend(_fmt_vuln(d) for d in added)
+        lines.extend(_fmt_lc(lc) for lc in new[:10])
+    if reap:
+        lines.append("")
+        lines.append("Vulnérabilités réapparues (étaient corrigées, de retour):")
+        lines.extend(_fmt_lc(lc) for lc in reap[:10])
+    if fixed:
+        lines.append("")
+        lines.append(f"Vulnérabilités corrigées (ne sont plus détectées): {len(fixed)}")
 
     opened = (diff.ports_detail or {}).get('opened') or []
     if opened:
@@ -110,10 +139,16 @@ def build_diff_digest(scan_diff_id=None, provider=None):
 
 
 def is_notable(diff):
-    """True if the diff has something worth a digest/alert: new vulns, new open
-    ports, or new subdomains."""
+    """True if the scan brought something worth a digest/alert: reliably new or
+    reappeared vulns (from the lifecycle register), or new open ports / new
+    subdomains (from the diff). A baseline scan (no previous) is not notable, and
+    'fixed' alone is good news that does not raise an alert."""
+    if not diff.previous_scan_id:
+        return False
+    from reNgine.asm.lifecycle import changes_for_scan
+    ch = changes_for_scan(diff.current_scan_id)
     return bool(
-        (diff.vulns_added or 0) > 0
+        ch['new'] or ch['reappeared']
         or (diff.ports_opened or 0) > 0
         or (diff.subdomains_added or 0) > 0
     )

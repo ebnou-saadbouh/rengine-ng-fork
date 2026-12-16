@@ -1448,6 +1448,11 @@ class VulnerabilityLifecycle(models.Model):
 	# Most recent raw Vulnerability row for this key (for technical details).
 	last_vuln = models.ForeignKey(
 		'Vulnerability', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	# Stable per-scan transition markers (first_seen_scan already marks "new").
+	reappeared_at_scan = models.ForeignKey(
+		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	fixed_at_scan = models.ForeignKey(
+		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	updated_at = models.DateTimeField(default=timezone.now)
 
 	class Meta:
