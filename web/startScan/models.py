@@ -1403,3 +1403,54 @@ class AIProvider(models.Model):
 		flag = ' [default]' if self.is_default else ''
 		return f'{self.name} ({self.model}){flag}'
 # === end ASM fork ===
+
+
+# === ASM fork: vulnerability lifecycle register (the "cahier") ===
+VULN_STATUS_NEW = 'new'
+VULN_STATUS_OPEN = 'open'
+VULN_STATUS_FIXED = 'fixed'
+VULN_STATUS_REAPPEARED = 'reappeared'
+VULN_STATUS_CHOICES = (
+	(VULN_STATUS_NEW, 'Nouvelle'),
+	(VULN_STATUS_OPEN, 'Ouverte'),
+	(VULN_STATUS_FIXED, 'Corrigée'),
+	(VULN_STATUS_REAPPEARED, 'Réapparue'),
+)
+
+
+class VulnerabilityLifecycle(models.Model):
+	"""Single source of truth for a domain's vulnerabilities over time.
+
+	One row per logical vulnerability (identity = template_id + subdomain),
+	consolidating every scan: first/last seen, current state (new/open/fixed/
+	reappeared) and which engines have actually detected it. Rule: only an
+	engine that has already seen a vuln can change its state, so an engine that
+	does not cover a vuln never (falsely) marks it fixed. A vuln is 'fixed' only
+	after a covering engine misses it for several consecutive scans (flapping
+	smoothing). See reNgine.asm.lifecycle.
+	"""
+	id = models.AutoField(primary_key=True)
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='vuln_lifecycles')
+	vuln_key = models.CharField(max_length=600)
+	template_id = models.CharField(max_length=300, null=True, blank=True)
+	subdomain_name = models.CharField(max_length=300, null=True, blank=True)
+	name = models.CharField(max_length=2500, null=True, blank=True)
+	severity = models.IntegerField(null=True, blank=True)
+	priority_tier = models.IntegerField(null=True, blank=True)
+	status = models.CharField(max_length=20, choices=VULN_STATUS_CHOICES, default=VULN_STATUS_NEW)
+	first_seen_date = models.DateTimeField(default=timezone.now)
+	last_seen_date = models.DateTimeField(null=True, blank=True)
+	first_seen_scan = models.ForeignKey(ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	last_seen_scan = models.ForeignKey(ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	times_seen = models.IntegerField(default=0)
+	consecutive_missing = models.IntegerField(default=0)
+	engines_seen = models.JSONField(default=list, blank=True)
+	updated_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		unique_together = ('domain', 'vuln_key')
+		ordering = ['-updated_at']
+
+	def __str__(self):
+		return f'{self.vuln_key} [{self.status}] (domain {self.domain_id})'
+# === end ASM fork ===

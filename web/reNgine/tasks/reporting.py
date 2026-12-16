@@ -78,6 +78,11 @@ def report(ctx=None, description=None):
         except Exception as e:
             logger.error(f'ASM enrichment failed for scan {scan_id}: {e}')
         try:
+            from reNgine.asm.lifecycle import update_lifecycle
+            update_lifecycle(scan_id)
+        except Exception as e:
+            logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
+        try:
             from reNgine.asm.diff import build_diff
             diff = build_diff(scan_id)
         except Exception as e:
