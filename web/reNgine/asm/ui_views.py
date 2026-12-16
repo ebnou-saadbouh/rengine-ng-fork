@@ -99,3 +99,45 @@ def asm_register(request, slug):
         'asm_register_active': 'active',
     }
     return render(request, 'asm/register.html', ctx)
+
+
+@login_required
+def asm_vuln_detail(request, slug, lc_id):
+    """Drill-down for one register row: priority explained, technical sheet and
+    lifecycle history."""
+    from django.shortcuts import get_object_or_404
+    from scanEngine.models import EngineType
+    from startScan.models import VulnerabilityLifecycle
+
+    project = _current_project(request)
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id)
+    v = lc.last_vuln  # latest raw finding (may be None on legacy rows)
+
+    engine_names = list(
+        EngineType.objects
+        .filter(id__in=(lc.engines_seen or []))
+        .values_list('engine_name', flat=True)
+    )
+
+    cves, cwes, references_text = [], [], ''
+    if v is not None:
+        cves = list(v.cve_ids.values_list('name', flat=True))
+        cwes = list(v.cwe_ids.values_list('name', flat=True))
+        references_text = v.references or ''
+
+    ctx = {
+        'project': project,
+        'lc': lc,
+        'v': v,
+        'tier_label': TIER_LABEL.get(lc.priority_tier, '—'),
+        'tier_class': TIER_CLASS.get(lc.priority_tier, 'secondary'),
+        'status_label': STATUS_LABEL.get(lc.status, lc.status),
+        'status_class': STATUS_CLASS.get(lc.status, 'secondary'),
+        'severity_label': SEVERITY_LABEL.get(lc.severity, '—'),
+        'engine_names': engine_names,
+        'cves': cves,
+        'cwes': cwes,
+        'references_text': references_text,
+        'asm_register_active': 'active',
+    }
+    return render(request, 'asm/vuln_detail.html', ctx)

@@ -126,6 +126,7 @@ def update_lifecycle(scan_history_id):
             lc.name = ((v.name or '')[:2500]) or None
             lc.severity = v.severity
             lc.priority_tier = v.priority_tier
+            lc.last_vuln = v
             lc.last_seen_date = now
             lc.last_seen_scan = scan
             lc.times_seen = (lc.times_seen or 0) + 1

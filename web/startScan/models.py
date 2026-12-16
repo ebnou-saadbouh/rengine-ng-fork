@@ -1445,6 +1445,9 @@ class VulnerabilityLifecycle(models.Model):
 	times_seen = models.IntegerField(default=0)
 	consecutive_missing = models.IntegerField(default=0)
 	engines_seen = models.JSONField(default=list, blank=True)
+	# Most recent raw Vulnerability row for this key (for technical details).
+	last_vuln = models.ForeignKey(
+		'Vulnerability', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	updated_at = models.DateTimeField(default=timezone.now)
 
 	class Meta:

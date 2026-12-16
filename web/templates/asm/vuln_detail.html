@@ -1,0 +1,94 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load humanize %}
+{% block title %}ASM — {{ lc.name|default:lc.vuln_key }}{% endblock title %}
+
+{% block breadcrumb_title %}
+<li class="breadcrumb-item"><a href="{% url 'asm_register' project.slug %}">ASM</a></li>
+<li class="breadcrumb-item"><a href="{% url 'asm_register' project.slug %}">Registre</a></li>
+<li class="breadcrumb-item active" aria-current="page">Détail</li>
+{% endblock breadcrumb_title %}
+
+{% block page_title %}{{ lc.name|default:lc.vuln_key|truncatechars:80 }}{% endblock page_title %}
+
+{% block main_content %}
+<div class="mb-2">
+  <a href="{% url 'asm_register' project.slug %}" class="btn btn-sm btn-outline-secondary"><i class="fe-arrow-left"></i> Retour au registre</a>
+</div>
+
+<div class="row">
+  {# --- Bloc 1 : Priorité expliquée --- #}
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Priorité</h4>
+        <p class="mb-2">
+          <span class="badge bg-{{ tier_class }} fs-6">{{ tier_label }}</span>
+          <span class="badge bg-{{ status_class }} ms-1">{{ status_label }}</span>
+        </p>
+        {% if v and v.priority_reason %}
+        <p class="mb-1"><b>Pourquoi :</b> {{ v.priority_reason }}</p>
+        {% endif %}
+        <ul class="list-unstyled mb-0 font-13">
+          <li><b>KEV (exploité activement)</b> : {% if v.is_kev %}<span class="text-danger">OUI{% if v.kev_date_added %} (depuis {{ v.kev_date_added }}){% endif %}</span>{% else %}non{% endif %}</li>
+          <li><b>EPSS</b> : {% if v.epss_score is not None %}{{ v.epss_score }} <span class="text-muted">(probabilité d'exploitation 0–1)</span>{% else %}n/a{% endif %}</li>
+          <li><b>CVSS</b> : {% if v.cvss_score is not None %}{{ v.cvss_score }}{% else %}n/a{% endif %} {% if v.cvss_metrics %}<span class="text-muted font-12">{{ v.cvss_metrics }}</span>{% endif %}</li>
+          <li><b>Sévérité</b> : {{ severity_label }}</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  {# --- Bloc 3 : Historique / cycle de vie --- #}
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Cycle de vie</h4>
+        <ul class="list-unstyled mb-0 font-13">
+          <li><b>État</b> : <span class="badge bg-{{ status_class }}">{{ status_label }}</span></li>
+          <li><b>1ʳᵉ fois vue</b> : {{ lc.first_seen_date|naturaltime }}{% if lc.first_seen_scan_id %} (scan #{{ lc.first_seen_scan_id }}){% endif %}</li>
+          <li><b>Dernière vérif.</b> : {% if lc.last_seen_date %}{{ lc.last_seen_date|naturaltime }}{% else %}—{% endif %}{% if lc.last_seen_scan_id %} (scan #{{ lc.last_seen_scan_id }}){% endif %}</li>
+          <li><b>Vue</b> : {{ lc.times_seen }} fois</li>
+          <li><b>Absences consécutives</b> : {{ lc.consecutive_missing }}</li>
+          <li><b>Moteurs qui l'ont vue</b> : {% if engine_names %}{{ engine_names|join:", " }}{% else %}—{% endif %}</li>
+        </ul>
+        <p class="text-muted font-12 mt-2 mb-0">
+          « Corrigée » seulement après 2 absences par un moteur qui la couvre (lissage du flapping).
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# --- Bloc 2 : Fiche technique --- #}
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Fiche technique</h4>
+        {% if not v %}
+        <p class="text-muted">Détails techniques indisponibles pour cette ligne (rejoue un scan ou <code>rebuild_for_domain</code> pour les lier).</p>
+        {% else %}
+        <ul class="list-unstyled font-13 mb-2">
+          <li><b>Identifiant (template)</b> : <code>{{ lc.template_id|default:"—" }}</code></li>
+          <li><b>Sous-domaine / hôte</b> : <code>{{ lc.subdomain_name|default:"—" }}</code></li>
+          {% if v.http_url %}<li><b>URL concernée</b> : <a href="{{ v.http_url }}" target="_blank" rel="noopener noreferrer">{{ v.http_url|truncatechars:90 }}</a></li>{% endif %}
+          <li><b>CVE</b> : {% if cves %}{% for c in cves %}<span class="badge bg-dark me-1">{{ c }}</span>{% endfor %}{% else %}aucun{% endif %}</li>
+          <li><b>CWE</b> : {% if cwes %}{% for c in cwes %}<span class="badge bg-secondary me-1">{{ c }}</span>{% endfor %}{% else %}aucun{% endif %}</li>
+        </ul>
+
+        {% if v.description %}
+        <h5 class="font-14 mt-3">Description</h5>
+        <div class="font-13" style="white-space: pre-wrap;">{{ v.description }}</div>
+        {% endif %}
+
+        {% if references_text %}
+        <h5 class="font-14 mt-3">Références</h5>
+        <div class="font-13" style="white-space: pre-wrap;">{{ references_text }}</div>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock main_content %}
