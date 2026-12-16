@@ -32,10 +32,11 @@ Objectif : maintenance facile, pas de conflit avec les mises à jour reNgine.
 
 ```
 Scan terminé
-  → Enrichissement   (EPSS / KEV / exposition / priorité)      reNgine/asm/enrichment.py
-  → Diff             (vs scan précédent réussi du domaine)      reNgine/asm/diff.py
-  → Digest IA        (si changement notable)                    reNgine/asm/ai/digest.py
-  → Alerte           (si changement notable : natif + email)    reNgine/asm/alerting.py
+  → Enrichissement   (extraction CVE → EPSS/KEV/exposition/priorité)  enrichment.py (+ cve_extract.py)
+  → Cycle de vie     (cahier : nouveau / ouvert / corrigé / réapparu) reNgine/asm/lifecycle.py
+  → Diff             (vs scan précédent réussi du MÊME moteur)         reNgine/asm/diff.py
+  → Digest IA        (si changement notable)                          reNgine/asm/ai/digest.py
+  → Alerte           (si changement notable : natif + email)          reNgine/asm/alerting.py
 ```
 
 « Changement notable » = nouvelle(s) vuln(s), nouveau(x) port(s) ouvert(s) ou
@@ -50,11 +51,14 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 - **Triage = méthode CISA SSVC** (`reNgine/asm/triage.py`) : paliers
   **1 = KEV**, **2 = Exploitable**, **3 = Standard**, **4 = Faible**.
 - Fichiers : `enrichment.py`, `triage.py`, `exposure.py`.
+- **Pré-requis** : les CVE sont d'abord **extraits du texte** des findings
+  (voir 3.7), sinon EPSS/KEV n'ont aucun identifiant à exploiter.
 - Visible dans l'onglet Vulnerabilities (colonne **Priority**) et le panneau de
   détail (« Priorisation (ASM) »).
 
 ### 3.2 Diff temporel
-- Compare un scan au **précédent scan réussi** du même domaine.
+- Compare un scan au **précédent scan réussi du même domaine ET du même moteur**
+  (évite le bruit entre moteurs de couverture différente).
 - Deltas : vulns, ports, sous-domaines ajoutés/retirés + palier max des
   nouvelles vulns.
 - Modèle `ScanDiff` ; consultable dans `/admin/` → **Scan diffs**.
@@ -83,6 +87,39 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 ### 3.6 Alerting
 - Réutilise les notifications natives (Discord/Slack/Telegram/Lark) **+ email**.
 - `reNgine/asm/alerting.py` ; idempotent via `ScanDiff.notified`.
+
+### 3.7 Extraction CVE
+- Beaucoup de templates nuclei mettent le **CVE dans les références (texte)**,
+  pas dans le champ structuré → `cve_ids` reste vide → EPSS/KEV/graphes/triage
+  n'ont rien. `reNgine/asm/cve_extract.py` **extrait** les motifs `CVE-/CWE-` du
+  texte (nom, description, références) et **crée les liens structurés**.
+- Branché dans `enrich_scan` (avant l'enrichissement). Backfill de l'existant :
+  `from reNgine.asm.cve_extract import backfill; backfill()`.
+- Idempotent, défensif (ne fait que normaliser une donnée déjà présente).
+
+### 3.8 Cycle de vie des vulnérabilités (le « cahier »)
+- **Source de vérité unique** par vuln, suivie dans le temps : états
+  **nouveau / ouvert / corrigé / réapparu**. Modèle `VulnerabilityLifecycle`,
+  logique dans `reNgine/asm/lifecycle.py`.
+- **Identité** d'une vuln = `template_id` + **sous-domaine** (stable ; ni l'URL
+  volatile, ni le CVE trop rare).
+- **Règle de couverture** (clé pour le multi-moteur) : *seul un moteur qui a déjà
+  vu une vuln peut changer son état*. Un moteur qui ne la couvre pas ne peut donc
+  **jamais** la marquer « corrigée » à tort.
+- **Lissage du flapping** : « corrigé » seulement après `FIX_CONFIRM_SCANS` (= 2)
+  absences consécutives par un moteur qui la couvre.
+- **Fraîcheur** : `last_seen_date` = quand l'état a été confirmé (utile si les
+  scans sont espacés).
+- Reconstruire depuis l'historique :
+  `from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
+
+### 3.9 Intégrations UI
+- **Onglet « ASM »** sur le détail d'un scan (diff + digest + priorité max) —
+  `startScan/templates/startScan/detail_scan.html` + vue `detail_scan`.
+- **Bouton « Scan de surveillance (ASM) »** sur le résumé d'une cible —
+  `target/summary.html` + vue `start_asm_monitoring`.
+- **Page Settings « ASM — Périmètre (Scope) »** (gestion hors admin) —
+  `scanEngine` : vue `scope_settings` + `settings/scope.html`.
 
 ---
 
@@ -142,9 +179,16 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 ```
 
 ### Workflow recommandé
+- **Déploiement** : faire tourner l'ASM depuis un **VPS externe** (vue
+  « attaquant » = vraie surface publique ; évite que le scan interne déclenche
+  les protections réseau et bloque le travail quotidien).
 - **Périodiquement** : un scan *full* (avec amass) → rafraîchit l'inventaire.
 - **Souvent** : « ASM - Monitoring (inventory) » → re-vérifie l'existant
-  (rapide, sans amass) → alimente diff + digest + alerte.
+  (rapide, sans amass) → alimente **cahier** + diff + digest + alerte.
+
+> Le moteur « inventory » lance **nuclei complet** (templates par défaut,
+> sévérités low→critical) : la surveillance re-teste donc **toute** la surface
+> connue, ce qui rend l'état du cahier digne de confiance.
 
 ---
 
@@ -162,6 +206,7 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 | `0070_asm_scope_guardrail` | `ScopePolicy` + `ScopeRule` |
 | `0071_asm_ai_provider` | `AIProvider` |
 | `0072_asm_scandiff_ai_digest` | `ai_digest` / `ai_digest_at` sur `ScanDiff` |
+| `0073_asm_vuln_lifecycle` | `VulnerabilityLifecycle` (le cahier de cycle de vie) |
 
 Appliquer : `… manage.py migrate startScan`
 
@@ -177,12 +222,20 @@ Appliquer : `… manage.py migrate startScan`
 ---
 
 ## 9. Backlog v2 (idées)
-- **Export** vers les 2 outils internes (patch mgmt + vuln mgmt). *(prioritaire)*
+- **Refonte front-end** complète : le **cahier** (3.8) comme **écran central**
+  (registre des vulns + filtres « à traiter / changements / corrigées », digest
+  en bandeau), en gardant les graphes utiles. *(prochaine grande étape)*
+- **Export** vers les 2 outils internes (patch mgmt + vuln mgmt).
+- Enrichir le **rapport PDF** natif avec les données ASM (priorité, diff, digest, cahier).
 - Signal **PoC/exploit public** par CVE (renforce le triage).
-- **Historique EPSS** + alerte quand une CVE connue devient plus exploitable.
-- Détection de **takeover** de sous-domaine.
-- Monitoring **TLS / certificats + logs CT** (crt.sh).
-- **Cycle de vie** des vulns (ouverte/corrigée/risque accepté).
-- **Monitoring récurrent planifié** (celery beat).
-- **Intégration UI** des features ASM (à décider après le choix d'interface).
-- Enrichir le **rapport PDF** natif avec les données ASM (priorité, diff, digest).
+- **Historique EPSS** (évolution du risque dans le temps).
+- Affiner la priorité des findings **sans CVE** via les **tags nuclei**.
+- Lissage « intelligent » du flapping côté diff (en complément du cahier).
+- Monitoring **TLS / logs CT** (crt.sh) — *perspective*.
+- Détection de **takeover** de sous-domaine — *perspective (non prioritaire)*.
+- **Planification auto** des surveillances — *écarté (lancement manuel préféré)*.
+
+## 10. Décidé / fait au-delà des étapes 1→6
+- **Extraction CVE** (3.7), **cycle de vie / cahier** (3.8), **intégrations UI** (3.9).
+- Diff recalé sur le **même moteur** (3.2).
+- Déploiement visé sur **VPS externe** (vue attaquant, n'impacte pas l'interne).
