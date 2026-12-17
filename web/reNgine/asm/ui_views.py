@@ -28,29 +28,46 @@ DISPOSITION_CLASS = {'remediate': 'light', 'false_positive': 'secondary',
                      'risk_accepted': 'warning', 'wont_fix': 'secondary'}
 
 
-def _current_project(request):
-    """Resolve the active project (same fallback as the context processor:
-    superusers are not in a project's users M2M)."""
+def _authorized_project(request, slug):
+    """Resolve the project named by the URL slug, RESTRICTED to the projects the
+    user may access (OWASP ASVS v5 V8, object-level authorization, server-side).
+
+    Returns the Project, or None if the slug is unknown or not authorized (the
+    caller then returns 404). Deliberately does NOT trust request.current_project
+    (which can come from a cookie and point to another project)."""
     from dashboard.utils import get_user_projects
-    from dashboard.models import Project
-    p = getattr(request, 'current_project', None)
-    if p is None and request.user.is_authenticated:
-        p = get_user_projects(request.user).first()
-    if p is None:
-        p = Project.objects.first()
-    return p
+    if not request.user.is_authenticated:
+        return None
+    return get_user_projects(request.user).filter(slug=slug).first()
+
+
+def _can_decide_disposition(user):
+    """Whether the user may RECORD a risk disposition (a write decision).
+
+    reNgine has no dedicated 'risk approver' right, so we DEFAULT-DENY and require
+    an existing privileged permission: modify_scan_configurations (SysAdmin and
+    PenetrationTester have it; Auditor and role-less users do not).
+    TODO (arbitrage Ebnou): add a dedicated 'accept_risk' role/permission."""
+    from rolepermissions.checkers import has_permission
+    from reNgine.definitions import PERM_MODIFY_SCAN_CONFIGURATIONS
+    return bool(
+        getattr(user, 'is_authenticated', False)
+        and (user.is_superuser or has_permission(user, PERM_MODIFY_SCAN_CONFIGURATIONS))
+    )
 
 
 @login_required
 def asm_register(request, slug):
     """The central screen: one row per logical vulnerability (the cahier),
     with filters (to-do / new / reappeared / fixed / all), tier and search."""
+    from django.http import Http404
     from startScan.models import (VulnerabilityLifecycle, VULN_STATUS_FIXED,
                                    DISPOSITION_REMEDIATE)
 
-    project = _current_project(request)
-    base = VulnerabilityLifecycle.objects.filter(domain__project=project) \
-        if project else VulnerabilityLifecycle.objects.none()
+    project = _authorized_project(request, slug)
+    if project is None:
+        raise Http404('Projet inconnu ou non autorisé.')
+    base = VulnerabilityLifecycle.objects.filter(domain__project=project)
 
     status = request.GET.get('status', 'todo')
     tier = (request.GET.get('tier') or '').strip()
@@ -117,12 +134,15 @@ def asm_register(request, slug):
 def asm_vuln_detail(request, slug, lc_id):
     """Drill-down for one register row: priority explained, technical sheet and
     lifecycle history."""
+    from django.http import Http404
     from django.shortcuts import get_object_or_404
     from scanEngine.models import EngineType
     from startScan.models import VulnerabilityLifecycle, DISPOSITION_CHOICES
 
-    project = _current_project(request)
-    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id)
+    project = _authorized_project(request, slug)
+    if project is None:
+        raise Http404('Projet inconnu ou non autorisé.')
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
     v = lc.last_vuln  # latest raw finding (may be None on legacy rows)
 
     engine_names = list(
@@ -164,17 +184,26 @@ def asm_set_disposition(request, slug, lc_id):
     risk accepted / won't fix / remediate), with a mandatory justification for
     anything other than 'remediate'. Never automatic — a person decides."""
     from django.contrib import messages
+    from django.http import Http404
     from django.shortcuts import get_object_or_404, redirect
     from django.utils import timezone
     from django.utils.dateparse import parse_date
     from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
                                    DISPOSITION_REMEDIATE)
 
-    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id)
+    project = _authorized_project(request, slug)
+    if project is None:
+        raise Http404('Projet inconnu ou non autorisé.')
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
     if request.method == 'POST':
-        disp = request.POST.get('disposition', DISPOSITION_REMEDIATE)
+        if not _can_decide_disposition(request.user):
+            messages.error(request, "Vous n'êtes pas autorisé à décider d'une disposition sur ce projet.")
+            return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
+        disp = request.POST.get('disposition')
         if disp not in {k for k, _ in DISPOSITION_CHOICES}:
-            disp = DISPOSITION_REMEDIATE
+            # An unknown value must NEVER silently reset an existing decision.
+            messages.error(request, "Disposition invalide.")
+            return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
         reason = (request.POST.get('disposition_reason') or '').strip()
         if disp != DISPOSITION_REMEDIATE and not reason:
             messages.error(request, "Une justification est obligatoire pour traiter une vulnérabilité.")
