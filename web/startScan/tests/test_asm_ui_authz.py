@@ -32,15 +32,12 @@ def _lc(domain, key, name):
 class AsmUiAuthzTests(TestCase):
     def setUp(self):
         from rolepermissions.roles import assign_role
+        from django.contrib.auth.signals import user_logged_in
         from dashboard.views import on_user_logged_in
-        # reNgine's on_user_logged_in handler calls messages.add_message on login,
-        # which fails under the test client (no MessageMiddleware). Neutralise it,
-        # exactly as reNgine's own BaseTestCase does.
-        self._orig_logged_in_code = on_user_logged_in.__code__
-
-        def _noop_logged_in(sender, request, **kwargs):
-            pass
-        on_user_logged_in.__code__ = _noop_logged_in.__code__
+        # reNgine's on_user_logged_in receiver calls messages.add_message on login,
+        # which fails under the test client (no MessageMiddleware). Disconnect the
+        # receiver for the duration of the test; reconnect it in tearDown.
+        user_logged_in.disconnect(on_user_logged_in)
 
         self.client = Client()
 
@@ -62,8 +59,9 @@ class AsmUiAuthzTests(TestCase):
         assign_role(self.reader, 'auditor')
 
     def tearDown(self):
+        from django.contrib.auth.signals import user_logged_in
         from dashboard.views import on_user_logged_in
-        on_user_logged_in.__code__ = self._orig_logged_in_code
+        user_logged_in.connect(on_user_logged_in)
 
     def test_register_scoped_to_project(self):
         self.client.force_login(self.analyst)
