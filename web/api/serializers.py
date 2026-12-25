@@ -1,6 +1,7 @@
 from collections import defaultdict
 from django.contrib.humanize.templatetags.humanize import (naturalday, naturaltime)
 from django.db.models import F, JSONField, Value
+from reNgine.access import restrict
 from reNgine.utilities.subdomain import get_interesting_subdomains
 from rest_framework import serializers
 from dashboard.models import (
@@ -47,7 +48,16 @@ class SearchHistorySerializer(serializers.ModelSerializer):
 		fields = ['query']
 
 
+class ProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Project
+        fields = ['id', 'name', 'slug', 'description', 'insert_date']
+
+
 class DomainSerializer(serializers.ModelSerializer):
+	# === ASM fork: explicit project fields, so that `depth` never expands accounts ===
+	project = ProjectSerializer(read_only=True)
+	# === end ASM fork ===
 	vuln_count = serializers.SerializerMethodField()
 	organization = serializers.SerializerMethodField()
 	most_recent_scan = serializers.SerializerMethodField()
@@ -935,7 +945,16 @@ class IpSerializer(serializers.ModelSerializer):
             query = query.filter(scan_history_id=scan_id)
         elif target_id:
             query = query.filter(target_domain_id=target_id)
-            
+
+        # === ASM fork: an IP row is shared by every project that resolved to it.
+        # List only the subdomains the caller may see; without a caller, a scan or
+        # a target to limit the list, show none ===
+        if request := self.context.get('request'):
+            query = restrict(request.user, query)
+        elif not (scan_id or target_id):
+            query = query.none()
+        # === end ASM fork ===
+
         return query.distinct('name')
 
     def get_subdomain_count(self, obj):
@@ -1121,8 +1140,3 @@ class VulnerabilitySerializer(serializers.ModelSerializer):
 		model = Vulnerability
 		fields = '__all__'
 		depth = 1
-
-class ProjectSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Project
-        fields = ['id', 'name', 'slug', 'description', 'insert_date']

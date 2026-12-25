@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.urls import resolve
 from dashboard.utils import get_user_projects
 from django.shortcuts import redirect
@@ -6,6 +7,8 @@ from dashboard.models import Project
 from django.utils.deprecation import MiddlewareMixin
 from django.shortcuts import get_object_or_404
 from .models import Project
+from reNgine.access import can_open_page_object
+from reNgine.utilities.data import safe_int_cast
 
 class ProjectAccessMiddleware:
     def __init__(self, get_response):
@@ -23,6 +26,11 @@ class ProjectAccessMiddleware:
 
             # If the project exists and the user has access
             if project and project in get_user_projects(request.user):
+                # === ASM fork: the object named in the URL must be authorized too,
+                # not only the project (id of another project's scan, target...) ===
+                if not can_open_page_object(request.user, resolved.url_name, resolved.kwargs):
+                    raise Http404
+                # === end ASM fork ===
                 return self.get_response(request)
 
             # If the project does not exist or the user does not have access
@@ -41,8 +49,17 @@ class SlugMiddleware(MiddlewareMixin):
 
         # Try to get the project ID from the cookie
         if project_id := request.COOKIES.get('currentProjectId'):
-            request.current_project = get_object_or_404(Project, id=project_id)
-            request.slug = request.current_project.slug
+            # === ASM fork: the cookie comes from the browser, so it may only select
+            # a project the user can access ===
+            if request.user.is_authenticated:
+                request.current_project = (
+                    get_user_projects(request.user)
+                    .filter(id=safe_int_cast(project_id))
+                    .first()
+                )
+            if request.current_project:
+                request.slug = request.current_project.slug
+            # === end ASM fork ===
         elif request.resolver_match and 'slug' in request.resolver_match.kwargs:
             slug = request.resolver_match.kwargs['slug']
             request.slug = slug

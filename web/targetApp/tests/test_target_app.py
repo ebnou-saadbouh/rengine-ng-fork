@@ -269,14 +269,8 @@ class TestTargetAppViews(BaseTestCase):
             follow=True  # Follow the redirect after deletion
         )
 
-        # Check that the response is still 200 (indicating the request was processed)
-        self.assertEqual(response.status_code, 200)
-
-        messages_list = list(get_messages(response.wsgi_request))
-        self.assertIn(
-            "Domain not found.",
-            [str(message) for message in messages_list]
-        )
+        # Unknown ids and ids of other projects get the same answer
+        self.assertEqual(response.status_code, 404)
 
         # Verify that the existing target is still present
         self.assertTrue(Domain.objects.filter(id=self.data_generator.domain.id).exists())
@@ -407,14 +401,8 @@ class TestTargetAppViews(BaseTestCase):
             follow=True  # Follow the redirect after deletion
         )
 
-        # Check that the response is 200
-        self.assertEqual(response.status_code, 200)
-
-        messages_list = list(get_messages(response.wsgi_request))
-        self.assertIn(
-            "Organization not found.",
-            [str(message) for message in messages_list]
-        )
+        # Unknown ids and ids of other projects get the same answer
+        self.assertEqual(response.status_code, 404)
 
         # Verify that the existing organization is still present
         self.assertTrue(Organization.objects.filter(id=self.data_generator.organization.id).exists())

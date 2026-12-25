@@ -10,7 +10,11 @@ import logging
 from django.http import JsonResponse
 from django.shortcuts import render
 
+from rolepermissions.checkers import has_permission
+
 from recon_note.models import TodoNote
+from reNgine.access import authorized
+from reNgine.definitions import PERM_MODIFY_SCAN_RESULTS
 
 def list_note(request, slug):
     """
@@ -46,6 +50,8 @@ def flip_todo_status(request):
     """
     if request.method != "POST":
         return JsonResponse({'status': False, 'error': 'Invalid request method.'}, status=400)
+    if not has_permission(request.user, PERM_MODIFY_SCAN_RESULTS):
+        return JsonResponse({'status': False, 'error': 'Permission denied.'}, status=403)
 
     try:
         body_unicode = request.body.decode('utf-8')
@@ -59,7 +65,7 @@ def flip_todo_status(request):
         return JsonResponse({'status': False, 'error': 'ID is required.'}, status=400)
 
     try:
-        note = TodoNote.objects.get(id=note_id)
+        note = authorized(request.user, TodoNote).get(id=note_id)
     except TodoNote.DoesNotExist:
         return JsonResponse({'status': False, 'error': 'Note not found.'}, status=404)
 
@@ -86,6 +92,8 @@ def flip_important_status(request):
     """
     if request.method != "POST":
         return JsonResponse({'status': False, 'error': 'Invalid request method.'}, status=400)
+    if not has_permission(request.user, PERM_MODIFY_SCAN_RESULTS):
+        return JsonResponse({'status': False, 'error': 'Permission denied.'}, status=403)
 
     try:
         body_unicode = request.body.decode('utf-8')
@@ -99,7 +107,7 @@ def flip_important_status(request):
         return JsonResponse({'status': False, 'error': 'ID is required.'}, status=400)
 
     try:
-        note = TodoNote.objects.get(id=note_id)
+        note = authorized(request.user, TodoNote).get(id=note_id)
     except TodoNote.DoesNotExist:
         return JsonResponse({'status': False, 'error': 'Note not found.'}, status=404)
 
@@ -125,6 +133,8 @@ def delete_note(request):
     """
     if request.method != "POST":
         return JsonResponse({'status': False, 'error': 'Invalid request method.'}, status=400)
+    if not has_permission(request.user, PERM_MODIFY_SCAN_RESULTS):
+        return JsonResponse({'status': False, 'error': 'Permission denied.'}, status=403)
 
     try:
         body_unicode = request.body.decode('utf-8')
@@ -137,8 +147,8 @@ def delete_note(request):
     if note_id is None:
         return JsonResponse({'status': False, 'error': 'ID is required.'}, status=400)
 
-    if not TodoNote.objects.filter(id=note_id).exists():
+    if not authorized(request.user, TodoNote).filter(id=note_id).exists():
         return JsonResponse({'status': False, 'error': 'Note not found.'}, status=404)
 
-    TodoNote.objects.filter(id=note_id).delete()
+    authorized(request.user, TodoNote).filter(id=note_id).delete()
     return JsonResponse({'status': True, 'error': False, 'deleted': True}, status=200)

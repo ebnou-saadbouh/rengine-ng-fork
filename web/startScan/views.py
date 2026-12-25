@@ -18,6 +18,7 @@ from rolepermissions.decorators import has_permission_decorator
 from django.db.models.functions import Lower
 
 from api.serializers import IpSerializer
+from reNgine.access import authorized, authorized_scheduled_scans
 from reNgine.celery import app
 from reNgine.utilities.database import create_scan_activity, create_scan_object
 from reNgine.utilities.subdomain import get_interesting_subdomains
@@ -297,6 +298,7 @@ def all_endpoints(request, slug):
     return render(request, 'startScan/endpoints.html', context)
 
 
+@has_permission_decorator(PERM_INITATE_SCANS_SUBSCANS, redirect_url=FOUR_OH_FOUR_URL)
 def start_scan_ui(request, slug, domain_id):
     domain = get_object_or_404(Domain, id=domain_id)
     if request.method == "POST":
@@ -368,7 +370,7 @@ def start_asm_monitoring(request, slug, domain_id):
     """Launch an ASM monitoring scan: re-check the domain's known subdomain
     inventory with the 'ASM - Monitoring (inventory)' engine, in one click.
     Fail-soft: any error is reported as a message, never a 500."""
-    domain = get_object_or_404(Domain, id=domain_id)
+    domain = get_object_or_404(authorized(request.user, Domain), id=domain_id)
     if request.method != "POST":
         return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
     engine = (
@@ -407,6 +409,11 @@ def start_multiple_scan(request, slug):
             list_of_domains = request.POST['list_of_domain_id']
 
             grouped_scans = []
+
+            # === ASM fork: ids come from the form, check all of them before starting ===
+            for domain_id in list_of_domains.split(","):
+                get_object_or_404(authorized(request.user, Domain), id=safe_int_cast(domain_id))
+            # === end ASM fork ===
 
             for domain_id in list_of_domains.split(","):
                 # Start the celery task
@@ -450,7 +457,7 @@ def start_multiple_scan(request, slug):
             list_of_domain_id = []
             for key, value in request.POST.items():
                 if key != "list_target_table_length" and key != "csrfmiddlewaretoken":
-                    domain = get_object_or_404(Domain, id=value)
+                    domain = get_object_or_404(authorized(request.user, Domain), id=safe_int_cast(value))
                     list_of_domain_name.append(domain.name)
                     list_of_domain_id.append(value)
             domain_ids = ",".join(list_of_domain_id)
@@ -678,11 +685,7 @@ def schedule_scan(request, host_id, slug):
 
 
 def scheduled_scan_view(request, slug):
-    scheduled_tasks = (
-        PeriodicTask.objects
-        .all()
-        .exclude(name='celery.backend_cleanup')
-    )
+    scheduled_tasks = authorized_scheduled_scans(request.user)
     context = {
         'scheduled_scan_active': 'active',
         'scheduled_tasks': scheduled_tasks,
@@ -718,6 +721,7 @@ def change_scheduled_task_status(request, slug, id):
     return HttpResponse('')
 
 
+@has_permission_decorator(PERM_MODIFY_SCAN_RESULTS, redirect_url=FOUR_OH_FOUR_URL)
 def change_vuln_status(request, slug, id):
     if request.method == 'POST':
         vuln = Vulnerability.objects.get(id=id)
@@ -913,7 +917,7 @@ def delete_scans(request, slug):
         for key, value in request.POST.items():
             if key == 'scan_history_table_length' or key == 'csrfmiddlewaretoken':
                 continue
-            scan = get_object_or_404(ScanHistory, id=value)
+            scan = get_object_or_404(authorized(request.user, ScanHistory), id=safe_int_cast(value))
             delete_dir = scan.results_dir
             run_command('rm -rf ' + delete_dir)
             scan.delete()

@@ -79,10 +79,15 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 - Moteur dédié **« ASM - Monitoring (inventory) »** (sans `subdomain_discovery`).
 
 ### 3.5 Garde-fou périmètre (scope)
-- Bloque un scan **hors périmètre autorisé** en mode strict.
+- Bloque un scan **hors périmètre autorisé** en mode strict : scan complet,
+  **sous-scan** (le nom du sous-domaine est contrôlé) et outils WAF/CMS.
+- **Refus par défaut** : si le périmètre ne peut pas être vérifié, la cible est
+  refusée, avec la raison affichée. (Exception voulue à la règle « fail-soft ».)
+- Limite : la règle porte sur les **noms**, pas sur les IP ou hébergeurs derrière.
 - Modèles `ScopePolicy` (strict on/off) + `ScopeRule` (motif + référence du
   mandat). `/admin/` → **Scope policies / Scope rules**.
-- `reNgine/asm/scope.py` ; hook dans `initiate_scan`. Anti-usurpation de suffixe.
+- `reNgine/asm/scope.py` ; hooks dans `initiate_scan` et
+  `initiate_subscan`. Anti-usurpation de suffixe.
 
 ### 3.6 Alerting
 - Réutilise les notifications natives (Discord/Slack/Telegram/Lark) **+ email**.
@@ -120,6 +125,20 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
   `target/summary.html` + vue `start_asm_monitoring`.
 - **Page Settings « ASM — Périmètre (Scope) »** (gestion hors admin) —
   `scanEngine` : vue `scope_settings` + `settings/scope.html`.
+
+### 3.10 Contrôle d'accès (rôle + projet)
+Deux questions, chacune posée à **un seul endroit** du code :
+- **Quelles données ?** `reNgine/access.py` rattache chaque modèle à son projet.
+  L'API (`authorized(user, Model)`) et les pages `/<projet>/…/<id>`
+  (`ProjectAccessMiddleware`) utilisent cette même règle. Un modèle ou une page
+  non déclarés sont **refusés**.
+- **Quelles actions ?** `api/permissions.py` : la lecture est ouverte aux membres
+  du projet ; toute écriture est **refusée** tant que la vue n'indique pas le rôle
+  exigé (`required_permissions`).
+- `sys_admin` et superutilisateur voient tous les projets.
+- Référence : OWASP ASVS v5, chapitre V8 (Authorization).
+- Tests : `manage.py test startScan.tests.test_access_control`. Ils parcourent
+  les routes de l'API et échouent si une nouvelle route oublie la règle.
 
 ---
 

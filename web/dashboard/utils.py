@@ -4,12 +4,21 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from .models import Project
 
+def has_all_projects(user):
+    # Superusers and sys_admins are not limited to the projects they belong to
+    return user.is_superuser or get_user_groups(user) == 'sys_admin'
+
 def get_user_projects(user):
     # Return all projects for superuser and sys_admin
-    if user.is_superuser or get_user_groups(user) == 'sys_admin':
+    if has_all_projects(user):
         return Project.objects.all()
     # Return only projects where user is a member
     return Project.objects.filter(users=user)
+
+def get_current_project(request):
+    # Project selected in the interface, else the first one the user can access.
+    # Superusers are usually not members of any project, hence the second case.
+    return getattr(request, 'current_project', None) or get_user_projects(request.user).first()
 
 def user_has_project_access(view_func):
     @wraps(view_func)

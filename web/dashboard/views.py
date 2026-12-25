@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.http import HttpResponseRedirect, HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
 from django.template.defaultfilters import slugify
+from rolepermissions.checkers import has_permission
 from rolepermissions.roles import assign_role, clear_roles
 from rolepermissions.decorators import has_permission_decorator
 
@@ -346,6 +347,11 @@ def delete_project(request, id):
 
 def onboarding(request):
     error = ''
+    # === ASM fork: first-time setup is reserved to administrators ===
+    is_admin = has_permission(request.user, PERM_MODIFY_SYSTEM_CONFIGURATIONS)
+    if not is_admin and (request.method == "POST" or not get_user_projects(request.user).exists()):
+        return redirect(reverse('permission_denied'))
+    # === end ASM fork ===
     if request.method == "POST":
         project_name = request.POST.get('project_name')
         slug = slugify(project_name)

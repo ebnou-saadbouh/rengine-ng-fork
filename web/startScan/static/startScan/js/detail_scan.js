@@ -1637,7 +1637,8 @@ function initiate_subscan(subdomain_ids){
 		else{
 			Swal.fire({
 				title:  'Could not initiate subtask!',
-				icon: 'fail',
+				text: response['error'] || response['detail'] || '',
+				icon: 'error',
 			});
 		}
 	});

@@ -104,11 +104,11 @@ def initiate_scan(
             from reNgine.asm.scope import is_scan_allowed
             scope_allowed, scope_reason = is_scan_allowed(domain)
         except Exception as e:
-            scope_allowed, scope_reason = True, f'scope check skipped (error: {e})'
+            scope_allowed, scope_reason = False, f'scope check failed, target refused (error: {e})'
         if not scope_allowed:
             logger.error(f'Scan {scan_history_id} blocked by scope guardrail: {scope_reason}')
             scan.scan_status = FAILED_TASK
-            scan.error_message = f'Blocked by scope guardrail: {scope_reason}'
+            scan.error_message = f'Blocked by scope guardrail: {scope_reason}'[:300]
             scan.stop_scan_date = timezone.now()
             scan.save()
             send_scan_notif.delay(
@@ -330,6 +330,18 @@ def initiate_subscan(
             status=RUNNING_TASK,
             engine=engine)
         subscan.save()
+
+        # === ASM fork: the scope guardrail also applies to subscans ===
+        from reNgine.asm.scope import is_subscan_allowed
+        scope_allowed, scope_reason = is_subscan_allowed(subdomain)
+        if not scope_allowed:
+            logger.error(f'Subscan {subscan.id} blocked by scope guardrail: {scope_reason}')
+            subscan.status = FAILED_TASK
+            subscan.error_message = f'Blocked by scope guardrail: {scope_reason}'[:300]
+            subscan.stop_scan_date = timezone.now()
+            subscan.save()
+            return {'success': False, 'error': scope_reason}
+        # === end ASM fork ===
 
         # Create results directory
         try:

@@ -24,7 +24,8 @@ from reNgine.definitions import (
 
 from api.serializers import IpSerializer
 
-from reNgine.utilities.data import get_ip_info, get_ips_from_cidr_range
+from reNgine.access import authorized
+from reNgine.utilities.data import safe_int_cast, get_ip_info, get_ips_from_cidr_range
 from reNgine.utilities.url import sanitize_url
 from reNgine.tasks import (
     run_command,
@@ -417,7 +418,7 @@ def delete_targets(request, slug):
         list_of_domains = []
         for key, value in request.POST.items():
             if key != "list_target_table_length" and key != "csrfmiddlewaretoken":
-                Domain.objects.filter(id=value).delete()
+                authorized(request.user, Domain).filter(id=safe_int_cast(value)).delete()
         messages.add_message(
             request,
             messages.INFO,
@@ -606,14 +607,17 @@ def add_organization(request, slug):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         project = Project.objects.get(slug=slug)
+        # Checked first: ids come from the form
+        domains = [
+            get_object_or_404(authorized(request.user, Domain), id=safe_int_cast(domain_id))
+            for domain_id in request.POST.getlist("domains")
+        ]
         organization = Organization.objects.create(
             name=data['name'],
             description=data['description'],
             project=project,
             insert_date=timezone.now())
-        for domain_id in request.POST.getlist("domains"):
-            domain = Domain.objects.get(id=domain_id)
-            organization.domains.add(domain)
+        organization.domains.add(*domains)
         messages.add_message(
             request,
             messages.INFO,
@@ -669,6 +673,11 @@ def update_organization(request, slug, id):
         form = UpdateOrganizationForm(request.POST, instance=organization)
         if form.is_valid():
             data = form.cleaned_data
+            # Checked first: ids come from the form
+            domains = [
+                get_object_or_404(authorized(request.user, Domain), id=safe_int_cast(domain_id))
+                for domain_id in request.POST.getlist("domains")
+            ]
             for domain in organization.get_domains():
                 organization.domains.remove(domain)
 
@@ -677,9 +686,7 @@ def update_organization(request, slug, id):
                 name=data['name'],
                 description=data['description'],
             )
-            for domain_id in request.POST.getlist("domains"):
-                domain = Domain.objects.get(id=domain_id)
-                organization.domains.add(domain)
+            organization.domains.add(*domains)
             msg = f'Organization {organization.name} modified!'
             logger.info(msg)
             messages.add_message(

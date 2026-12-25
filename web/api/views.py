@@ -13,6 +13,7 @@ import requests
 import validators
 from django.urls import reverse
 from django.core.cache import cache
+from dashboard.utils import get_current_project, has_all_projects
 from dashboard.models import OllamaSettings, Project, SearchHistory, OpenAiAPIKey
 from django.db.models import CharField, Count, F, Q, Value
 from django.shortcuts import get_object_or_404
@@ -29,6 +30,8 @@ from rest_framework.parsers import JSONParser
 from rest_framework.decorators import api_view
 
 from recon_note.models import TodoNote
+from reNgine.access import authorized, restrict
+from reNgine.asm.scope import is_subscan_allowed, is_url_allowed
 from reNgine.celery import app
 from reNgine.utilities.database import create_scan_activity
 from reNgine.utilities.data import get_data_from_post_request, safe_int_cast
@@ -41,7 +44,12 @@ from reNgine.definitions import (
 	NUCLEI_SEVERITY_MAP,
 	RUNNING_TASK,
 	SUCCESS_TASK,
-	FAILED_TASK
+	FAILED_TASK,
+	PERM_INITATE_SCANS_SUBSCANS,
+	PERM_MODIFY_SCAN_CONFIGURATIONS,
+	PERM_MODIFY_SCAN_RESULTS,
+	PERM_MODIFY_SYSTEM_CONFIGURATIONS,
+	PERM_MODIFY_TARGETS
 )
 from reNgine.llm.config import (
     OLLAMA_INSTANCE,
@@ -90,6 +98,7 @@ from startScan.models import (
 )
 from targetApp.models import Domain, Organization
 
+from .permissions import READ
 from .serializers import (
     CommandSerializer,
     DirectoryFileSerializer,
@@ -134,6 +143,7 @@ logger = logging.getLogger(__name__)
 
 
 class OllamaManager(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def clean_channel_name(self, name):
         """Clean channel name to only contain valid characters"""
         return re.sub(r'[^a-zA-Z0-9\-\.]', '-', name)
@@ -274,6 +284,7 @@ class OllamaManager(APIView):
             }, status=500)
 
 class OllamaDetailManager(APIView):
+    required_permissions = {'DELETE': PERM_MODIFY_SYSTEM_CONFIGURATIONS, 'PUT': PERM_MODIFY_SCAN_CONFIGURATIONS}
     def delete(self, request, model_name):
         if not model_name:
             return Response({'status': False, 'message': 'Model name is required'}, status=400)
@@ -392,6 +403,7 @@ class AvailableOllamaModels(APIView):
             }, status=500)
 
 class LLMAttackSuggestion(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SCAN_RESULTS, 'DELETE': PERM_MODIFY_SCAN_RESULTS}
     def get(self, request):
         req = request
         subdomain_id = safe_int_cast(req.query_params.get('subdomain_id'))
@@ -406,7 +418,7 @@ class LLMAttackSuggestion(APIView):
             })
             
         try:
-            subdomain = Subdomain.objects.get(id=subdomain_id)
+            subdomain = authorized(self.request.user, Subdomain).get(id=subdomain_id)
         except Subdomain.DoesNotExist:
             return Response({
                 'status': False,
@@ -482,7 +494,7 @@ class LLMAttackSuggestion(APIView):
             }, status=400)
             
         try:
-            subdomain = Subdomain.objects.get(id=subdomain_id)
+            subdomain = authorized(self.request.user, Subdomain).get(id=subdomain_id)
             subdomain.attack_surface = None
             subdomain.save()
             return Response({
@@ -502,6 +514,7 @@ class LLMAttackSuggestion(APIView):
             }, status=500)
 
 class LLMVulnerabilityReportGenerator(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SCAN_RESULTS, 'DELETE': PERM_MODIFY_SCAN_RESULTS}
     def get(self, request):
         req = self.request
         vulnerability_id = safe_int_cast(req.query_params.get('id'))
@@ -565,6 +578,7 @@ class LLMVulnerabilityReportGenerator(APIView):
                 'ollama_default_missing': ollama_default_missing,
             }, status=400)
 
+        get_object_or_404(authorized(request.user, Vulnerability), id=vulnerability_id)
         force_regenerate = request.query_params.get('force_regenerate') == 'true'
         task = llm_vulnerability_report.apply_async(args=(vulnerability_id, None, force_regenerate))
         response = task.wait()
@@ -581,7 +595,7 @@ class LLMVulnerabilityReportGenerator(APIView):
 
         try:
             from urllib.parse import urlparse as _urlparse
-            vuln = Vulnerability.objects.get(id=vulnerability_id)
+            vuln = authorized(self.request.user, Vulnerability).get(id=vulnerability_id)
             lookup_url = _urlparse(vuln.http_url)
             title = vuln.name
             path = lookup_url.path
@@ -608,6 +622,7 @@ class LLMVulnerabilityReportGenerator(APIView):
 
 
 class CreateProjectApi(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def get(self, request):
         project_name = request.query_params.get('name')
         slug = slugify(project_name)
@@ -631,22 +646,23 @@ class QueryInterestingSubdomains(APIView):
         domain_id = safe_int_cast(req.query_params.get('target_id'))
 
         if scan_id:
-            queryset = get_interesting_subdomains(scan_history=scan_id)
+            queryset = restrict(self.request.user, get_interesting_subdomains(scan_history=scan_id))
         elif domain_id:
-            queryset = get_interesting_subdomains(domain_id=domain_id)
+            queryset = restrict(self.request.user, get_interesting_subdomains(domain_id=domain_id))
         else:
-            queryset = get_interesting_subdomains()
+            queryset = restrict(self.request.user, get_interesting_subdomains())
 
         queryset = queryset.distinct('name')
 
         return Response(InterestingSubdomainSerializer(queryset, many=True).data)
 
 
-class ListTargetsDatatableViewSet(viewsets.ModelViewSet):
-    queryset = Domain.objects.all()
+class ListTargetsDatatableViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Domain.objects.none()
     serializer_class = DomainSerializer
 
     def get_queryset(self):
+        self.queryset = authorized(self.request.user, Domain)
         if slug := self.request.GET.get('slug', None):
             self.queryset = self.queryset.filter(project__slug=slug)
         return self.queryset
@@ -684,6 +700,7 @@ class ListTargetsDatatableViewSet(viewsets.ModelViewSet):
 
 
 class WafDetector(APIView):
+    required_permissions = {'GET': PERM_INITATE_SCANS_SUBSCANS}
     def get(self, request):
         req = self.request
         url = req.query_params.get('url')
@@ -696,6 +713,12 @@ class WafDetector(APIView):
         if not url:
             response['message'] = 'URL parameter is missing'
             return Response(response)
+
+        # === ASM fork: active request to the target, so the scope applies ===
+        allowed, reason = is_url_allowed(get_current_project(request), url)
+        if not allowed:
+            return Response({'status': False, 'message': reason}, status=403)
+        # === end ASM fork ===
 
         try:
             logger.debug(f"Initiating WAF detection for URL: {url}")
@@ -723,6 +746,11 @@ class SearchHistoryView(APIView):
         response = {}
         response['status'] = False
 
+        # === ASM fork: queries are stored without their author and may name
+        # another project's assets, so only administrators can list them ===
+        if not has_all_projects(request.user):
+            return Response(response)
+        # === end ASM fork ===
         scan_history = SearchHistory.objects.all().order_by('-id')[:5]
 
         if scan_history:
@@ -752,23 +780,23 @@ class UniversalSearch(APIView):
         )
 
         # lookup query in subdomain
-        subdomain = Subdomain.objects.filter(
+        subdomain = authorized(self.request.user, Subdomain).filter(
             Q(name__icontains=query) |
             Q(cname__icontains=query) |
             Q(page_title__icontains=query) |
             Q(http_url__icontains=query)
         ).distinct('name')
-        subdomain_data = SubdomainSerializer(subdomain, many=True).data
+        subdomain_data = SubdomainSerializer(subdomain, many=True, context={'request': request}).data
         response['results']['subdomains'] = subdomain_data
 
-        endpoint = EndPoint.objects.filter(
+        endpoint = authorized(self.request.user, EndPoint).filter(
             Q(http_url__icontains=query) |
             Q(page_title__icontains=query)
         ).distinct('http_url')
         endpoint_data = EndpointSerializer(endpoint, many=True).data
         response['results']['endpoints'] = endpoint_data
 
-        vulnerability = Vulnerability.objects.filter(
+        vulnerability = authorized(self.request.user, Vulnerability).filter(
             Q(http_url__icontains=query) |
             Q(name__icontains=query) |
             Q(description__icontains=query)
@@ -785,6 +813,7 @@ class UniversalSearch(APIView):
 
 
 class FetchMostCommonVulnerability(APIView):
+    required_permissions = {'POST': READ}
     def post(self, request):
         data = request.data
         response = {'status': False}
@@ -797,8 +826,8 @@ class FetchMostCommonVulnerability(APIView):
             is_ignore_info = data.get('ignore_info', False)
 
             vulnerabilities = (
-                Vulnerability.objects.filter(target_domain__project__slug=project_slug)
-                if project_slug else Vulnerability.objects.all()
+                authorized(self.request.user, Vulnerability).filter(target_domain__project__slug=project_slug)
+                if project_slug else authorized(self.request.user, Vulnerability).all()
             )
             
             # Optimize queries with prefetch_related to avoid N+1 queries
@@ -844,6 +873,7 @@ class FetchMostCommonVulnerability(APIView):
         return Response(response)
 
 class FetchMostVulnerable(APIView):
+    required_permissions = {'POST': READ}
     def post(self, request):
         req = self.request
         data = req.data
@@ -858,12 +888,12 @@ class FetchMostVulnerable(APIView):
         response['status'] = False
 
         if project_slug:
-            project = Project.objects.get(slug=project_slug)
-            subdomains = Subdomain.objects.filter(target_domain__project=project)
-            domains = Domain.objects.filter(project=project)
+            project = get_object_or_404(authorized(self.request.user, Project), slug=project_slug)
+            subdomains = authorized(self.request.user, Subdomain).filter(target_domain__project=project)
+            domains = authorized(self.request.user, Domain).filter(project=project)
         else:
-            subdomains = Subdomain.objects.all()
-            domains = Domain.objects.all()
+            subdomains = authorized(self.request.user, Subdomain).all()
+            domains = authorized(self.request.user, Domain).all()
 
         if scan_history_id:
             subdomain_query = subdomains.filter(scan_history__id=scan_history_id)
@@ -898,7 +928,8 @@ class FetchMostVulnerable(APIView):
                 response['result'] = (
                     SubdomainSerializer(
                         most_vulnerable_subdomains,
-                        many=True)
+                        many=True,
+                        context={'request': request})
                     .data
                 )
 
@@ -942,7 +973,8 @@ class FetchMostVulnerable(APIView):
                 response['result'] = (
                     SubdomainSerializer(
                         most_vulnerable_subdomains,
-                        many=True)
+                        many=True,
+                        context={'request': request})
                     .data
                 )
         else:
@@ -994,6 +1026,7 @@ class CVEDetails(APIView):
 
 
 class AddReconNote(APIView):
+    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1011,23 +1044,23 @@ class AddReconNote(APIView):
 
 
         try:
-            project = Project.objects.get(slug=project)
+            project = authorized(self.request.user, Project).get(slug=project)
             note = TodoNote()
             note.title = title
             note.description = description
 
             if scan_history_id:
-                scan_history = ScanHistory.objects.get(id=scan_history_id)
+                scan_history = authorized(self.request.user, ScanHistory).get(id=scan_history_id)
                 note.scan_history = scan_history
 
             # get scan history for subdomain_id
             if subdomain_id:
-                subdomain = Subdomain.objects.get(id=subdomain_id)
+                subdomain = authorized(self.request.user, Subdomain).get(id=subdomain_id)
                 note.subdomain = subdomain
 
                 # also get scan history
                 scan_history_id = subdomain.scan_history.id
-                scan_history = ScanHistory.objects.get(id=scan_history_id)
+                scan_history = authorized(self.request.user, ScanHistory).get(id=scan_history_id)
                 note.scan_history = scan_history
 
             note.project = project
@@ -1038,6 +1071,7 @@ class AddReconNote(APIView):
             return Response({"status": False, "error": "An error occurred."}, status=400)
 
 class ToggleSubdomainImportantStatus(APIView):
+    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1048,7 +1082,7 @@ class ToggleSubdomainImportantStatus(APIView):
 
         subdomain_id = safe_int_cast(data.get('subdomain_id'))
 
-        name = Subdomain.objects.get(id=subdomain_id)
+        name = get_object_or_404(authorized(self.request.user, Subdomain), id=subdomain_id)
         name.is_important = not name.is_important
         name.save()
 
@@ -1058,6 +1092,7 @@ class ToggleSubdomainImportantStatus(APIView):
 
 
 class AddTarget(APIView):
+    required_permissions = {'POST': PERM_MODIFY_TARGETS}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1071,10 +1106,18 @@ class AddTarget(APIView):
         if not validators.domain(domain_name):
             return Response({'status': False, 'message': 'Invalid domain or IP'}, status=400)
 
-        project = Project.objects.get(slug=slug)
+        project = authorized(self.request.user, Project).filter(slug=slug).first()
+        if project is None:
+            return Response({'status': False, 'message': 'Unknown project'}, status=404)
+
+        # === ASM fork: a domain name is unique in the whole instance. Never move
+        # a domain (and its history) out of the project it already belongs to ===
+        if Domain.objects.filter(name=domain_name, project__isnull=False).exclude(project=project).exists():
+            return Response({'status': False, 'message': 'This domain cannot be added here. Ask an administrator.'}, status=400)
+        # === end ASM fork ===
 
         # Check if the domain already exists
-        if Domain.objects.filter(name=domain_name, project=project).exists():
+        if authorized(self.request.user, Domain).filter(name=domain_name, project=project).exists():
             return Response({'status': False, 'message': 'Domain already exists as a target!'}, status=400)
 
         # Create domain object in DB
@@ -1089,7 +1132,7 @@ class AddTarget(APIView):
         # Create org object in DB
         if organization_name:
             organization_obj = None
-            organization_query = Organization.objects.filter(name=organization_name)
+            organization_query = authorized(self.request.user, Organization).filter(name=organization_name, project=project)
             if organization_query.exists():
                 organization_obj = organization_query[0]
             else:
@@ -1113,7 +1156,7 @@ class FetchSubscanResults(APIView):
         req = self.request
         # data = req.data
         subscan_id = safe_int_cast(req.query_params.get('subscan_id'))
-        subscan = SubScan.objects.filter(id=subscan_id)
+        subscan = authorized(self.request.user, SubScan).filter(id=subscan_id)
         if not subscan.exists():
             return Response({
                 'status': False,
@@ -1125,27 +1168,27 @@ class FetchSubscanResults(APIView):
         subscan_results = []
 
         if task_name == 'port_scan':
-            ips_in_subscan = IpAddress.objects.filter(ip_subscan_ids__in=subscan)
-            subscan_results = IpSerializer(ips_in_subscan, many=True).data
+            ips_in_subscan = authorized(self.request.user, IpAddress).filter(ip_subscan_ids__in=subscan)
+            subscan_results = IpSerializer(ips_in_subscan, many=True, context={'request': request}).data
 
         elif task_name == 'vulnerability_scan':
-            vulns_in_subscan = Vulnerability.objects.filter(vuln_subscan_ids__in=subscan)
+            vulns_in_subscan = authorized(self.request.user, Vulnerability).filter(vuln_subscan_ids__in=subscan)
             subscan_results = VulnerabilitySerializer(vulns_in_subscan, many=True).data
 
         elif task_name == 'fetch_url':
-            endpoints_in_subscan = EndPoint.objects.filter(endpoint_subscan_ids__in=subscan)
+            endpoints_in_subscan = authorized(self.request.user, EndPoint).filter(endpoint_subscan_ids__in=subscan)
             subscan_results = EndpointSerializer(endpoints_in_subscan, many=True).data
 
         elif task_name == 'dir_file_fuzz':
-            dirs_in_subscan = DirectoryScan.objects.filter(dir_subscan_ids__in=subscan)
+            dirs_in_subscan = authorized(self.request.user, DirectoryScan).filter(dir_subscan_ids__in=subscan)
             subscan_results = DirectoryScanSerializer(dirs_in_subscan, many=True).data
 
         elif task_name == 'subdomain_discovery':
-            subdomains_in_subscan = Subdomain.objects.filter(subdomain_subscan_ids__in=subscan)
-            subscan_results = SubdomainSerializer(subdomains_in_subscan, many=True).data
+            subdomains_in_subscan = authorized(self.request.user, Subdomain).filter(subdomain_subscan_ids__in=subscan)
+            subscan_results = SubdomainSerializer(subdomains_in_subscan, many=True, context={'request': request}).data
 
         elif task_name == 'screenshot':
-            endpoints_in_subscan = EndPoint.objects.filter(endpoint_subscan_ids__in=subscan, screenshot_path__isnull=False)
+            endpoints_in_subscan = authorized(self.request.user, EndPoint).filter(endpoint_subscan_ids__in=subscan, screenshot_path__isnull=False)
             subscan_results = EndpointSerializer(endpoints_in_subscan, many=True).data
 
         logger.info(subscan_data)
@@ -1155,6 +1198,7 @@ class FetchSubscanResults(APIView):
 
 
 class ListSubScans(APIView):
+    required_permissions = {'POST': READ}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1166,7 +1210,7 @@ class ListSubScans(APIView):
 
         if subdomain_id:
             subscans = (
-                SubScan.objects
+                authorized(self.request.user, SubScan)
                 .filter(subdomain__id=subdomain_id)
                 .order_by('-stop_scan_date')
             )
@@ -1177,7 +1221,7 @@ class ListSubScans(APIView):
 
         elif scan_history:
             subscans = (
-                SubScan.objects
+                authorized(self.request.user, SubScan)
                 .filter(scan_history__id=scan_history)
                 .order_by('-stop_scan_date')
             )
@@ -1187,9 +1231,9 @@ class ListSubScans(APIView):
                 response['results'] = results
 
         elif domain_id:
-            scan_history = ScanHistory.objects.filter(domain__id=domain_id)
+            scan_history = authorized(self.request.user, ScanHistory).filter(domain__id=domain_id)
             subscans = (
-                SubScan.objects
+                authorized(self.request.user, SubScan)
                 .filter(scan_history__in=scan_history)
                 .order_by('-stop_scan_date')
             )
@@ -1202,6 +1246,7 @@ class ListSubScans(APIView):
 
 
 class DeleteMultipleRows(APIView):
+    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1209,7 +1254,7 @@ class DeleteMultipleRows(APIView):
         try:
             if data['type'] == 'subscan':
                 subscan_ids = [int(id) for id in subscan_ids]
-                SubScan.objects.filter(id__in=subscan_ids).delete()
+                authorized(self.request.user, SubScan).filter(id__in=subscan_ids).delete()
                 return Response({'status': True})
         except ValueError:
             return Response({'status': False, 'message': 'Invalid subscan ID provided'}, status=400)
@@ -1217,6 +1262,7 @@ class DeleteMultipleRows(APIView):
             return Response({'status': False, 'message': logger.debug(e)}, status=500)
 
 class StopScan(APIView):
+    required_permissions = {'POST': PERM_INITATE_SCANS_SUBSCANS}
     def post(self, request):
         req = self.request
         data = req.data
@@ -1228,7 +1274,7 @@ class StopScan(APIView):
         subscan = None
         if subscan_id:
             try:
-                subscan = get_object_or_404(SubScan, id=subscan_id)
+                subscan = get_object_or_404(authorized(self.request.user, SubScan), id=subscan_id)
                 scan = subscan.scan_history
                 task_ids = subscan.celery_ids
                 subscan.status = ABORTED_TASK
@@ -1244,7 +1290,7 @@ class StopScan(APIView):
                 response = {'status': False, 'message': str(e)}
         elif scan_id:
             try:
-                scan = get_object_or_404(ScanHistory, id=scan_id)
+                scan = get_object_or_404(authorized(self.request.user, ScanHistory), id=scan_id)
                 task_ids = scan.celery_ids
                 scan.scan_status = ABORTED_TASK
                 scan.stop_scan_date = timezone.now()
@@ -1259,13 +1305,16 @@ class StopScan(APIView):
                 logging.error(e)
                 response = {'status': False, 'message': str(e)}
 
+        if scan is None:
+            return Response({'status': False, 'message': 'Scan not found'}, status=404)
+
         logger.warning(f'Revoking tasks {task_ids}')
         for task_id in task_ids:
             app.control.revoke(task_id, terminate=True, signal='SIGKILL')
 
         # Abort running tasks
         tasks = (
-            ScanActivity.objects
+            authorized(self.request.user, ScanActivity)
             .filter(scan_of=scan)
             .filter(status=RUNNING_TASK)
             .order_by('-pk')
@@ -1282,6 +1331,7 @@ class StopScan(APIView):
 
 
 class InitiateSubTask(APIView):
+    required_permissions = {'POST': PERM_INITATE_SCANS_SUBSCANS}
     parser_classes = [JSONParser]
 
     def post(self, request):
@@ -1296,6 +1346,16 @@ class InitiateSubTask(APIView):
         if isinstance(subdomain_ids, int):
             subdomain_ids = [subdomain_ids]
 
+        # === ASM fork: only the user's own subdomains, and only in scope ===
+        subdomains = authorized(request.user, Subdomain).filter(id__in=[i for i in subdomain_ids if i])
+        if subdomains.count() != len(set(subdomain_ids)):
+            return Response({'status': False, 'error': 'Subdomain not found'}, status=404)
+        for subdomain in subdomains.select_related('target_domain__project'):
+            allowed, reason = is_subscan_allowed(subdomain)
+            if not allowed:
+                return Response({'status': False, 'error': reason}, status=403)
+        # === end ASM fork ===
+
         for subdomain_id in subdomain_ids:
             logger.info(f'Running subscans {scan_types} on subdomain "{subdomain_id}" ...')
             for stype in scan_types:
@@ -1309,11 +1369,12 @@ class InitiateSubTask(APIView):
 
 
 class DeleteSubdomain(APIView):
+    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
         subdomain_ids = get_data_from_post_request(request, 'subdomain_ids')
         try:
             subdomain_ids = [int(id) for id in subdomain_ids]
-            Subdomain.objects.filter(id__in=subdomain_ids).delete()
+            authorized(self.request.user, Subdomain).filter(id__in=subdomain_ids).delete()
             return Response({'status': True})
         except ValueError:
             return Response({'status': False, 'message': 'Invalid subdomain ID provided'}, status=400)
@@ -1321,6 +1382,7 @@ class DeleteSubdomain(APIView):
             return Response({'status': False, 'message': logger.debug(e)}, status=500)
 
 class DeleteVulnerability(APIView):
+    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
         vulnerability_ids = get_data_from_post_request(request, 'vulnerability_ids')
 
@@ -1332,7 +1394,7 @@ class DeleteVulnerability(APIView):
             # Convert to integers
             vulnerability_ids = [int(id) for id in vulnerability_ids]
             # Delete vulnerabilities
-            Vulnerability.objects.filter(id__in=vulnerability_ids).delete()
+            authorized(self.request.user, Vulnerability).filter(id__in=vulnerability_ids).delete()
             return Response({'status': True})
         except ValueError:
             return Response({'status': False, 'message': 'Invalid vulnerability ID provided'}, status=400)
@@ -1386,6 +1448,7 @@ class RengineUpdateCheck(APIView):
 
 
 class UninstallTool(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def get(self, request):
         req = self.request
         tool_id = safe_int_cast(req.query_params.get('tool_id'))
@@ -1424,6 +1487,7 @@ class UninstallTool(APIView):
 
 
 class UpdateTool(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def get(self, request):
         req = self.request
         tool_id = safe_int_cast(req.query_params.get('tool_id'))
@@ -1452,6 +1516,7 @@ class UpdateTool(APIView):
 
 
 class GetExternalToolCurrentVersion(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def get(self, request):
         req = self.request
         # toolname is also the command
@@ -1497,6 +1562,7 @@ class GetExternalToolCurrentVersion(APIView):
 
 
 class GithubToolCheckGetLatestRelease(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SYSTEM_CONFIGURATIONS}
     def get(self, request):
         req = self.request
 
@@ -1546,39 +1612,39 @@ class ScanStatus(APIView):
         slug = self.request.GET.get('project', None)
         # main tasks
         recently_completed_scans = (
-            ScanHistory.objects
+            authorized(self.request.user, ScanHistory)
             .filter(domain__project__slug=slug)
             .order_by('-start_scan_date')
             .filter(Q(scan_status=0) | Q(scan_status=2) | Q(scan_status=3))[:10]
         )
         current_scans = (
-            ScanHistory.objects
+            authorized(self.request.user, ScanHistory)
             .filter(domain__project__slug=slug)
             .order_by('-start_scan_date')
             .filter(Q(scan_status=1) | Q(scan_status=4))
         )
         pending_scans = (
-            ScanHistory.objects
+            authorized(self.request.user, ScanHistory)
             .filter(domain__project__slug=slug)
             .filter(scan_status=-1)
         )
 
         # subtasks - use ScanActivity instead of SubScan for better visibility
         recently_completed_tasks = (
-            ScanActivity.objects
+            authorized(self.request.user, ScanActivity)
             .filter(scan_of__domain__project__slug=slug)
             .order_by('-time')
             .filter(Q(status=FAILED_TASK) | Q(status=SUCCESS_TASK))[:15]
         )
         current_tasks = (
-            ScanActivity.objects
+            authorized(self.request.user, ScanActivity)
             .filter(scan_of__domain__project__slug=slug)
             .order_by('-time')
             .filter(status=RUNNING_TASK)
         )
         # For pending tasks, we keep SubScan since ScanActivity don't have pending status
         pending_tasks = (
-            SubScan.objects
+            authorized(self.request.user, SubScan)
             .filter(scan_history__domain__project__slug=slug)
             .filter(status=-1)
         )
@@ -1630,10 +1696,17 @@ class DomainIPHistory(APIView):
 
 
 class CMSDetector(APIView):
+    required_permissions = {'GET': PERM_INITATE_SCANS_SUBSCANS}
     def get(self, request):
         url = request.query_params.get('url')
         if not url:
             return Response({'status': False, 'message': 'URL parameter is missing'})
+
+        # === ASM fork: active request to the target, so the scope applies ===
+        allowed, reason = is_url_allowed(get_current_project(request), url)
+        if not allowed:
+            return Response({'status': False, 'message': reason}, status=403)
+        # === end ASM fork ===
 
         try:
             task = run_cmseek.delay(url)
@@ -1648,6 +1721,7 @@ class CMSDetector(APIView):
             return Response({'status': False, 'message': 'An unexpected error occurred.'}, status=500)
 
 class IPToDomain(APIView):
+    required_permissions = {'GET': PERM_MODIFY_TARGETS}
     def get(self, request):
         req = self.request
         ip_address = req.query_params.get('ip_address')
@@ -1688,13 +1762,16 @@ class IPToDomain(APIView):
 
 
 class VulnerabilityReport(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SCAN_CONFIGURATIONS}  # sends data to HackerOne
     def get(self, request):
         req = self.request
         vulnerability_id = safe_int_cast(req.query_params.get('vulnerability_id'))
+        get_object_or_404(authorized(request.user, Vulnerability), id=vulnerability_id)
         return Response({"status": send_hackerone_report(vulnerability_id)})
 
 
 class GetFileContents(APIView):
+    required_permissions = {'GET': PERM_MODIFY_SCAN_CONFIGURATIONS}  # tool configs hold API keys
     def get(self, request, format=None):
         req = self.request
         name = req.query_params.get('name')
@@ -1809,7 +1886,7 @@ class GfList(APIView):
 class ListTodoNotes(APIView):
     def get(self, request, format=None):
         req = self.request
-        notes = TodoNote.objects.all().order_by('-id')
+        notes = authorized(self.request.user, TodoNote).all().order_by('-id')
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         project = req.query_params.get('project')
         if project:
@@ -1818,7 +1895,7 @@ class ListTodoNotes(APIView):
         todo_id = req.query_params.get('todo_id')
         subdomain_id = safe_int_cast(req.query_params.get('subdomain_id'))
         if target_id:
-            notes = notes.filter(scan_history__in=ScanHistory.objects.filter(domain__id=target_id))
+            notes = notes.filter(scan_history__in=authorized(self.request.user, ScanHistory).filter(domain__id=target_id))
         elif scan_id:
             notes = notes.filter(scan_history__id=scan_id)
         if todo_id:
@@ -1842,7 +1919,7 @@ class ListTodoNotes(APIView):
 class ListScanHistory(APIView):
     def get(self, request, format=None):
         req = self.request
-        scan_history = ScanHistory.objects.all().order_by('-start_scan_date')
+        scan_history = authorized(self.request.user, ScanHistory).all().order_by('-start_scan_date')
         project = req.query_params.get('project')
         if project:
             scan_history = scan_history.filter(domain__project__slug=project)
@@ -1863,7 +1940,7 @@ class ListEngines(APIView):
 
 class ListOrganizations(APIView):
     def get(self, request, format=None):
-        organizations = Organization.objects.all()
+        organizations = authorized(self.request.user, Organization).all()
         organization_serializer = OrganizationSerializer(organizations, many=True)
         return Response({'organizations': organization_serializer.data})
 
@@ -1872,8 +1949,8 @@ class ListTargetsInOrganization(APIView):
     def get(self, request, format=None):
         req = self.request
         organization_id = safe_int_cast(req.query_params.get('organization_id'))
-        organization = Organization.objects.filter(id=organization_id)
-        targets = Domain.objects.filter(domains__in=organization)
+        organization = authorized(self.request.user, Organization).filter(id=organization_id)
+        targets = authorized(self.request.user, Domain).filter(domains__in=organization)
         organization_serializer = OrganizationSerializer(organization, many=True)
         targets_serializer = OrganizationTargetsSerializer(targets, many=True)
         return Response({'organization': organization_serializer.data, 'domains': targets_serializer.data})
@@ -1882,7 +1959,7 @@ class ListTargetsInOrganization(APIView):
 class ListTargetsWithoutOrganization(APIView):
     def get(self, request, format=None):
         req = self.request
-        targets = Domain.objects.exclude(domains__in=Organization.objects.all())
+        targets = authorized(self.request.user, Domain).exclude(domains__in=authorized(self.request.user, Organization).all())
         targets_serializer = OrganizationTargetsSerializer(targets, many=True)
         return Response({'domains': targets_serializer.data})
 
@@ -1891,7 +1968,7 @@ class VisualiseData(APIView):
     def get(self, request, format=None):
         req = self.request
         if scan_id := safe_int_cast(req.query_params.get('scan_id')):
-            mitch_data = ScanHistory.objects.filter(id=scan_id)
+            mitch_data = authorized(self.request.user, ScanHistory).filter(id=scan_id)
             serializer = VisualiseDataSerializer(mitch_data, many=True)
             
             # Data processing to remove duplicates
@@ -1937,14 +2014,14 @@ class ListTechnology(APIView):
 
         # Determine the queryset based on the presence of target_id or scan_id
         if target_id := safe_int_cast(req.query_params.get('target_id')):
-            subdomain_filter = Subdomain.objects.filter(target_domain__id=target_id)
+            subdomain_filter = authorized(self.request.user, Subdomain).filter(target_domain__id=target_id)
         elif scan_id:
-            subdomain_filter = Subdomain.objects.filter(scan_history__id=scan_id)
+            subdomain_filter = authorized(self.request.user, Subdomain).filter(scan_history__id=scan_id)
         else:
-            subdomain_filter = Subdomain.objects.all()
+            subdomain_filter = authorized(self.request.user, Subdomain).all()
 
         # Fetch technologies and serialize the results with optimization
-        tech = Technology.objects.filter(technologies__in=subdomain_filter).annotate(
+        tech = authorized(self.request.user, Technology).filter(technologies__in=subdomain_filter).annotate(
             count=Count('name')).order_by('-count')
         
         # Optimize queries with select_related and prefetch_related to avoid N+1 queries
@@ -1963,14 +2040,14 @@ class ListDorkTypes(APIView):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         if scan_id:
-            dork = Dork.objects.filter(
-                dorks__in=ScanHistory.objects.filter(id=scan_id)
+            dork = authorized(self.request.user, Dork).filter(
+                dorks__in=authorized(self.request.user, ScanHistory).filter(id=scan_id)
             ).values('type').annotate(count=Count('type')).order_by('-count')
             serializer = DorkCountSerializer(dork, many=True)
             return Response({"dorks": serializer.data})
         else:
-            dork = Dork.objects.filter(
-                dorks__in=ScanHistory.objects.all()
+            dork = authorized(self.request.user, Dork).filter(
+                dorks__in=authorized(self.request.user, ScanHistory).all()
             ).values('type').annotate(count=Count('type')).order_by('-count')
             serializer = DorkCountSerializer(dork, many=True)
             return Response({"dorks": serializer.data})
@@ -1981,8 +2058,8 @@ class ListEmails(APIView):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         if scan_id:
-            email = Email.objects.filter(
-                emails__in=ScanHistory.objects.filter(id=scan_id)).order_by('password')
+            email = authorized(self.request.user, Email).filter(
+                emails__in=authorized(self.request.user, ScanHistory).filter(id=scan_id)).order_by('password')
             serializer = EmailSerializer(email, many=True)
             return Response({"emails": serializer.data})
 
@@ -1993,11 +2070,11 @@ class ListDorks(APIView):
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         type = req.query_params.get('type')
         if scan_id:
-            dork = Dork.objects.filter(
-                dorks__in=ScanHistory.objects.filter(id=scan_id))
+            dork = authorized(self.request.user, Dork).filter(
+                dorks__in=authorized(self.request.user, ScanHistory).filter(id=scan_id))
         else:
-            dork = Dork.objects.filter(
-                dorks__in=ScanHistory.objects.all())
+            dork = authorized(self.request.user, Dork).filter(
+                dorks__in=authorized(self.request.user, ScanHistory).all())
         if scan_id and type:
             dork = dork.filter(type=type)
         serializer = DorkSerializer(dork, many=True)
@@ -2015,8 +2092,8 @@ class ListEmployees(APIView):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         if scan_id:
-            employee = Employee.objects.filter(
-                employees__in=ScanHistory.objects.filter(id=scan_id))
+            employee = authorized(self.request.user, Employee).filter(
+                employees__in=authorized(self.request.user, ScanHistory).filter(id=scan_id))
             serializer = EmployeeSerializer(employee, many=True)
             return Response({"employees": serializer.data})
 
@@ -2029,7 +2106,7 @@ class ListPorts(APIView):
         ip_address = req.query_params.get('ip_address')
 
         # Build the base query
-        port_query = Port.objects.all()
+        port_query = authorized(self.request.user, Port).all()
 
         # Filter based on parameters
         if target_id:
@@ -2061,6 +2138,7 @@ class ListPorts(APIView):
 
 
 class ListSubdomains(APIView):
+    required_permissions = {'POST': READ}
     def get(self, request, format=None):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
@@ -2070,7 +2148,7 @@ class ListSubdomains(APIView):
         port = req.query_params.get('port')
         tech = req.query_params.get('tech')
 
-        subdomains = Subdomain.objects.filter(target_domain__project__slug=project) if project else Subdomain.objects.all()
+        subdomains = authorized(self.request.user, Subdomain).filter(target_domain__project__slug=project) if project else authorized(self.request.user, Subdomain).all()
 
         if scan_id:
             subdomain_query = subdomains.filter(scan_history__id=scan_id).distinct('name')
@@ -2108,7 +2186,7 @@ class ListSubdomains(APIView):
         if 'no_lookup_interesting' in req.query_params:
             serializer = OnlySubdomainNameSerializer(subdomain_query, many=True)
         else:
-            serializer = SubdomainSerializer(subdomain_query, many=True)
+            serializer = SubdomainSerializer(subdomain_query, many=True, context={'request': request})
         return Response({"subdomains": serializer.data})
 
     def post(self, req):
@@ -2120,7 +2198,7 @@ class ListSubdomains(APIView):
         subdomain_names = []
 
         for id in subdomain_ids:
-            subdomain_names.append(Subdomain.objects.get(id=id).name)
+            subdomain_names.append(get_object_or_404(authorized(self.request.user, Subdomain), id=id).name)
 
         if subdomain_names:
             return Response({'status': True, "results": subdomain_names})
@@ -2134,7 +2212,7 @@ class ListOsintUsers(APIView):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         if scan_id:
-            documents = MetaFinderDocument.objects.filter(scan_history__id=scan_id).exclude(author__isnull=True).values('author').distinct()
+            documents = authorized(self.request.user, MetaFinderDocument).filter(scan_history__id=scan_id).exclude(author__isnull=True).values('author').distinct()
             serializer = MetafinderUserSerializer(documents, many=True)
             return Response({"users": serializer.data})
 
@@ -2144,7 +2222,7 @@ class ListMetadata(APIView):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         if scan_id:
-            documents = MetaFinderDocument.objects.filter(scan_history__id=scan_id).distinct()
+            documents = authorized(self.request.user, MetaFinderDocument).filter(scan_history__id=scan_id).distinct()
             serializer = MetafinderDocumentSerializer(documents, many=True)
             return Response({"metadata": serializer.data})
 
@@ -2158,28 +2236,28 @@ class ListIPs(APIView):
         port = req.query_params.get('port')
 
         if target_id:
-            ips = IpAddress.objects.filter(
-                ip_addresses__in=Subdomain.objects.filter(
+            ips = authorized(self.request.user, IpAddress).filter(
+                ip_addresses__in=authorized(self.request.user, Subdomain).filter(
                     target_domain__id=target_id)).distinct()
         elif scan_id:
-            ips = IpAddress.objects.filter(
-                ip_addresses__in=Subdomain.objects.filter(
+            ips = authorized(self.request.user, IpAddress).filter(
+                ip_addresses__in=authorized(self.request.user, Subdomain).filter(
                     scan_history__id=scan_id)).distinct()
         else:
-            ips = IpAddress.objects.filter(
-                ip_addresses__in=Subdomain.objects.all()).distinct()
+            ips = authorized(self.request.user, IpAddress).filter(
+                ip_addresses__in=authorized(self.request.user, Subdomain).all()).distinct()
 
         if port:
             ips = ips.filter(
-                ports__in=Port.objects.filter(
+                ports__in=authorized(self.request.user, Port).filter(
                     number=port)).distinct()
 
 
-        serializer = IpSerializer(ips, many=True)
+        serializer = IpSerializer(ips, many=True, context={'request': request})
         return Response({"ips": serializer.data})
 
 
-class IpAddressViewSet(viewsets.ModelViewSet):
+class IpAddressViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Subdomain.objects.none()
     serializer_class = IpSubdomainSerializer
     ordering = ('name',)
@@ -2189,12 +2267,12 @@ class IpAddressViewSet(viewsets.ModelViewSet):
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
 
         if scan_id:
-            self.queryset = Subdomain.objects.filter(
+            self.queryset = authorized(self.request.user, Subdomain).filter(
                 scan_history__id=scan_id).exclude(
                 ip_addresses__isnull=True).distinct()
         else:
             self.serializer_class = IpSerializer
-            self.queryset = IpAddress.objects.all()
+            self.queryset = authorized(self.request.user, IpAddress).all()
         return self.queryset
 
     def paginate_queryset(self, queryset, view=None):
@@ -2204,7 +2282,7 @@ class IpAddressViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class SubdomainsViewSet(viewsets.ModelViewSet):
+class SubdomainsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Subdomain.objects.none()
     serializer_class = SubdomainSerializer
     ordering = ('name',)
@@ -2215,17 +2293,17 @@ class SubdomainsViewSet(viewsets.ModelViewSet):
         if scan_id:
             if 'only_screenshot' in self.request.query_params:
                 # Get subdomains that have endpoints with screenshots
-                endpoint_subdomains = EndPoint.objects.filter(
+                endpoint_subdomains = authorized(self.request.user, EndPoint).filter(
                     scan_history__id=scan_id,
                     screenshot_path__isnull=False
                 ).values_list('subdomain', flat=True).distinct()
                 queryset = (
-                    Subdomain.objects
+                    authorized(self.request.user, Subdomain)
                     .filter(scan_history__id=scan_id)
                     .filter(id__in=endpoint_subdomains)
                 )
             else:
-                queryset = Subdomain.objects.filter(scan_history=scan_id)
+                queryset = authorized(self.request.user, Subdomain).filter(scan_history=scan_id)
             
             # Optimize queries with prefetch_related to avoid N+1 queries
             queryset = queryset.prefetch_related(
@@ -2247,7 +2325,7 @@ class SubdomainsViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class SubdomainChangesViewSet(viewsets.ModelViewSet):
+class SubdomainChangesViewSet(viewsets.ReadOnlyModelViewSet):
     '''
         This viewset will return the Subdomain changes
         To get the new subdomains, we will look for ScanHistory with
@@ -2266,12 +2344,12 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
 
         if scan_id:
             # Get the current scan
-            current_scan = ScanHistory.objects.get(id=scan_id)
+            current_scan = get_object_or_404(authorized(self.request.user, ScanHistory), id=scan_id)
             domain = current_scan.domain
 
             # Get all scans for this domain that have subdomain_discovery task
             scans_with_subdomain_discovery = (
-                ScanHistory.objects
+                authorized(self.request.user, ScanHistory)
                 .filter(domain=domain)
                 .filter(tasks__overlap=['subdomain_discovery'])
                 .filter(scan_status=2)  # SUCCESS
@@ -2284,7 +2362,7 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
                 
                 # Get subdomains from current scan
                 current_subdomains = (
-                    Subdomain.objects
+                    authorized(self.request.user, Subdomain)
                     .filter(scan_history=current_scan)
                     .values_list('name', flat=True)
                     .distinct()
@@ -2292,7 +2370,7 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
                 
                 # Get subdomains from previous scan
                 previous_subdomains = (
-                    Subdomain.objects
+                    authorized(self.request.user, Subdomain)
                     .filter(scan_history=previous_scan)
                     .values_list('name', flat=True)
                     .distinct()
@@ -2303,7 +2381,7 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
                 
                 # Get the actual subdomain objects for new subdomains
                 queryset = (
-                    Subdomain.objects
+                    authorized(self.request.user, Subdomain)
                     .filter(scan_history=current_scan)
                     .filter(name__in=new_subdomains)
                     .annotate(change=Value('added', output_field=CharField()))
@@ -2313,19 +2391,19 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
                 queryset = Subdomain.objects.none()
         elif target_id:
             queryset = (
-                Subdomain.objects
+                authorized(self.request.user, Subdomain)
                 .filter(target_domain__id=target_id)
                 .annotate(change=Value('unknown', output_field=CharField()))
             )
         elif project:
             queryset = (
-                Subdomain.objects
+                authorized(self.request.user, Subdomain)
                 .filter(target_domain__project__slug=project)
                 .annotate(change=Value('unknown', output_field=CharField()))
             )
         else:
             queryset = (
-                Subdomain.objects.all()
+                authorized(self.request.user, Subdomain).all()
                 .annotate(change=Value('unknown', output_field=CharField()))
             )
 
@@ -2349,7 +2427,7 @@ class SubdomainChangesViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class EndPointChangesViewSet(viewsets.ModelViewSet):
+class EndPointChangesViewSet(viewsets.ReadOnlyModelViewSet):
     '''
         This viewset will return the EndPoint changes
     '''
@@ -2361,9 +2439,9 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
         changes = req.query_params.get('changes')
-        domain_id = safe_int_cast(ScanHistory.objects.filter(id=safe_int_cast(scan_id)).first().domain.id)
+        domain_id = get_object_or_404(authorized(self.request.user, ScanHistory), id=scan_id).domain_id
         scan_history = (
-            ScanHistory.objects
+            authorized(self.request.user, ScanHistory)
             .filter(domain=domain_id)
             .filter(tasks__overlap=['subdomain_discovery'])
             .filter(id__lte=scan_id)
@@ -2372,12 +2450,12 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
         if scan_history.count() > 1:
             last_scan = scan_history.order_by('-start_scan_date')[1]
             scanned_host_q1 = (
-                EndPoint.objects
+                authorized(self.request.user, EndPoint)
                 .filter(scan_history__id=scan_id)
                 .values('http_url')
             )
             scanned_host_q2 = (
-                EndPoint.objects
+                authorized(self.request.user, EndPoint)
                 .filter(scan_history__id=last_scan.id)
                 .values('http_url')
             )
@@ -2385,7 +2463,7 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
             removed_endpoints = scanned_host_q2.difference(scanned_host_q1)
             if changes == 'added':
                 queryset = (
-                    EndPoint.objects
+                    authorized(self.request.user, EndPoint)
                     .filter(scan_history__id=scan_id)
                     .filter(http_url__in=added_endpoint)
                     .annotate(
@@ -2400,7 +2478,7 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
                 )
             elif changes == 'removed':
                 queryset = (
-                    EndPoint.objects
+                    authorized(self.request.user, EndPoint)
                     .filter(scan_history__id=last_scan.id)
                     .filter(http_url__in=removed_endpoints)
                     .annotate(
@@ -2415,7 +2493,7 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
                 )
             else:
                 added_endpoint = (
-                    EndPoint.objects
+                    authorized(self.request.user, EndPoint)
                     .filter(scan_history__id=scan_id)
                     .filter(http_url__in=added_endpoint)
                     .annotate(
@@ -2429,7 +2507,7 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
                     )
                 )
                 removed_endpoints = (
-                    EndPoint.objects
+                    authorized(self.request.user, EndPoint)
                     .filter(scan_history__id=last_scan.id)
                     .filter(http_url__in=removed_endpoints)
                     .annotate(
@@ -2456,7 +2534,7 @@ class EndPointChangesViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class InterestingSubdomainViewSet(viewsets.ModelViewSet):
+class InterestingSubdomainViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Subdomain.objects.none()
     serializer_class = SubdomainSerializer
     ordering = ('name',)
@@ -2470,11 +2548,11 @@ class InterestingSubdomainViewSet(viewsets.ModelViewSet):
             self.serializer_class = InterestingSubdomainSerializer
 
         if scan_id:
-            queryset = get_interesting_subdomains(scan_history=scan_id)
+            queryset = restrict(self.request.user, get_interesting_subdomains(scan_history=scan_id))
         elif target_id:
-            queryset = get_interesting_subdomains(domain_id=target_id)
+            queryset = restrict(self.request.user, get_interesting_subdomains(domain_id=target_id))
         else:
-            queryset = get_interesting_subdomains()
+            queryset = restrict(self.request.user, get_interesting_subdomains())
         
         # Optimize queries with prefetch_related to avoid N+1 queries
         if hasattr(queryset, 'prefetch_related'):
@@ -2525,7 +2603,7 @@ class InterestingSubdomainViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class InterestingEndpointViewSet(viewsets.ModelViewSet):
+class InterestingEndpointViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = EndPoint.objects.none()
     serializer_class = EndpointSerializer
     ordering = ('http_url',)
@@ -2538,11 +2616,11 @@ class InterestingEndpointViewSet(viewsets.ModelViewSet):
         if 'only_endpoints' in self.request.query_params:
             self.serializer_class = InterestingEndPointSerializer
         if scan_id:
-            queryset = get_interesting_endpoints(scan_history=scan_id)
+            queryset = restrict(self.request.user, get_interesting_endpoints(scan_history=scan_id))
         elif target_id:
-            queryset = get_interesting_endpoints(target=target_id)
+            queryset = restrict(self.request.user, get_interesting_endpoints(target=target_id))
         else:
-            queryset = get_interesting_endpoints()
+            queryset = restrict(self.request.user, get_interesting_endpoints())
         
         # Optimize queries with prefetch_related to avoid N+1 queries
         if hasattr(queryset, 'prefetch_related'):
@@ -2562,7 +2640,7 @@ class InterestingEndpointViewSet(viewsets.ModelViewSet):
             queryset.order_by(*self.ordering), self.request, view=self)
 
 
-class SubdomainDatatableViewSet(viewsets.ModelViewSet):
+class SubdomainDatatableViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Subdomain.objects.none()
     serializer_class = SubdomainSerializer
 
@@ -2575,7 +2653,7 @@ class SubdomainDatatableViewSet(viewsets.ModelViewSet):
         name = req.query_params.get('name')
         project = req.query_params.get('project')
 
-        subdomains = Subdomain.objects.filter(target_domain__project__slug=project)
+        subdomains = authorized(self.request.user, Subdomain).filter(target_domain__project__slug=project)
 
         if 'is_important' in req.query_params:
             subdomains = subdomains.filter(is_important=True)
@@ -2825,23 +2903,23 @@ class SubdomainDatatableViewSet(viewsets.ModelViewSet):
         return qs
 
 
-class ListActivityLogsViewSet(viewsets.ModelViewSet):
+class ListActivityLogsViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CommandSerializer
     queryset = Command.objects.none()
     def get_queryset(self):
         req = self.request
         activity_id = safe_int_cast(req.query_params.get('activity_id'))
-        self.queryset = Command.objects.filter(activity__id=activity_id).order_by('id')
+        self.queryset = authorized(self.request.user, Command).filter(activity__id=activity_id).order_by('id')
         return self.queryset
 
 
-class ListScanLogsViewSet(viewsets.ModelViewSet):
+class ListScanLogsViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CommandSerializer
     queryset = Command.objects.none()
     def get_queryset(self):
         req = self.request
         scan_id = safe_int_cast(req.query_params.get('scan_id'))
-        self.queryset = Command.objects.filter(scan_history__id=scan_id).order_by('id')
+        self.queryset = authorized(self.request.user, Command).filter(scan_history__id=scan_id).order_by('id')
         return self.queryset
 
 
@@ -2856,17 +2934,17 @@ class ListEndpoints(APIView):
 
         if scan_id:
             endpoints = (
-                EndPoint.objects
+                authorized(self.request.user, EndPoint)
                 .filter(scan_history__id=scan_id)
             )
         elif target_id:
             endpoints = (
-                EndPoint.objects
+                authorized(self.request.user, EndPoint)
                 .filter(target_domain__id=target_id)
                 .distinct()
             )
         else:
-            endpoints = EndPoint.objects.all()
+            endpoints = authorized(self.request.user, EndPoint).all()
 
         if subdomain_name:
             endpoints = endpoints.filter(subdomain__name=subdomain_name)
@@ -2883,7 +2961,7 @@ class ListEndpoints(APIView):
         return Response({'endpoints': endpoints_serializer.data})
 
 
-class EndPointViewSet(viewsets.ModelViewSet):
+class EndPointViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = EndPoint.objects.none()
     serializer_class = EndpointSerializer
 
@@ -2896,7 +2974,7 @@ class EndPointViewSet(viewsets.ModelViewSet):
         subdomain_id = safe_int_cast(req.query_params.get('subdomain_id'))
         project = req.query_params.get('project')
 
-        endpoints_obj = EndPoint.objects.filter(scan_history__domain__project__slug=project)
+        endpoints_obj = authorized(self.request.user, EndPoint).filter(scan_history__domain__project__slug=project)
 
         gf_tag = req.query_params.get(
             'gf_tag') if 'gf_tag' in req.query_params else None
@@ -3127,7 +3205,7 @@ class EndPointViewSet(viewsets.ModelViewSet):
                     print(e)
         return qs
 
-class DirectoryViewSet(viewsets.ModelViewSet):
+class DirectoryViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = DirectoryFile.objects.none()
     serializer_class = DirectoryFileSerializer
 
@@ -3142,11 +3220,11 @@ class DirectoryViewSet(viewsets.ModelViewSet):
                 'message': 'Scan id or subdomain id must be provided.'
             })
 
-        subdomains = Subdomain.objects.filter(scan_history__id=scan_id) if scan_id else \
-                     Subdomain.objects.filter(id=subdomain_id)
-        dirs_scans = DirectoryScan.objects.filter(directories__in=subdomains)
+        subdomains = authorized(self.request.user, Subdomain).filter(scan_history__id=scan_id) if scan_id else \
+                     authorized(self.request.user, Subdomain).filter(id=subdomain_id)
+        dirs_scans = authorized(self.request.user, DirectoryScan).filter(directories__in=subdomains)
 
-        return DirectoryFile.objects.filter(directory_files__in=dirs_scans) \
+        return authorized(self.request.user, DirectoryFile).filter(directory_files__in=dirs_scans) \
             .distinct() \
             .order_by('id')
 
@@ -3155,7 +3233,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Project.objects.filter(user=self.request.user)
+        return authorized(self.request.user, Project).filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -3165,7 +3243,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("You don't have permission to modify this project.")
         serializer.save()
 
-class VulnerabilityViewSet(viewsets.ModelViewSet):
+class VulnerabilityViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Vulnerability.objects.none()
     serializer_class = VulnerabilitySerializer
 
@@ -3181,9 +3259,9 @@ class VulnerabilityViewSet(viewsets.ModelViewSet):
         slug = self.request.GET.get('project', None)
 
         if slug:
-            vulnerabilities = Vulnerability.objects.filter(scan_history__domain__project__slug=slug)
+            vulnerabilities = authorized(self.request.user, Vulnerability).filter(scan_history__domain__project__slug=slug)
         else:
-            vulnerabilities = Vulnerability.objects.all()
+            vulnerabilities = authorized(self.request.user, Vulnerability).all()
 
         if scan_id:
             qs = (
@@ -3198,7 +3276,7 @@ class VulnerabilityViewSet(viewsets.ModelViewSet):
                 .distinct()
             )
         elif subdomain_name:
-            subdomains = Subdomain.objects.filter(name=subdomain_name)
+            subdomains = authorized(self.request.user, Subdomain).filter(name=subdomain_name)
             qs = (
                 vulnerabilities
                 .filter(subdomain__in=subdomains)
@@ -3507,7 +3585,7 @@ class GetIpDetails(APIView):
             return Response({"error": "IP address is required"}, status=400)
 
         # Build the base query
-        ip_query = IpAddress.objects.filter(address=ip_address)
+        ip_query = authorized(self.request.user, IpAddress).filter(address=ip_address)
 
         if scan_id:
             ip_query = ip_query.filter(
@@ -3530,7 +3608,7 @@ class GetIpDetails(APIView):
             
         serializer = IpSerializer(
             ip_query.first(), 
-            context={'scan_id': scan_id}
+            context={'scan_id': scan_id, 'request': request}
         )
         return Response(serializer.data)
 
@@ -3670,7 +3748,7 @@ class FetchScreenshots(APIView):
             return None
         
         # Get endpoints with screenshots
-        endpoints_with_screenshots = EndPoint.objects.filter(
+        endpoints_with_screenshots = authorized(self.request.user, EndPoint).filter(
             screenshot_path__isnull=False
         ).select_related('subdomain').prefetch_related(
             'subdomain__ip_addresses',

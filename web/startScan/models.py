@@ -1351,7 +1351,7 @@ class ScopeRule(models.Model):
 	"""An authorized target pattern for a project (scope allowlist entry).
 
 	`pattern` is matched against the scanned domain name: an exact host
-	('bpm.mr'), a wildcard ('*.bpm.mr'), or a bare domain which also covers its
+	('example.com'), a wildcard ('*.example.com'), or a bare domain which also covers its
 	subdomains. `mandate_reference` records the written authorization (contract
 	number, date, ...).
 	"""

@@ -4,8 +4,7 @@ Covers object-level authorization (a user cannot read or modify a register row
 of a project they may not access, §8.2.2) and the write permission required for
 a risk disposition (§8.2.1, server-side §8.3.1).
 
-NOTE: these tests were NOT executed in the authoring (cloud) session, which has
-no database. Run them on the deployment/CI environment:
+Run with:
     python3 manage.py test startScan.tests.test_asm_ui_authz
 """
 from django.contrib.auth import get_user_model

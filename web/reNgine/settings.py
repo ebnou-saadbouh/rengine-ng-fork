@@ -142,6 +142,11 @@ TEMPLATES = [
 }]
 ROOT_URLCONF = 'reNgine.urls'
 REST_FRAMEWORK = {
+    # === ASM fork: deny by default (see api/permissions.py) ===
+    'DEFAULT_PERMISSION_CLASSES': (
+        'api.permissions.ApiAccess',
+    ),
+    # === end ASM fork ===
     'DEFAULT_RENDERER_CLASSES': (
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
