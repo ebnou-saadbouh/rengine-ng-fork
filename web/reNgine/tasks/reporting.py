@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from reNgine.celery import app
 from reNgine.definitions import (
+    ABORTED_TASK,
     FAILED_TASK,
     SUCCESS_TASK,
 )
@@ -44,8 +45,14 @@ def report(ctx=None, description=None):
     # Get task status - since report is a callback, all tasks are completed
     failed_count = failed_tasks.count()
     
+    # === ASM fork: this callback also runs when someone stops the scan. It stays
+    # stopped: it did not look at everything, so nothing can be concluded from it. ===
+    if (subscan.status if subscan else scan.scan_status) == ABORTED_TASK:
+        status = ABORTED_TASK
+        status_h = 'ABORTED'
+        logger.info(f'Scan {scan_id}: Stopped by a user')
     # Determine status based on failures only
-    if failed_count > 0:
+    elif failed_count > 0:
         status = FAILED_TASK
         status_h = 'FAILED'
         logger.info(f'Scan {scan_id}: Completed with {failed_count} failed tasks')

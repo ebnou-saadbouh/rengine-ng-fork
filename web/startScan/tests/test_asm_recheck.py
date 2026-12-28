@@ -19,11 +19,13 @@ from django.utils import timezone
 
 from reNgine.asm import recheck
 from reNgine.asm.lifecycle import record_check, update_lifecycle
+from reNgine.definitions import ABORTED_TASK, RUNNING_TASK, SUCCESS_TASK
 from reNgine.tasks.vulnerability import nuclei_individual_severity_module, nuclei_scan, parse_nuclei_result
 from reNgine.utilities.database import save_vulnerability
 from reNgine.utilities.url import sanitize_url
 from startScan.models import (
-    ScopePolicy, ScopeRule, Subdomain, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle)
+    ScopePolicy, ScopeRule, SubScan, Subdomain, Vulnerability, VulnerabilityEvent,
+    VulnerabilityLifecycle)
 from startScan.tests.test_asm_register import RegisterCase, WWW
 
 TARGET = {'host': 'www.alpha.example', 'port': 443, 'type': 'http', 'template_id': 'exposed-file',
@@ -139,6 +141,47 @@ class InputTests(RegisterCase):
             self.assertTrue(recheck.why_not_recheckable(row), template_id)
 
 
+class StoppedScanTests(RegisterCase):
+    """A scan stopped halfway did not look at everything: it proves nothing."""
+
+    def finish(self, scan, **ctx):
+        from reNgine.tasks.reporting import report
+        with mock.patch('reNgine.tasks.reporting.send_scan_notif') as notif, \
+                mock.patch.object(recheck, 'recheck_after_scan') as after, \
+                mock.patch('reNgine.asm.enrichment.enrich_scan'), \
+                mock.patch('reNgine.asm.diff.build_diff', return_value=None) as diff:
+            report(ctx={'scan_history_id': scan.id, 'engine_id': self.engines[0].id, **ctx})
+        return after.call_count, diff.call_count, notif.delay.call_args[1]['status']
+
+    def test_a_stopped_scan_stays_stopped_and_writes_nothing(self):
+        self.scan(1)
+        scan = self.scan(2, urls=(), process=False)
+        scan.scan_status = ABORTED_TASK
+        scan.save()
+        self.assertEqual(self.finish(scan), (0, 0, 'ABORTED'))
+        scan.refresh_from_db()
+        self.assertEqual(scan.scan_status, ABORTED_TASK)
+        self.assertFalse(self.row().events.filter(kind='not_seen').exists())
+
+    def test_a_finished_scan_is_written(self):
+        self.scan(1)
+        scan = self.scan(2, urls=(), process=False)
+        scan.scan_status = RUNNING_TASK
+        scan.save()
+        self.assertEqual(self.finish(scan), (1, 1, 'SUCCESS'))
+        self.assertTrue(self.row().events.filter(kind='not_seen').exists())
+
+    def test_a_stopped_subscan_stays_stopped(self):
+        scan = self.scan(1)
+        subscan = SubScan.objects.create(
+            scan_history=scan, subdomain=Subdomain.objects.filter(scan_history=scan).first(),
+            start_scan_date=scan.start_scan_date, status=ABORTED_TASK, type='vulnerability_scan', celery_ids=[])
+        self.finish(scan, subscan_id=subscan.id)
+        subscan.refresh_from_db()
+        scan.refresh_from_db()
+        self.assertEqual((subscan.status, scan.scan_status), (ABORTED_TASK, SUCCESS_TASK))
+
+
 class SignedTestsOnly(RegisterCase):
     """The tests that the nuclei team did not sign stay installed but are not run."""
 
@@ -160,12 +203,12 @@ class SignedTestsOnly(RegisterCase):
                              'yaml_configuration': yaml.safe_load(engine.yaml_configuration)})
         return severity.si.call_args[0][0]
 
-    def test_monitoring_engines_only(self):
+    def test_every_engine_unless_it_says_otherwise(self):
         option = '-disable-unsigned-templates'
-        self.assertIn(option, self.command('ASM - Monitoring (inventory)'))
-        self.assertNotIn(option, self.command('Scan - Active (common ports)'))
-        self.assertIn(option, self.command('Scan - Active (common ports)', signed_templates_only=True))
-        self.assertNotIn(option, self.command('ASM - Monitoring (fast)', signed_templates_only=False))
+        for engine in ('ASM - Monitoring (inventory)', 'Scan - Active (common ports)'):
+            self.assertIn(option, self.command(engine))
+            self.assertIn(option, self.command(engine, custom_templates=['mine']))
+            self.assertNotIn(option, self.command(engine, signed_templates_only=False))
 
     def test_a_finding_of_an_unsigned_test_is_left_to_a_person(self):
         with tempfile.TemporaryDirectory() as folder, \

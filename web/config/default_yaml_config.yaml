@@ -133,6 +133,7 @@ vulnerability_scan: {
     # 'tags': [],                 # Nuclei tags (https://github.com/projectdiscovery/nuclei-templates)
     # 'templates': [],            # Nuclei templates (https://github.com/projectdiscovery/nuclei-templates)
     # 'custom_templates': []      # Nuclei custom templates uploaded in reNgine
+    # 'signed_templates_only': false,  # Also run templates that the Nuclei team did not sign (default: true)
   }
 }
 waf_detection: {

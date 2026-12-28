@@ -78,13 +78,13 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
   `reNgine/asm/monitoring.py` → `launch_monitoring_scan(domain_id, engine_id)`
   injecte les sous-domaines connus comme `imported_subdomains`.
 - Moteur dédié **« ASM - Monitoring (inventory) »** (sans `subdomain_discovery`).
-- **Tests signés seulement** : les moteurs « ASM - Monitoring » et « Revérifier » passent
+- **Tests signés seulement** : tous les moteurs et « Revérifier » passent
   `-disable-unsigned-templates` à Nuclei. Les tests non signés par son équipe (collection
   geeknik livrée avec reNgine, `ssrf_nagli.yaml`, tests ajoutés à la main) restent
   installés mais ne sont pas lancés : ils peuvent être agressifs ou se tromper.
-  - Réglage par moteur : `'signed_templates_only': true` ou `false` dans le bloc `nuclei`.
-    Sans cette ligne : oui pour les moteurs dont le nom commence par « ASM - Monitoring »,
-    non pour les autres. « Revérifier » ne lance jamais un test non signé.
+  - Pour lancer aussi des tests non signés (les tiens, par exemple) :
+    `'signed_templates_only': false` dans le bloc `nuclei` du moteur. « Revérifier » ne
+    lance jamais un test non signé.
   - Les failles déjà trouvées par ces tests restent dans le registre, avec la mention
     « Test non officiel » : une personne décide.
 
@@ -128,6 +128,7 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 | Plus exposée | plus rien ne répond : 3 contrôles de suite sur au moins 24 h (`GONE_MIN_CHECKS`, `GONE_MIN_SPAN`) |
 | Réapparue | elle était corrigée ou plus exposée, elle est revue |
 
+Un scan **arrêté** par une personne reste « arrêté » : il n'écrit rien dans le registre.
 Un scan qui ne voit plus une faille **ne prouve rien** (autre moteur, site en panne,
 raté ponctuel) : il déclenche seulement une revérification. Si elle ne permet pas de
 conclure, l'état ne change pas.
