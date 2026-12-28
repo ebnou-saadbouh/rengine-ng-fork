@@ -1536,7 +1536,8 @@ EVENT_CHOICES = (
 class VulnerabilityEvent(models.Model):
 	"""Append-only journal of the register: what was observed, what was decided,
 	when, by whom. An entry is never changed nor removed by the application; it
-	only disappears with the target it belongs to."""
+	only disappears with the target it belongs to, or if an administrator removes
+	what a deleted scan wrote (asm_forget_scan)."""
 	id = models.AutoField(primary_key=True)
 	lifecycle = models.ForeignKey(
 		VulnerabilityLifecycle, on_delete=models.CASCADE, related_name='events')

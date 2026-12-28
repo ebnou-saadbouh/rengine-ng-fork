@@ -1321,7 +1321,7 @@ class StopScan(APIView):
         )
         if tasks.exists():
             for task in tasks:
-                if subscan_id and task.id not in subscan.celery_ids:
+                if subscan_id and task.celery_id not in subscan.celery_ids:
                     continue
                 task.status = ABORTED_TASK
                 task.time = timezone.now()

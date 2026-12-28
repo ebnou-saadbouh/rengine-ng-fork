@@ -128,7 +128,14 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 | Plus exposée | plus rien ne répond : 3 contrôles de suite sur au moins 24 h (`GONE_MIN_CHECKS`, `GONE_MIN_SPAN`) |
 | Réapparue | elle était corrigée ou plus exposée, elle est revue |
 
-Un scan **arrêté** par une personne reste « arrêté » : il n'écrit rien dans le registre.
+**Arrêter un scan** (`reNgine/asm/stop.py`) : l'outil en cours est tué en quelques secondes
+(`CHECK_EVERY`), les étapes suivantes ne démarrent pas, et le scan n'écrit rien dans le
+registre. Le supprimer pendant qu'il tourne l'arrête aussi. Un scan **terminé** puis
+supprimé laisse ses lignes dans l'historique : ce qu'il a vu reste vrai.
+Pour effacer les lignes d'un scan arrêté puis supprimé avant cette correction :
+`manage.py asm_forget_scan --from "2026-01-31 21:15" --to "2026-01-31 21:45"` (montre
+seulement ; ajouter `--apply` pour effacer).
+
 Un scan qui ne voit plus une faille **ne prouve rien** (autre moteur, site en panne,
 raté ponctuel) : il déclenche seulement une revérification. Si elle ne permet pas de
 conclure, l'état ne change pas.
@@ -167,7 +174,7 @@ Relire l'historique d'une cible (n'efface rien) :
 `from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
 
 Tests : `manage.py test startScan.tests.test_asm_register
-startScan.tests.test_asm_recheck startScan.tests.test_asm_ui_authz`, à lancer dans le
+startScan.tests.test_asm_recheck startScan.tests.test_asm_stop startScan.tests.test_asm_ui_authz`, à lancer dans le
 conteneur **celery**, où Nuclei est installé (ailleurs, ses tests sont ignorés).
 
 ### 3.9 Intégrations UI

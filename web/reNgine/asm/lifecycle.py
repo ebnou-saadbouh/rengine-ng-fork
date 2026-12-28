@@ -398,6 +398,29 @@ def _describe(lc, key, v, vulns):
     }
 
 
+def forget_events(events):
+    """Remove these lines from the journal and recompute their findings. A finding
+    without any line left goes away. Returns [(status before, status after, id)] of
+    the findings that changed. Only for asm_forget_scan: a person asks for it."""
+    from startScan.models import VulnerabilityEvent, VulnerabilityLifecycle
+    changed, by_domain = [], {}
+    for e in events:
+        by_domain.setdefault(e.lifecycle.domain_id, []).append(e)
+    for domain_id, lines in by_domain.items():
+        with _one_writer(domain_id):
+            VulnerabilityEvent.objects.filter(pk__in=[e.pk for e in lines]).delete()
+            for lc in VulnerabilityLifecycle.objects.filter(pk__in={e.lifecycle_id for e in lines}):
+                pk, before, after = lc.pk, lc.get_status_display(), 'retirée du registre'
+                if lc.events.exists():
+                    _summarize(lc)
+                    after = lc.get_status_display()
+                else:
+                    lc.delete()
+                if before != after:
+                    changed.append((before, after, pk))
+    return changed
+
+
 def record_check(lc, result, started_at, details, scan=None, author=None):
     """Write the result of a recheck. `started_at` matters: a finding detected
     after the recheck began must not be closed by it."""

@@ -166,7 +166,8 @@ def execute_command(command, shell, cwd):
         cwd=cwd,
         bufsize=-1,
         universal_newlines=True,
-        encoding='utf-8'
+        encoding='utf-8',
+        start_new_session=True,  # ASM fork: to kill the tool with what it started
     )
 
 

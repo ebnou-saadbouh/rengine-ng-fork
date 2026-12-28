@@ -5,6 +5,7 @@ import time
 
 from celery.utils.log import get_task_logger
 
+from reNgine.asm.stop import is_command_stopped, killed_with_scan
 from reNgine.celery import app
 from reNgine.utilities.command import (
     create_command_object,
@@ -35,13 +36,19 @@ def run_command(cmd, cwd=None, shell=False, history_file=None, scan_id=None, act
     Returns:
         tuple: A tuple containing the return code and output of the command.
     """
+    if is_command_stopped(scan_id):  # === ASM fork ===
+        logger.warning(f'Scan {scan_id} was stopped: command not started')
+        return -1, ''
     logger.info(f"Starting execution of command: {cmd}")
     command_obj = create_command_object(cmd, scan_id, activity_id)
     command = prepare_command(cmd, shell)
     logger.debug(f"Prepared run command: {command}")
     
     process = execute_command(command, shell, cwd)
-    output, error_output = process.communicate()
+    with killed_with_scan(process, scan_id) as killed:
+        output, error_output = process.communicate()
+    if killed.is_set():
+        return -1, ''
     return_code = process.returncode
 
     # Combine stdout and stderr if requested
@@ -101,6 +108,9 @@ def stream_command(cmd, cwd=None, shell=False, history_file=None, encoding='utf-
     Yields:
         str or dict: Each line of the command output, processed and potentially parsed as JSON.
     """
+    if is_command_stopped(scan_id):  # === ASM fork ===
+        logger.warning(f'Scan {scan_id} was stopped: command not started')
+        return
     logger.info(f"Starting real-time execution of command: {cmd}")
     command_obj = create_command_object(cmd, scan_id, activity_id)
     command = prepare_command(cmd, shell)
@@ -115,8 +125,15 @@ def stream_command(cmd, cwd=None, shell=False, history_file=None, encoding='utf-
         cwd=cwd,
         bufsize=1,  # Line buffered
         universal_newlines=True,
-        encoding=encoding
+        encoding=encoding,
+        start_new_session=True,  # ASM fork: to kill the tool with what it started
     )
+    with killed_with_scan(process, scan_id) as killed:
+        yield from _stream_output(process, trunc_char, command_obj, killed, cmd, history_file)
+
+
+def _stream_output(process, trunc_char, command_obj, killed, cmd, history_file):
+    """Second half of stream_command: yield the output of a started process."""
 
     # Initialize buffers and tracking variables
     stdout_buffer = ""
@@ -186,6 +203,8 @@ def stream_command(cmd, cwd=None, shell=False, history_file=None, encoding='utf-
 
     # Wait for process completion
     process.wait()
+    if killed.is_set():  # the scan was stopped, and may even be deleted by now
+        return
     return_code = process.returncode
 
     # Log completion status

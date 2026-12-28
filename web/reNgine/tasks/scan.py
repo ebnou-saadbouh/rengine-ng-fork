@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from reNgine.celery import app
 from reNgine.definitions import (
+    ABORTED_TASK,
     GF_PATTERNS,
     LIVE_SCAN,
     SCHEDULED_SCAN,
@@ -98,6 +99,10 @@ def initiate_scan(
                 initiated_by_id=initiated_by_id,
             )
         scan = ScanHistory.objects.get(pk=scan_history_id)
+
+        if scan.scan_status == ABORTED_TASK:  # ASM fork: stopped while it was waiting
+            logger.warning(f'Scan {scan_history_id} was stopped before it started')
+            return {'success': False, 'error': 'Scan stopped'}
 
         # === ASM fork: scope guardrail — block out-of-scope targets ===
         try:
@@ -262,7 +267,7 @@ def initiate_scan(
         logger.info(f'Running Celery workflow with {len(workflow.tasks) + 1} tasks')
         task = chain(workflow, callback).on_error(callback).delay()
         scan.celery_ids.append(task.id)
-        scan.save()
+        scan.save(update_fields=['celery_ids'])  # not the status: it may just have been stopped
 
         return {
             'success': True,
@@ -375,7 +380,7 @@ def initiate_subscan(
         # Add task to scan history
         if scan_type not in scan.tasks:
             scan.tasks.append(scan_type)
-            scan.save()
+            scan.save(update_fields=['tasks'])
 
         # Send start notif
         send_scan_notif.delay(
@@ -407,7 +412,7 @@ def initiate_subscan(
         # Run Celery tasks
         task = chain(workflow, callback).on_error(callback).delay()
         subscan.celery_ids.append(task.id)
-        subscan.save()
+        subscan.save(update_fields=['celery_ids'])
 
         return {
             'success': True,

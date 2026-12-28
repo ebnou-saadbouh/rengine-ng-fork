@@ -255,7 +255,7 @@ def fetch_url(self, urls=[], ctx={}, description=None):
     # Combine old gf patterns with new ones
     if gf_patterns and is_iterable(gf_patterns):
         self.scan.used_gf_patterns = ','.join(gf_patterns)
-        self.scan.save()
+        self.scan.save(update_fields=['used_gf_patterns'])
 
     # Run gf patterns on saved endpoints
     # TODO: refactor to Celery task

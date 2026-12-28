@@ -10,7 +10,9 @@ from redis import Redis
 from reNgine.utilities.misc import fmt_traceback, get_traceback_path
 from reNgine.utilities.notification import get_output_file_name
 from reNgine.utilities.database import get_task_cache_key
+from reNgine.asm.stop import is_stopped, task_of
 from reNgine.definitions import (
+	ABORTED_TASK,
 	CELERY_TASK_STATUS_MAP,
 	FAILED_TASK,
 	RUNNING_TASK,
@@ -309,6 +311,13 @@ class RengineTask(Task):
 		
 		# Load database objects
 		context.load_database_objects()
+
+		# === ASM fork: after "Stop", the next steps do not start ===
+		def stopped():
+			return is_stopped(context.scan_id, context.subscan_id)
+		if stopped():
+			get_task_logger(task_name).warning(f'Scan {context.scan_id} was stopped: {task_name} not started')
+			return False
 		
 		logger = get_task_logger(context.task_name)
 
@@ -393,10 +402,16 @@ class RengineTask(Task):
 		# Execute task, catch exceptions and update ScanActivity object after
 		# task has finished running.
 		try:
-			context.result = self.run(*args, **kwargs)
+			with task_of(context.subscan_id):
+				context.result = self.run(*args, **kwargs)
 			context.status = SUCCESS_TASK
+			if stopped():
+				context.status, context.result = ABORTED_TASK, None
 
 		except Exception as exc:
+			if stopped():  # not a failure, and its folder may be deleted by now
+				context.status, context.result = ABORTED_TASK, None
+				return None
 			context.status = FAILED_TASK
 			context.error = repr(exc)
 			context.traceback = fmt_traceback(exc)
@@ -478,10 +493,10 @@ class RengineTask(Task):
 			context.activity.scan_of = context.scan
 			context.activity.save()
 			context.scan.celery_ids.append(celery_id)
-			context.scan.save()
+			context.scan.save(update_fields=['celery_ids'])  # not the status: it may just have been stopped
 		if context.subscan:
 			context.subscan.celery_ids.append(celery_id)
-			context.subscan.save()
+			context.subscan.save(update_fields=['celery_ids'])
 
 		# Send notification
 		self.notify()

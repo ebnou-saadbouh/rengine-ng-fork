@@ -80,5 +80,4 @@ def launch_monitoring_scan(domain_id, engine_id, initiated_by_id=None):
         'initiated_by_id': initiated_by_id,
     }
     initiate_scan.apply_async(kwargs=kwargs)
-    scan.save()
     return {'scan_history_id': scan.id, 'domain': domain.name, 'imported': len(inventory)}
