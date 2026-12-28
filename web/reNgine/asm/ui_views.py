@@ -8,7 +8,7 @@ truth; every screen here is a view/filter of it. Isolated from reNgine core
 import logging
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import render
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,10 @@ SEVERITY_LABEL = {-1: 'Inconnue', 0: 'Info', 1: 'Faible',
 DISPOSITION_CLASS = {'remediate': 'light text-dark', 'false_positive': 'secondary',
                      'risk_accepted': 'warning', 'not_ours': 'dark', 'wont_fix': 'secondary'}
 CHECK_CLASS = {'present': 'danger', 'absent': 'success',
-               'unreachable': 'secondary', 'inconclusive': 'light text-dark'}
+               'unreachable': 'secondary', 'blocked': 'warning', 'inconclusive': 'light text-dark'}
+# The last recheck was blocked and nothing was seen since: a person must look.
+TO_CONFIRM = (Q(status__in=('new', 'open', 'reappeared'), last_check_result='blocked')
+              & (Q(last_seen_date=None) | Q(last_seen_date__lt=F('last_checked_at'))))
 
 
 def _authorized_project(request, slug):
@@ -66,10 +69,17 @@ def _can_recheck(user):
 def _state_sentence(lc):
     """Why the finding is in this state, in one sentence."""
     from django.utils import timezone
+    from reNgine.asm.recheck import can_be_confirmed, why_not_recheckable
 
     def day(value):
         return timezone.localtime(value).strftime('%d/%m/%Y') if value else '?'
     if lc.status == 'fixed':
+        by_hand = lc.events.filter(kind='confirmed').last()
+        if by_hand and by_hand.occurred_at > max(filter(None, (
+                lc.last_seen_date, lc.last_checked_at if lc.last_check_result == 'absent' else None,
+                lc.first_seen_date))):
+            return (f'Correction confirmée par {by_hand.author_name} le {day(by_hand.occurred_at)}. '
+                    f'Si la faille est revue, elle redeviendra « Réapparue ».')
         if lc.fix_verified:
             return (f'Le même test a été refait le {day(lc.last_checked_at)} : '
                     f'le service répond et la faille n\'y est plus.'
@@ -83,8 +93,14 @@ def _state_sentence(lc):
     if lc.unreachable_since:
         return (f'Non vérifiée : le service ne répond plus depuis le {day(lc.unreachable_since)}. '
                 f'Elle passera « Plus exposée » si plusieurs contrôles le confirment.')
+    if lc.last_check_result == 'blocked' and can_be_confirmed(lc):
+        last = lc.events.filter(kind='check').last()
+        return f'À confirmer. {(last.details or {}).get("reason", "") if last else ""}'
     if lc.last_check_result == 'inconclusive' and lc.last_checked_at > (lc.last_seen_date or lc.last_checked_at):
         return 'Non vérifiée : la dernière revérification n\'a pas permis de conclure (voir l\'historique).'
+    if lc.consecutive_missing and why_not_recheckable(lc) and can_be_confirmed(lc):
+        return (f'Vue pour la dernière fois le {day(lc.last_seen_date)}. L\'outil ne sait pas refaire ce test : '
+                f'si elle est corrigée, une personne doit le confirmer.')
     if lc.status == 'reappeared':
         return f'Elle avait disparu, elle est de nouveau là depuis le {day(lc.last_seen_date)}.'
     if lc.status == 'new':
@@ -118,6 +134,10 @@ def _history(lc, limit=100):
         elif e.kind == 'check':
             line['title'] = f'Revérification : {e.get_result_display().lower()}'
             line['class'], line['text'] = CHECK_CLASS.get(e.result, 'light text-dark'), details.get('reason', '')
+            if details.get('codes'):
+                line['text'] += f' Réponse au test : {", ".join(map(str, details["codes"]))}.'
+        elif e.kind == 'confirmed':
+            line['class'], line['text'] = 'success', details.get('reason', '')
         elif e.kind == 'decision':
             until = parse_date(details.get('review_date') or '')
             line['title'] = f'Décision : {dispositions.get(details.get("disposition"), "?")}'
@@ -137,7 +157,7 @@ def asm_register(request, slug):
     with filters (to-do / new / reappeared / fixed / all), tier and search."""
     from django.http import Http404
     from reNgine.asm.lifecycle import expire_due_decisions
-    from startScan.models import (VulnerabilityLifecycle, VULN_STATUS_ACTIVE,
+    from startScan.models import (VulnerabilityEvent, VulnerabilityLifecycle, VULN_STATUS_ACTIVE,
                                    VULN_STATUS_CHOICES, DISPOSITION_REMEDIATE)
 
     project = _authorized_project(request, slug)
@@ -159,6 +179,8 @@ def asm_register(request, slug):
         rows = rows.exclude(disposition=DISPOSITION_REMEDIATE)
     elif status == 'review':
         rows = rows.exclude(review_note='')
+    elif status == 'to_confirm':
+        rows = rows.filter(TO_CONFIRM)
     elif status in dict(VULN_STATUS_CHOICES):
         rows = rows.filter(status=status)
     # 'all' -> no filter
@@ -174,6 +196,7 @@ def asm_register(request, slug):
 
     rows = rows.select_related('domain').order_by('priority_tier', '-last_seen_date')
 
+    to_confirm = set(base.filter(TO_CONFIRM).values_list('pk', flat=True))
     display = []
     for r in rows[:500]:
         display.append({
@@ -186,6 +209,7 @@ def asm_register(request, slug):
             'disposition_label': r.get_disposition_display(),
             'disposition_class': DISPOSITION_CLASS.get(r.disposition, 'secondary'),
             'is_treated': r.disposition != DISPOSITION_REMEDIATE,
+            'to_confirm': r.pk in to_confirm,
         })
 
     counts = {
@@ -195,6 +219,7 @@ def asm_register(request, slug):
         'fixed': base.filter(status='fixed').count(),
         'not_exposed': base.filter(status='not_exposed').count(),
         'review': base.exclude(review_note='').count(),
+        'to_confirm': len(to_confirm),
         'treated': base.exclude(disposition=DISPOSITION_REMEDIATE).count(),
         'all': base.count(),
     }
@@ -204,6 +229,10 @@ def asm_register(request, slug):
         'rows': display,
         'shown': len(display),
         'counts': counts,
+        'silent_sites': (VulnerabilityEvent.objects.filter(
+            lifecycle__in=to_confirm, kind='check', result='blocked', details__silent=True,
+            occurred_at=F('lifecycle__last_checked_at'))
+            .values('lifecycle__subdomain_name').distinct().count()),
         'f_status': status,
         'f_tier': tier,
         'f_q': q,
@@ -221,7 +250,7 @@ def asm_vuln_detail(request, slug, lc_id):
     from datetime import timedelta
     from django.utils import timezone
     from reNgine.asm.lifecycle import RISK_ACCEPTANCE_DAYS, expire_due_decisions
-    from reNgine.asm.recheck import IN_PROGRESS_MINUTES, why_not_recheckable
+    from reNgine.asm.recheck import IN_PROGRESS_MINUTES, can_be_confirmed, why_not_recheckable
     from scanEngine.models import EngineType
     from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
                                    DISPOSITION_WONT_FIX)
@@ -259,6 +288,7 @@ def asm_vuln_detail(request, slug, lc_id):
         'can_recheck': _can_recheck(request.user),
         'can_decide': _can_decide_disposition(request.user),
         'why_not_recheckable': why_not_recheckable(lc),
+        'can_confirm': _can_decide_disposition(request.user) and can_be_confirmed(lc),
         'default_end_date': timezone.localdate() + timedelta(days=RISK_ACCEPTANCE_DAYS),
         'status_class': STATUS_CLASS.get(lc.status, 'secondary'),
         'severity_label': SEVERITY_LABEL.get(lc.severity, '—'),
@@ -323,6 +353,32 @@ def asm_set_disposition(request, slug, lc_id):
         record_decision(lc, request.user, disposition, reason,
                         None if disposition == DISPOSITION_REMEDIATE else end_date)
         messages.info(request, 'Décision enregistrée.')
+    return back
+
+
+@login_required
+def asm_confirm_fix(request, slug, lc_id):
+    """Button "Confirmer la correction": a person checked on the server. Refused when
+    the tool can tell by itself. Same right as a decision."""
+    from django.contrib import messages
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404, redirect
+    from reNgine.asm.lifecycle import confirm_fix
+    from startScan.models import VulnerabilityLifecycle
+
+    project = _authorized_project(request, slug)
+    if project is None:
+        raise Http404('Projet inconnu ou non autorisé.')
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
+    back = redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
+    if request.method != 'POST':
+        return back
+    if not _can_decide_disposition(request.user):
+        messages.error(request, "Vous n'êtes pas autorisé à confirmer une correction sur ce projet.")
+    elif confirm_fix(lc, request.user, (request.POST.get('note') or '').strip()[:1000]):
+        messages.info(request, 'Correction confirmée.')
+    else:
+        messages.error(request, "L'outil peut conclure lui-même sur cette faille : cliquez sur « Revérifier ».")
     return back
 
 

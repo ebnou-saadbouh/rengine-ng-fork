@@ -21,6 +21,13 @@
           <span class="ms-1">Projet : <b>{{ project.name }}</b></span>
         </p>
 
+        {% if silent_sites %}
+        <div class="alert alert-warning font-13 py-2" role="alert">
+          <b>Nous sommes peut-être bloqués par un pare-feu.</b> {{ silent_sites }} site{{ silent_sites|pluralize }} ne nous répond{{ silent_sites|pluralize:"ent" }} plus, depuis le même moment. Aucun état n'a été changé.
+          À faire : vérifier que l'adresse de ce scanner est autorisée, puis relancer un scan. Si ces sites ont vraiment été arrêtés, le confirmer sur leurs fiches.
+        </div>
+        {% endif %}
+
         {# --- Filtres par état (chips) --- #}
         <div class="btn-group btn-group-sm mb-3 flex-wrap" role="group">
           <a href="?status=todo{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
@@ -41,6 +48,11 @@
           <a href="?status=treated{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'treated' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              Décidées <span class="badge bg-light text-dark ms-1">{{ counts.treated }}</span></a>
+          {% if counts.to_confirm or f_status == 'to_confirm' %}
+          <a href="?status=to_confirm{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'to_confirm' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             À confirmer <span class="badge bg-light text-dark ms-1">{{ counts.to_confirm }}</span></a>
+          {% endif %}
           {% if counts.review or f_status == 'review' %}
           <a href="?status=review{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'review' %}btn-primary{% else %}btn-outline-primary{% endif %}">
@@ -93,7 +105,7 @@
               {% for row in rows %}
               <tr>
                 <td><span class="badge bg-{{ row.tier_class }}">{{ row.tier_label }}</span></td>
-                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}{% if row.obj.review_note %} <span class="badge bg-warning" title="{{ row.obj.review_note }}">À revoir</span>{% endif %}{% if row.obj.status == 'fixed' and not row.obj.fix_verified %} <span class="text-muted font-12">non revérifiée</span>{% endif %}</td>
+                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}{% if row.obj.review_note %} <span class="badge bg-warning" title="{{ row.obj.review_note }}">À revoir</span>{% endif %}{% if row.to_confirm %} <span class="badge bg-warning">À confirmer</span>{% endif %}{% if row.obj.status == 'fixed' and not row.obj.fix_verified %} <span class="text-muted font-12">non revérifiée</span>{% endif %}</td>
                 <td><a href="{% url 'asm_vuln_detail' project.slug row.obj.id %}">{{ row.obj.name|default:row.obj.vuln_key|truncatechars:70 }}</a></td>
                 <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}{% if row.obj.port %}:{{ row.obj.port|stringformat:"d" }}{% endif %}</code></td>
                 <td>{{ row.severity_label }}</td>

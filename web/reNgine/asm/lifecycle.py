@@ -15,6 +15,10 @@ What each observation is allowed to say:
   - Recheck, the service answered and the same test finds nothing: fixed.
   - Recheck, nothing answers any more, several times over at least a day: no
     longer exposed. Before that, or if the recheck could not run: unchanged.
+  - Recheck, a firewall refused the test or seems to ignore us: unchanged. That
+    is not a repair, whoever is not blocked may still reach the flaw.
+  - A person confirms the repair: fixed. Offered only when the tool cannot tell
+    (see reNgine.asm.recheck.can_be_confirmed).
 
 This is how vulnerability scanners work: Tenable and Qualys close a finding only
 when the check ran again on a target that answered.
@@ -135,6 +139,8 @@ class State:
     last_checked: Optional[datetime] = None
     last_result: str = ''
     unreachable: list = field(default_factory=list)
+    answered_at: Optional[datetime] = None   # last proof that the service answers us
+    silent_since: Optional[datetime] = None  # first check since then without any answer
     fix_verified: bool = False
     decision: object = None          # last decision event still in force
     review_note: str = ''
@@ -144,9 +150,9 @@ class State:
 def compute_state(events):
     """Fold the journal of ONE finding, in the order things happened."""
     from startScan.models import (
-        CHECK_ABSENT, CHECK_INCONCLUSIVE, CHECK_PRESENT, CHECK_UNREACHABLE,
+        CHECK_ABSENT, CHECK_BLOCKED, CHECK_INCONCLUSIVE, CHECK_PRESENT, CHECK_UNREACHABLE,
         DISPOSITION_REMEDIATE,
-        EVENT_CHECK, EVENT_DECISION, EVENT_DECISION_EXPIRED, EVENT_IMPORTED,
+        EVENT_CHECK, EVENT_CONFIRMED, EVENT_DECISION, EVENT_DECISION_EXPIRED, EVENT_IMPORTED,
         EVENT_NOT_SEEN, EVENT_SEEN,
         VULN_STATUS_ACTIVE, VULN_STATUS_FIXED, VULN_STATUS_NEW,
         VULN_STATUS_NOT_EXPOSED, VULN_STATUS_OPEN, VULN_STATUS_REAPPEARED,
@@ -206,13 +212,20 @@ def compute_state(events):
                         and len(s.unreachable) >= GONE_MIN_CHECKS
                         and s.unreachable[-1] - s.unreachable[0] >= GONE_MIN_SPAN):
                     move(e, VULN_STATUS_NOT_EXPOSED)
-            elif e.result == CHECK_INCONCLUSIVE and details.get('answered'):
+            elif e.result == CHECK_BLOCKED and not details.get('answered'):
+                # Is it gone, or are we ignored? Unknown: counting starts again.
+                s.unreachable = []
+            elif e.result in (CHECK_BLOCKED, CHECK_INCONCLUSIVE) and details.get('answered'):
                 s.unreachable = []
                 if s.status == VULN_STATUS_NOT_EXPOSED:
                     # It answers again and the flaw was never disproved.
                     move(e, VULN_STATUS_OPEN)
             if s.status == VULN_STATUS_NEW:
                 move(e, VULN_STATUS_OPEN)
+
+        elif e.kind == EVENT_CONFIRMED and s.status is not None:
+            move(e, VULN_STATUS_FIXED)
+            s.unreachable, s.fix_verified = [], True
 
         elif e.kind == EVENT_DECISION:
             s.decision = e if details.get('disposition') != DISPOSITION_REMEDIATE else None
@@ -224,6 +237,10 @@ def compute_state(events):
 
         if e.kind == EVENT_CHECK:
             s.last_checked, s.last_result = e.occurred_at, e.result
+        if e.kind == EVENT_SEEN or (e.kind == EVENT_CHECK and details.get('answered')):
+            s.answered_at, s.silent_since = e.occurred_at, None
+        elif e.kind == EVENT_CHECK and details.get('silent') and s.silent_since is None:
+            s.silent_since = e.occurred_at
     return s
 
 
@@ -392,6 +409,23 @@ def record_check(lc, result, started_at, details, scan=None, author=None):
         lc.refresh_from_db()
         lc.check_requested_at = None
         return _summarize(lc)
+
+
+def confirm_fix(lc, user, note=''):
+    """A person has checked on the server that the finding is repaired. The caller
+    checks the permission. Returns False if the tool can tell by itself."""
+    from django.utils import timezone
+    from reNgine.asm.recheck import can_be_confirmed
+    from startScan.models import EVENT_CONFIRMED, VulnerabilityEvent
+    with _one_writer(lc.domain_id):
+        lc.refresh_from_db()  # a scan may have found it again meanwhile
+        if not can_be_confirmed(lc):
+            return False
+        VulnerabilityEvent.objects.create(
+            lifecycle=lc, kind=EVENT_CONFIRMED, occurred_at=timezone.now(),
+            author=user, author_name=user.username, details={'reason': note})
+        _summarize(lc)
+        return True
 
 
 def record_decision(lc, user, disposition, reason='', review_date=None):

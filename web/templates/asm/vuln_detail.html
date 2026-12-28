@@ -44,6 +44,18 @@
           <span class="text-muted font-12 ms-1">{% if why_not_recheckable %}{{ why_not_recheckable }}{% else %}Refait le même test, à la même adresse.{% endif %}</span>
         </form>
         {% endif %}
+        {% if can_confirm and not checking %}
+        <form method="post" action="{% url 'asm_confirm_fix' project.slug lc.id %}" class="row g-2 align-items-end mt-2">
+          {% csrf_token %}
+          <div class="col-sm-7">
+            <label class="form-label mb-0 font-12" for="asm-note">Corrigée sur le serveur ? <span class="text-muted">Vérifiée comment ? (facultatif)</span></label>
+            <input type="text" name="note" id="asm-note" maxlength="1000" class="form-control form-control-sm" placeholder="ex. version mise à jour, vue sur le serveur">
+          </div>
+          <div class="col-sm-5">
+            <button type="submit" class="btn btn-sm btn-success w-100"><i class="fe-check me-1"></i>Confirmer la correction</button>
+          </div>
+        </form>
+        {% endif %}
       </div>
     </div>
   </div>

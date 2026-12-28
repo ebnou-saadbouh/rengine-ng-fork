@@ -145,6 +145,7 @@ _PAGE_OBJECTS = {
     'asm_vuln_detail': ('lc_id', 'startScan.VulnerabilityLifecycle'),
     'asm_set_disposition': ('lc_id', 'startScan.VulnerabilityLifecycle'),
     'asm_recheck': ('lc_id', 'startScan.VulnerabilityLifecycle'),
+    'asm_confirm_fix': ('lc_id', 'startScan.VulnerabilityLifecycle'),
 }
 
 

@@ -8,10 +8,12 @@ import http.server
 import shutil
 import tempfile
 import threading
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock, skipUnless
 
 from django.test import SimpleTestCase
+from django.utils import timezone
 
 from reNgine.asm import recheck
 from reNgine.asm.lifecycle import record_check, update_lifecycle
@@ -30,24 +32,24 @@ TARGET = {'host': 'www.alpha.example', 'port': 443, 'type': 'http', 'template_id
 class VerdictTests(SimpleTestCase):
     """What is concluded from each observation, the network being simulated."""
 
-    def verdict(self, connect='ok', ours=True, runs=((False, [404], None),) * 2, home=200, **target):
+    def verdict(self, connect='ok', ours=True, runs=((False, [404], False, None),) * 2, home=200, **target):
         with mock.patch.object(recheck, '_connect', return_value=connect), \
                 mock.patch.object(recheck, '_own_connection_works', return_value=ours), \
                 mock.patch.object(recheck, '_run_nuclei', side_effect=list(runs)) as nuclei, \
                 mock.patch.object(recheck, '_home_page_status', return_value=home), \
                 mock.patch.object(recheck, 'RETRY_DELAY', 0):
-            result, reason, answered = recheck.check_target({**TARGET, **target})
+            result, reason, self.details = recheck.check_target({**TARGET, **target})
         self.assertTrue(reason)
         self.runs = nuclei.call_count
         return result
 
     def test_absent_needs_two_runs(self):
         self.assertEqual((self.verdict(), self.runs), ('absent', 2))
-        self.assertEqual(self.verdict(runs=[(False, [404], None), (True, [], None)]), 'present')
-        self.assertEqual(self.verdict(runs=[(False, [404], None), (False, [], 'error')]), 'inconclusive')
+        self.assertEqual(self.verdict(runs=[(False, [404], False, None), (True, [], False, None)]), 'present')
+        self.assertEqual(self.verdict(runs=[(False, [404], False, None), (False, [], False, 'error')]), 'inconclusive')
 
     def test_present(self):
-        self.assertEqual((self.verdict(runs=[(True, [], None)]), self.runs), ('present', 1))
+        self.assertEqual((self.verdict(runs=[(True, [], False, None)]), self.runs), ('present', 1))
 
     def test_service_down(self):
         self.assertEqual((self.verdict(connect='no_answer'), self.runs), ('unreachable', 0))
@@ -59,17 +61,29 @@ class VerdictTests(SimpleTestCase):
 
     def test_gateway_answering_for_a_stopped_server(self):
         self.assertEqual(self.verdict(home=502), 'unreachable')
-        self.assertEqual(self.verdict(runs=[(False, [503], None)]), 'unreachable')
-        self.assertEqual(self.verdict(runs=[(False, [404, 503], None)]), 'inconclusive')
+        self.assertEqual(self.verdict(runs=[(False, [503], False, None)]), 'unreachable')
+        self.assertEqual(self.verdict(runs=[(False, [404, 503], False, None)]), 'inconclusive')
 
     def test_site_blocking_us(self):
-        self.assertEqual(self.verdict(home=403), 'inconclusive')
-        self.assertEqual(self.verdict(runs=[(False, [429], None)]), 'inconclusive')
+        self.assertEqual(self.verdict(home=403), 'blocked')
+        self.assertEqual(self.verdict(home=403, usual_status=403), 'absent', 'its usual answer')
         self.assertEqual(self.verdict(home=None), 'inconclusive')
 
-    def test_a_refused_path_is_a_fix_when_the_site_still_answers_as_usual(self):
-        self.assertEqual(self.verdict(runs=((False, [403], None),) * 2), 'absent')
-        self.assertEqual(self.verdict(home=403, usual_status=403), 'absent')
+    def test_a_refused_test_is_not_a_repair(self):
+        for codes, page, error in (([403], False, None), ([429], False, None), ([200], True, None),
+                                   ([403, 404], False, None), ([403], False, 'cut in the middle')):
+            self.assertEqual(self.verdict(runs=[(False, codes, page, error)]), 'blocked', codes)
+            self.assertEqual(self.details, {'answered': True, 'codes': codes})
+        self.assertEqual(self.verdict(runs=((False, [401], False, None),) * 2), 'absent', 'a password is asked now')
+        self.assertEqual(self.verdict(runs=[(True, [200, 403], False, None)]), 'present')
+
+    def test_known_block_pages(self):
+        for text in ('The requested URL was rejected. Please consult with your administrator.<br>ID: 1',
+                     'Request unsuccessful. Incapsula incident ID: 1-2',
+                     '<title>Web Page Blocked!</title>\n<p>URL: x</p><p>Attack ID: 20000010</p>'):
+            self.assertTrue(recheck.BLOCK_PAGE.search(text), text)
+        for text in ('Web page blocked by your settings', 'Forbidden', 'Contact your administrator'):
+            self.assertFalse(recheck.BLOCK_PAGE.search(text), text)
 
     def test_dns_test_does_not_need_the_name_to_resolve(self):
         self.assertEqual(self.verdict(connect='no_name', type='dns', port=None), 'absent')
@@ -125,7 +139,7 @@ class InputTests(RegisterCase):
 
 class AfterScanTests(RegisterCase):
     def run_after(self, scan, result='absent', **options):
-        with mock.patch.object(recheck, 'check_target', return_value=(result, 'r', True)) as check:
+        with mock.patch.object(recheck, 'check_target', return_value=(result, 'r', {'answered': True})) as check:
             done = recheck.recheck_after_scan(scan.id, **options)
         self.checked = check.call_count
         return done
@@ -143,7 +157,7 @@ class AfterScanTests(RegisterCase):
         self.scan(1)
         scan = self.scan(2, urls=(), process=False)
         told = {}
-        with mock.patch.object(recheck, 'check_target', return_value=('absent', 'r', True)), \
+        with mock.patch.object(recheck, 'check_target', return_value=('absent', 'r', {'answered': True})), \
                 mock.patch('reNgine.asm.enrichment.enrich_scan'), \
                 mock.patch('reNgine.tasks.reporting.send_scan_notif'), \
                 mock.patch('reNgine.asm.alerting.send_alert_for_diff'), \
@@ -210,6 +224,88 @@ class AfterScanTests(RegisterCase):
         self.assertEqual(order[:2], [8002, 8000], 'the low one was never checked: it goes before the others')
 
 
+class SilentSitesTests(RegisterCase):
+    """Nothing answers any more: is the site gone, or does a firewall ignore us?"""
+    SILENT = ('unreachable', 'nothing', {'answered': False, 'silent': True})
+    OK = ('present', 'still there', {'answered': True})
+
+    def setUp(self):
+        super().setUp()
+        self.when = timezone.now() - timedelta(days=6)
+
+    def seen(self, *names, ago=1):
+        """One finding per site, last seen that many days before the first check."""
+        seen = self.when - timedelta(days=ago)
+        for name in names:
+            row = VulnerabilityLifecycle.objects.create(
+                domain=self.domain, vuln_key=f'exposed-file|{name}|443', template_id='exposed-file', status='open',
+                subdomain_name=name, port=443, first_seen_date=seen,
+                recheck_data={'source': 'nuclei', 'type': 'http', 'inputs': [f'https://{name}']})
+            VulnerabilityEvent.objects.create(lifecycle=row, kind='seen', occurred_at=seen)
+
+    def check(self, silent, days=0, only=None):
+        """Check every finding (or one site), `silent` being the sites without answer."""
+        rows = VulnerabilityLifecycle.objects.filter(**({'subdomain_name': only} if only else {}))
+        with mock.patch.object(recheck, 'check_target', side_effect=lambda t: (
+                self.SILENT if t['host'] in silent else self.OK)), \
+                mock.patch.object(timezone, 'now', return_value=self.when + timedelta(days=days)):
+            return recheck.recheck(rows)
+
+    def state(self, name):
+        row = self.row(subdomain_name=name)
+        return row.last_check_result, row.status
+
+    def test_one_silent_site_is_switched_off(self):
+        self.seen('a.example', 'b.example')
+        for n in range(3):
+            self.assertEqual(self.check(['a.example'], n), {'unreachable': 1, 'present': 1})
+        self.assertEqual(self.state('a.example'), ('unreachable', 'not_exposed'))
+
+    def test_several_at_the_same_time_change_nothing(self):
+        self.seen('a.example', 'b.example', 'c.example')
+        for n in range(5):
+            self.assertEqual(self.check(['a.example', 'b.example'], n), {'blocked': 2, 'present': 1})
+        self.assertEqual(self.state('a.example'), ('blocked', 'open'))
+        self.assertIn('2 sites', VulnerabilityEvent.objects.latest('id').details['reason'])
+
+    def test_the_count_starts_again_once_the_doubt_is_gone(self):
+        self.seen('a.example', 'b.example')
+        self.check(['a.example', 'b.example'], 0)
+        for n, status in ((1, 'open'), (2, 'open'), (3, 'not_exposed')):
+            self.check(['a.example'], n)
+            self.assertEqual(self.state('a.example'), ('unreachable', status))
+
+    def test_a_check_before_the_doubt_no_longer_counts(self):
+        self.seen('a.example', 'b.example')
+        self.check(['a.example'], 0)
+        self.check(['a.example', 'b.example'], 1)
+        for n, status in ((2, 'open'), (3, 'open'), (4, 'not_exposed')):
+            self.check(['a.example'], n)
+            self.assertEqual(self.state('a.example')[1], status)
+
+    def test_the_button_remembers_the_other_sites(self):
+        self.seen('a.example', 'b.example')
+        self.assertEqual(self.check(['a.example', 'b.example'], only='a.example'), {'unreachable': 1})
+        self.assertEqual(self.check(['a.example', 'b.example'], .01, only='b.example'), {'blocked': 1})
+        self.assertEqual(self.check(['a.example', 'b.example'], .02, only='a.example'), {'blocked': 1})
+
+    def test_sites_down_for_weeks_say_nothing(self):
+        self.seen('a.example', 'b.example', 'c.example', ago=30)
+        self.assertEqual(self.check(['a.example', 'b.example', 'c.example']), {'unreachable': 3})
+
+    def test_two_ports_of_one_site_are_one_site(self):
+        self.seen('a.example')
+        self.seen('b.example')
+        VulnerabilityLifecycle.objects.filter(subdomain_name='b.example').update(subdomain_name='a.example', port=8443)
+        self.assertEqual(self.check(['a.example']), {'unreachable': 2})
+
+    def test_a_failure_of_the_comparison_changes_nothing(self):
+        self.seen('a.example')
+        with mock.patch.object(recheck, '_silent_together', side_effect=RuntimeError('boom')):
+            self.assertEqual(self.check(['a.example']), {'inconclusive': 1})
+        self.assertEqual(self.row().status, 'open')
+
+
 TEMPLATE = '''id: {id}
 info: {{name: Demo, author: demo, severity: medium}}
 http:
@@ -238,6 +334,8 @@ class RealNucleiTests(RegisterCase):
         self.addCleanup(folder.cleanup)
         (Path(folder.name) / 'exposed-file.yaml').write_text(TEMPLATE.format(id='exposed-file', path='.env'))
         (Path(folder.name) / 'callback.yaml').write_text(CALLBACK_TEMPLATE)
+        (Path(folder.name) / 'two-paths.yaml').write_text(TEMPLATE.format(id='two-paths', path='first').replace(
+            '/first"]', '/first", "{{BaseURL}}/second"]'))
         for patch in (mock.patch('reNgine.definitions.NUCLEI_DEFAULT_TEMPLATES_PATH', folder.name),
                       mock.patch.object(recheck, 'RETRY_DELAY', 0),
                       mock.patch.object(recheck, '_own_connection_works', return_value=True)):
@@ -292,7 +390,22 @@ class RealNucleiTests(RegisterCase):
         self.answers = {'*': (502, 'bad gateway')}
         self.assertEqual(self.result(), ('unreachable', 'open'))
         self.answers = {'*': (403, 'blocked')}
-        self.assertEqual(self.result(), ('inconclusive', 'open'))
+        self.assertEqual(self.result(), ('blocked', 'open'))
+        self.answers = {'/': (200, 'home'), '*': (200, 'The requested URL was rejected. '
+                                                       'Please consult with your administrator.')}
+        self.assertEqual(self.result(), ('blocked', 'open'))
+
+    def test_only_one_of_the_requests_is_refused(self):
+        """Nuclei reports the last answer only: the refused one is the first here."""
+        self.seen(input_url=self.address, template_id='two-paths')
+        VulnerabilityLifecycle.objects.update(recheck_data={
+            'source': 'nuclei', 'type': 'http', 'template': 'two-paths.yaml', 'inputs': [self.address]})
+        self.answers = {'/': (200, 'home'), '/first': (403, 'no')}
+        self.assertEqual(self.result(), ('blocked', 'open'))
+        self.assertEqual(self.last.details['codes'], [403, 404])
+        self.answers['/first'] = (302, '')
+        self.assertEqual(self.result(), ('absent', 'fixed'))
+        self.assertEqual(self.last.details['codes'], [302, 404])
 
     def test_port_closed(self):
         self.seen(input_url=f'{self.address}/app')

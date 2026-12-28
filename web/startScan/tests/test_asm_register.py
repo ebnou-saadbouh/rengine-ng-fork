@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from dashboard.models import Project
 from reNgine.asm.lifecycle import (
-    changes_for_scan, compute_state, expire_due_decisions, rebuild_for_domain, record_check,
+    changes_for_scan, compute_state, confirm_fix, expire_due_decisions, rebuild_for_domain, record_check,
     record_decision, update_lifecycle)
 from scanEngine.models import EngineType
 from startScan.models import (
@@ -167,6 +167,41 @@ class RecheckResultTests(RegisterCase):
         self.assertEqual(self.check('inconclusive', 5, answered=False).status, 'not_exposed')
         row = self.check('inconclusive', 6, answered=True)
         self.assertEqual((row.status, row.unreachable_since), ('open', None))
+
+    def test_a_blocked_check_changes_nothing_except_a_site_that_answers_again(self):
+        self.scan(1)
+        self.assertEqual(self.check('blocked', 2, answered=True).status, 'open')
+        for when in (3, 4, 5):
+            self.check('unreachable', when)
+        self.assertEqual(self.check('blocked', 6, answered=False).status, 'not_exposed')
+        self.assertEqual(self.check('blocked', 7, answered=True).status, 'open')
+
+    def test_a_person_confirms_only_what_the_tool_cannot_tell(self):
+        self.scan(1)
+        self.assertFalse(confirm_fix(self.row(), self.user), 'never checked: the tool can')
+        self.check('present', 2, answered=True)
+        self.assertFalse(confirm_fix(self.row(), self.user), 'still there')
+        self.check('blocked', 3, answered=True)
+        self.assertTrue(confirm_fix(self.row(), self.user, 'updated'))
+        row, event = self.row(), VulnerabilityEvent.objects.latest('id')
+        self.assertEqual((row.status, row.fix_verified), ('fixed', True))
+        self.assertEqual((event.kind, event.author, event.author_name), ('confirmed', self.user, 'analyst'))
+        self.assertFalse(confirm_fix(row, self.user), 'already done')
+        rebuild_for_domain(self.domain.id)
+        self.assertEqual(self.row().status, 'fixed')
+        self.scan(61)  # after the click: seen again
+        self.assertEqual(self.row().status, 'reappeared')
+
+    def test_seen_again_after_the_blocked_check(self):
+        self.scan(1)
+        self.check('blocked', 2, answered=True)
+        self.scan(3)
+        self.assertFalse(confirm_fix(self.row(), self.user))
+
+    def test_findings_of_other_tools_can_be_confirmed(self):
+        self.scan(1, source='dalfox')
+        self.assertTrue(confirm_fix(self.row(), self.user))
+        self.assertEqual(self.row().status, 'fixed')
 
     def test_our_own_failure_does_not_count(self):
         self.scan(1)

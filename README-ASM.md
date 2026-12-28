@@ -123,6 +123,19 @@ Un scan qui ne voit plus une faille **ne prouve rien** (autre moteur, site en pa
 raté ponctuel) : il déclenche seulement une revérification. Si elle ne permet pas de
 conclure, l'état ne change pas.
 
+**Si un pare-feu nous bloque**, l'état ne change pas non plus : la faille est peut-être
+encore là pour ceux qui ne sont pas bloqués. Elle est marquée « À confirmer » quand :
+- le site refuse le test, même en partie (403, 406, 429) ou renvoie une page de blocage
+  connue (F5, FortiWeb, Imperva, Sophos) ;
+- le site refuse nos requêtes dès sa page d'accueil ;
+- au moins 2 sites de la même cible cessent de répondre en même temps
+  (`SILENT_SITES`). Un site qui ne répondait déjà plus depuis 7 jours ne compte pas.
+
+Une personne vérifie alors sur le serveur et clique sur **« Confirmer la correction »** :
+la faille passe « Corrigée », avec son nom et la date dans le journal. Le bouton n'est
+proposé que là où l'outil ne peut pas conclure seul. Si la faille est revue, elle devient
+« Réapparue ». Le mieux reste d'**autoriser l'adresse du scanner** dans le pare-feu.
+
 **La décision est prise par une personne :** À traiter, Risque accepté (date de fin
 obligatoire, 180 jours proposés), Faux positif, Pas à nous. À la date de fin, la
 faille revient dans la liste.
@@ -130,13 +143,15 @@ faille revient dans la liste.
 **Revérifier** (`reNgine/asm/recheck.py`) : par le bouton de la fiche, ou
 automatiquement après chaque scan de surveillance réussi, pendant 10 minutes au plus
 (`AFTER_SCAN_BUDGET`) ; le reste passe après le scan suivant. Le garde-fou de
-périmètre s'applique. Le bouton demande le droit de lancer un scan, la décision celui
-de modifier la configuration des scans.
+périmètre s'applique. Le bouton demande le droit de lancer un scan ; la décision et la
+confirmation, celui de modifier la configuration des scans. Le journal garde les codes
+reçus (200, 403, 404...).
 
 Limites connues :
 - seules les failles trouvées par **Nuclei** se revérifient ; celles de Dalfox et
-  CRLFuzz restent ouvertes ;
-- une page de blocage d'un pare-feu qui répond « 200 » n'est pas reconnue.
+  CRLFuzz se ferment avec « Confirmer la correction » ;
+- une page de blocage inconnue qui répond « 200 » n'est pas reconnue ;
+- si un pare-feu ignore notre adresse sur **un seul** site, l'outil croit le site arrêté.
 
 Relire l'historique d'une cible (n'efface rien) :
 `from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
@@ -265,6 +280,7 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 | `0077_asm_journal` | `VulnerabilityEvent` (journal), port, résultat des revérifications |
 | `0078_asm_journal_carry_over` | reprend l'ancien cahier : dates, états, décisions ; une ligne par port |
 | `0079_asm_lifecycle_drop_markers` | retire deux colonnes remplacées par le journal |
+| `0080_asm_blocked_checks` | libellés « Test bloqué » et « Correction confirmée » (aucune donnée modifiée) |
 
 Appliquer : `… manage.py migrate startScan`
 

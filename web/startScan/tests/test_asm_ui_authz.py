@@ -16,9 +16,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from dashboard.models import Project
+from reNgine.asm.lifecycle import record_check
 from targetApp.models import Domain
 from startScan.models import (
-    ScopePolicy, VulnerabilityLifecycle, DISPOSITION_RISK_ACCEPTED, DISPOSITION_REMEDIATE,
+    ScopePolicy, VulnerabilityEvent, VulnerabilityLifecycle, DISPOSITION_RISK_ACCEPTED, DISPOSITION_REMEDIATE,
 )
 
 User = get_user_model()
@@ -157,6 +158,38 @@ class AsmUiAuthzTests(TestCase):
         self.assertEqual(self.recheck(self.analyst, disposition='remediate', recheck_data={}), 0)
         ScopePolicy.objects.create(project=self.proj_a, strict_mode=True)
         self.assertEqual(self.recheck(self.analyst), 0, 'out of the authorized scope')
+
+    def confirm(self, user, row=None, method='post'):
+        row = row or self.row_a
+        if not row.events.exists():
+            VulnerabilityEvent.objects.create(lifecycle=row, kind='seen', occurred_at=timezone.now() - timedelta(days=1))
+            record_check(row, 'blocked', timezone.now(), {'answered': True, 'reason': 'R', 'codes': [403]})
+        self.client.force_login(user)
+        getattr(self.client, method)(reverse('asm_confirm_fix', args=['proj-a', row.id]), {'note': 'seen on it'})
+        row.refresh_from_db()
+        return row.status
+
+    def test_confirm_button(self):
+        self.assertEqual(self.confirm(self.reader), 'open', 'an auditor cannot confirm')
+        self.assertEqual(self.confirm(self.analyst, method='get'), 'open', 'a link must not do it')
+        self.assertEqual(self.confirm(self.analyst, row=self.row_b), 'open', 'another project')
+        pages = [reverse('asm_vuln_detail', args=['proj-a', self.row_a.id]), reverse('asm_register', args=['proj-a'])]
+        self.assertContains(self.client.get(pages[0]), 'Confirmer la correction')
+        self.assertContains(self.client.get(pages[1], {'status': 'to_confirm'}), 'VULN_A_ONLY')
+        self.assertEqual(self.confirm(self.analyst), 'fixed')
+        page = self.client.get(pages[0])
+        self.assertContains(page, 'Correction confirmée par')
+        self.assertContains(page, 'seen on it')
+        self.assertContains(page, 'Réponse au test : 403.')
+        self.assertNotContains(page, 'Confirmer la correction')
+
+    def test_warning_when_several_sites_ignore_us(self):
+        page = reverse('asm_register', args=['proj-a'])
+        self.client.force_login(self.analyst)
+        self.assertNotContains(self.client.get(page), 'peut-être bloqués')
+        record_check(self.row_a, 'blocked', timezone.now(), {'answered': False, 'silent': True, 'reason': 'R'})
+        VulnerabilityLifecycle.objects.filter(pk=self.row_a.pk).update(last_seen_date=None)
+        self.assertContains(self.client.get(page), 'peut-être bloqués')
 
     def test_pages_show_the_history_and_every_filter(self):
         self.decide(disposition='not_ours', disposition_reason='sold in 2024')

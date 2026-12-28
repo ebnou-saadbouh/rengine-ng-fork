@@ -1410,7 +1410,8 @@ class AIProvider(models.Model):
 
 # === ASM fork: vulnerability lifecycle register (the "cahier") ===
 # States set by the tool, always from an observation. Only a recheck that really
-# ran can close a finding (see reNgine.asm.lifecycle).
+# ran can close a finding, or a person when no recheck can conclude (see
+# reNgine.asm.lifecycle).
 VULN_STATUS_NEW = 'new'
 VULN_STATUS_OPEN = 'open'
 VULN_STATUS_FIXED = 'fixed'
@@ -1445,11 +1446,13 @@ DISPOSITION_CHOICES = (
 CHECK_PRESENT = 'present'            # the test ran and found it again
 CHECK_ABSENT = 'absent'              # the test ran, the service answered, nothing found
 CHECK_UNREACHABLE = 'unreachable'    # the name or the port no longer answers
+CHECK_BLOCKED = 'blocked'            # a firewall probably answered: a person must look
 CHECK_INCONCLUSIVE = 'inconclusive'  # nothing can be concluded: the state is kept
 CHECK_RESULT_CHOICES = (
 	(CHECK_PRESENT, 'Toujours présente'),
 	(CHECK_ABSENT, 'Plus présente'),
 	(CHECK_UNREACHABLE, 'Service injoignable'),
+	(CHECK_BLOCKED, 'Test bloqué'),
 	(CHECK_INCONCLUSIVE, 'Impossible à vérifier'),
 )
 
@@ -1517,6 +1520,7 @@ EVENT_IMPORTED = 'imported'
 EVENT_SEEN = 'seen'
 EVENT_NOT_SEEN = 'not_seen'
 EVENT_CHECK = 'check'
+EVENT_CONFIRMED = 'confirmed'
 EVENT_DECISION = 'decision'
 EVENT_DECISION_EXPIRED = 'expired'
 EVENT_CHOICES = (
@@ -1524,6 +1528,7 @@ EVENT_CHOICES = (
 	(EVENT_SEEN, 'Vue par un scan'),
 	(EVENT_NOT_SEEN, 'Non vue par un scan'),
 	(EVENT_CHECK, 'Revérification'),
+	(EVENT_CONFIRMED, 'Correction confirmée'),
 	(EVENT_DECISION, 'Décision'),
 	(EVENT_DECISION_EXPIRED, 'Décision expirée'),
 )
