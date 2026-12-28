@@ -83,6 +83,13 @@ def report(ctx=None, description=None):
         except Exception as e:
             logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
         try:
+            # What this scan did not report is checked again before anything is
+            # said about it: silence alone never closes a finding.
+            from reNgine.asm.recheck import recheck_after_scan
+            recheck_after_scan(scan_id, skip_hosts=ctx.get('out_of_scope_subdomains'))
+        except Exception as e:
+            logger.error(f'ASM recheck failed for scan {scan_id}: {e}')
+        try:
             from reNgine.asm.diff import build_diff
             diff = build_diff(scan_id)
         except Exception as e:

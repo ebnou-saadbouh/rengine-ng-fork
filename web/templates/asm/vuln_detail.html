@@ -17,39 +17,87 @@
 </div>
 
 <div class="row">
-  <div class="col-12">
+  {# --- L'état : ce que l'outil a constaté --- #}
+  <div class="col-lg-6">
     <div class="card">
       <div class="card-body">
-        <h4 class="header-title">Traitement <span class="text-muted font-13">(décision humaine)</span></h4>
+        <h4 class="header-title">État <span class="text-muted font-13">(constaté par l'outil)</span></h4>
         <p class="mb-2">
-          Disposition actuelle : <span class="badge bg-{{ disposition_class }}">{{ disposition_label }}</span>
-          {% if lc.disposition_at %}<span class="text-muted font-12 ms-1">— {{ lc.disposition_at|date:"d/m/Y H:i" }}{% if lc.disposition_by %} par {{ lc.disposition_by.username }}{% endif %}</span>{% endif %}
+          <span class="badge bg-{{ status_class }} fs-6">{{ status_label }}</span>
+          <code class="ms-1">{{ lc.subdomain_name|default:"—" }}{% if lc.port %}:{{ lc.port|stringformat:"d" }}{% endif %}</code>
         </p>
-        {% if lc.disposition_reason %}<p class="font-13 mb-2"><b>Raison :</b> {{ lc.disposition_reason }}{% if lc.review_date %} <span class="text-muted">(réexamen : {{ lc.review_date|date:"d/m/Y" }})</span>{% endif %}</p>{% endif %}
+        <p class="font-13 mb-3">{{ state_sentence }}</p>
+        {% if checking %}
+        <button type="button" class="btn btn-sm btn-primary" disabled><span class="spinner-border spinner-border-sm me-1"></span>Vérification en cours…</button>
+        <script>
+          (function () {
+            // Never reload over a decision being typed.
+            var typing = false;
+            document.addEventListener('input', function () { typing = true; });
+            setInterval(function () { if (!typing) { window.location.replace(window.location.pathname); } }, 5000);
+          })();
+        </script>
+        {% elif can_recheck %}
+        <form method="post" action="{% url 'asm_recheck' project.slug lc.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-primary" {% if why_not_recheckable %}disabled{% endif %}><i class="fe-refresh-cw me-1"></i>Revérifier</button>
+          <span class="text-muted font-12 ms-1">{% if why_not_recheckable %}{{ why_not_recheckable }}{% else %}Refait le même test, à la même adresse.{% endif %}</span>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# --- La décision : ce qu'une personne a choisi --- #}
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Décision <span class="text-muted font-13">(prise par une personne)</span></h4>
+        {% if lc.review_note %}<div class="alert alert-warning py-1 px-2 font-13 mb-2">{{ lc.review_note }}</div>{% endif %}
+        <p class="mb-2">
+          <span class="badge bg-{{ disposition_class }} fs-6">{{ disposition_label }}</span>
+          {% if lc.disposition_at %}<span class="text-muted font-12 ms-1">le {{ lc.disposition_at|date:"d/m/Y H:i" }}{% if lc.disposition_by %} par {{ lc.disposition_by.username }}{% endif %}{% if lc.review_date %}, jusqu'au {{ lc.review_date|date:"d/m/Y" }}{% endif %}</span>{% endif %}
+        </p>
+        {% if lc.disposition_reason %}<p class="font-13 mb-2"><b>Raison :</b> {{ lc.disposition_reason }}</p>{% endif %}
+        {% if can_decide %}
         <form method="post" action="{% url 'asm_set_disposition' project.slug lc.id %}" class="row g-2 align-items-end">
           {% csrf_token %}
-          <div class="col-md-3">
-            <label class="form-label mb-0 font-12">Disposition</label>
-            <select name="disposition" class="form-select form-select-sm">
+          <div class="col-sm-6">
+            <label class="form-label mb-0 font-12" for="asm-choice">Choix</label>
+            <select name="disposition" id="asm-choice" class="form-select form-select-sm">
               {% for val, label in disposition_choices %}
               <option value="{{ val }}" {% if lc.disposition == val %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="col-md-5">
-            <label class="form-label mb-0 font-12">Justification (obligatoire si ≠ « À corriger »)</label>
-            <input type="text" name="disposition_reason" value="{{ lc.disposition_reason|default:'' }}" class="form-control form-control-sm" placeholder="ex. sous-domaine de test, pas de données sensibles">
+          <div class="col-sm-6">
+            <label class="form-label mb-0 font-12" for="asm-end">Jusqu'au <span id="asm-end-hint" class="text-muted"></span></label>
+            <input type="date" name="review_date" id="asm-end" value="{{ lc.review_date|date:'Y-m-d' }}" class="form-control form-control-sm">
           </div>
-          <div class="col-md-2">
-            <label class="form-label mb-0 font-12">Réexamen (optionnel)</label>
-            <input type="date" name="review_date" value="{{ lc.review_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+          <div class="col-sm-9">
+            <label class="form-label mb-0 font-12" for="asm-reason">Justification</label>
+            <input type="text" name="disposition_reason" id="asm-reason" value="{{ lc.disposition_reason|default:'' }}" class="form-control form-control-sm" placeholder="ex. serveur remplacé le mois prochain">
           </div>
-          <div class="col-md-2">
+          <div class="col-sm-3">
             <button type="submit" class="btn btn-sm btn-primary w-100">Enregistrer</button>
           </div>
         </form>
+        <script>
+          (function () {
+            var choice = document.getElementById('asm-choice'), end = document.getElementById('asm-end'),
+                hint = document.getElementById('asm-end-hint'), reason = document.getElementById('asm-reason');
+            function refresh(event) {
+              var accepted = choice.value === 'risk_accepted', none = choice.value === 'remediate';
+              end.required = accepted; end.disabled = none; reason.required = !none;
+              hint.textContent = accepted ? '(obligatoire)' : (none ? '' : '(facultatif)');
+              if (event && accepted && !end.value) { end.value = '{{ default_end_date|date:"Y-m-d" }}'; }
+            }
+            choice.addEventListener('change', refresh); refresh();
+          })();
+        </script>
+        {% endif %}
         <p class="text-muted font-12 mt-2 mb-0">
-          Une vuln « Faux positif / Risque accepté / Ne pas corriger » sort de « À traiter » et ne déclenche plus d'alerte (décision tracée). Jamais automatique.
+          Hors « À traiter », la faille quitte la liste et ne déclenche plus d'alerte. À la date de fin, elle revient.
         </p>
       </div>
     </div>
@@ -64,7 +112,6 @@
         <h4 class="header-title">Priorité</h4>
         <p class="mb-2">
           <span class="badge bg-{{ tier_class }} fs-6">{{ tier_label }}</span>
-          <span class="badge bg-{{ status_class }} ms-1">{{ status_label }}</span>
         </p>
         {% if v and v.priority_reason %}
         <p class="mb-1"><b>Pourquoi :</b> {{ v.priority_reason }}</p>
@@ -79,26 +126,49 @@
     </div>
   </div>
 
-  {# --- Bloc 3 : Historique / cycle de vie --- #}
+  {# --- Bloc 3 : Repères --- #}
   <div class="col-lg-6">
     <div class="card">
       <div class="card-body">
-        <h4 class="header-title">Cycle de vie</h4>
+        <h4 class="header-title">Repères</h4>
         <ul class="list-unstyled mb-0 font-13">
-          <li><b>État</b> : <span class="badge bg-{{ status_class }}">{{ status_label }}</span></li>
-          <li><b>1ʳᵉ fois vue</b> :
-            {% if lc.first_seen_scan %}{{ lc.first_seen_scan.start_scan_date|date:"d/m/Y H:i" }}{% if lc.first_seen_scan.scan_type %} — <span class="text-muted">{{ lc.first_seen_scan.scan_type.engine_name }}</span>{% endif %}
-            <span class="text-muted font-12">({{ lc.first_seen_date|naturaltime }})</span>{% else %}{{ lc.first_seen_date|naturaltime }}{% endif %}</li>
-          <li><b>Dernière vérif.</b> :
-            {% if lc.last_seen_scan %}{{ lc.last_seen_scan.start_scan_date|date:"d/m/Y H:i" }}{% if lc.last_seen_scan.scan_type %} — <span class="text-muted">{{ lc.last_seen_scan.scan_type.engine_name }}</span>{% endif %}
-            <span class="text-muted font-12">({{ lc.last_seen_date|naturaltime }})</span>{% elif lc.last_seen_date %}{{ lc.last_seen_date|naturaltime }}{% else %}—{% endif %}</li>
-          <li><b>Vue</b> : {{ lc.times_seen }} fois</li>
-          <li><b>Absences consécutives</b> : {{ lc.consecutive_missing }}</li>
+          <li><b>1ʳᵉ fois vue</b> : {{ lc.first_seen_date|date:"d/m/Y H:i" }} <span class="text-muted font-12">({{ lc.first_seen_date|naturaltime }})</span></li>
+          <li><b>Dernière fois vue</b> : {% if lc.last_seen_date %}{{ lc.last_seen_date|date:"d/m/Y H:i" }} <span class="text-muted font-12">({{ lc.last_seen_date|naturaltime }})</span>{% else %}—{% endif %}</li>
+          <li><b>Dernière revérification</b> : {% if lc.last_checked_at %}{{ lc.get_last_check_result_display }}, {{ lc.last_checked_at|date:"d/m/Y H:i" }}{% else %}aucune{% endif %}</li>
+          <li><b>Vue</b> : {{ lc.times_seen }} fois{% if lc.consecutive_missing %}, puis absente de {{ lc.consecutive_missing }} scan{{ lc.consecutive_missing|pluralize }}{% endif %}</li>
           <li><b>Moteurs qui l'ont vue</b> : {% if engine_names %}{{ engine_names|join:", " }}{% else %}—{% endif %}</li>
         </ul>
         <p class="text-muted font-12 mt-2 mb-0">
-          « Corrigée » seulement après 2 absences par un moteur qui la couvre (lissage du flapping).
+          Un scan qui ne voit plus la faille ne suffit pas à la dire « Corrigée » : le même test est refait à la même adresse.
         </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# --- Historique complet --- #}
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="header-title">Historique</h4>
+        <div class="table-responsive">
+          <table class="table table-sm table-centered mb-0 font-13">
+            <thead><tr><th>Date</th><th>Événement</th><th>Détail</th><th>L'état devient</th></tr></thead>
+            <tbody>
+              {% for line in history %}
+              <tr>
+                <td class="text-nowrap">{{ line.last|date:"d/m/Y H:i" }}</td>
+                <td><span class="badge bg-{{ line.class }}">{{ line.title }}</span>{% if line.count > 1 %} <span class="text-muted font-12">{{ line.count }} scans depuis le {{ line.first|date:"d/m/Y" }}</span>{% endif %}</td>
+                <td>{{ line.text }}{% if line.scan_id %} <a class="font-12" href="{% url 'detail_scan' project.slug line.scan_id %}">scan {{ line.scan_id|stringformat:"d" }}</a>{% endif %}{% if line.author %} <span class="text-muted font-12">par {{ line.author }}</span>{% endif %}</td>
+                <td>{% if line.status %}<span class="badge bg-{{ line.status_class }}">{{ line.status }}</span>{% endif %}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-muted">Aucun événement.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -111,7 +181,7 @@
       <div class="card-body">
         <h4 class="header-title">Fiche technique</h4>
         {% if not v %}
-        <p class="text-muted">Détails techniques indisponibles pour cette ligne (rejoue un scan ou <code>rebuild_for_domain</code> pour les lier).</p>
+        <p class="text-muted">Détails techniques indisponibles pour cette ligne (le scan qui les contenait a été supprimé).</p>
         {% else %}
         <ul class="list-unstyled font-13 mb-2">
           <li><b>Identifiant (template)</b> : <code>{{ lc.template_id|default:"—" }}</code></li>

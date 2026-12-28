@@ -4,6 +4,7 @@
   CISA KEV mirror fresh.
 - enrich_vulnerabilities: re-run enrichment/triage for a scan on demand
   (the vulnerability scan already calls the enrichment logic inline at the end).
+- recheck_finding: run the same test again for one finding of the register.
 """
 
 from celery.utils.log import get_task_logger
@@ -33,3 +34,14 @@ def build_scan_diff(scan_history_id):
     """Compare a finished scan with the previous successful scan of the same
     domain and record the deltas into a ScanDiff row."""
     return build_diff(scan_history_id)
+
+
+@app.task(name='recheck_finding', queue='io_queue')
+def recheck_finding(lifecycle_id, user_id=None):
+    """Recheck one finding of the register, asked by a user (button)."""
+    from django.contrib.auth import get_user_model
+    from reNgine.asm.recheck import recheck
+    from startScan.models import VulnerabilityLifecycle
+    rows = (VulnerabilityLifecycle.objects.filter(pk=lifecycle_id)
+            .select_related('domain__project', 'last_seen_scan__scan_type'))
+    return recheck(rows, author=get_user_model().objects.filter(pk=user_id).first())

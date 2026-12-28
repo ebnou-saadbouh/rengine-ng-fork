@@ -19,13 +19,15 @@ def build_alert_message(diff):
     """Build the alert text: the AI digest if present, plus a factual line.
 
     Vulnerability counts come from the lifecycle register (reliable: truly new /
-    reappeared / fixed), not the raw diff; ports/subdomains come from the diff.
+    reappeared / fixed / no longer exposed), not the raw diff; ports/subdomains
+    come from the diff.
     """
     from reNgine.asm.lifecycle import changes_for_scan
 
     domain = diff.domain.name if diff.domain_id else ''
     ch = changes_for_scan(diff.current_scan_id)
-    n_new, n_reap, n_fixed = len(ch['new']), len(ch['reappeared']), len(ch['fixed'])
+    n_new, n_reap = len(ch['new']), len(ch['reappeared'])
+    n_fixed, n_gone = len(ch['fixed']), len(ch['not_exposed'])
 
     lines = []
     if diff.ai_digest:
@@ -34,7 +36,7 @@ def build_alert_message(diff):
         lines.append('—')
     lines.append(
         f"Surface {domain} : {n_new} vulns vraiment nouvelles, {n_reap} réapparues, "
-        f"{n_fixed} corrigées ; +{diff.ports_opened} ports, "
+        f"{n_fixed} corrigées, {n_gone} plus exposées ; +{diff.ports_opened} ports, "
         f"+{diff.subdomains_added} sous-domaines."
     )
     tiers = [lc.priority_tier for lc in ch['new'] if lc.priority_tier]

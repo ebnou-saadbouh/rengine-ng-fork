@@ -366,6 +366,7 @@ def save_vulnerability(**vuln_data):
     cwe_ids = vuln_data.pop('cwe_ids', [])
     tags = vuln_data.pop('tags', [])
     subscan = vuln_data.pop('subscan', None)
+    input_url = vuln_data.pop('input_url', None)  # ASM fork: not part of what makes it unique
 
     # remove nulls
     vuln_data = replace_nulls(vuln_data)
@@ -373,6 +374,7 @@ def save_vulnerability(**vuln_data):
     # Create vulnerability
     vuln, created = Vulnerability.objects.get_or_create(**vuln_data)
     if created:
+        vuln.input_url = input_url
         vuln.discovered_date = timezone.now()
         vuln.open_status = True
         vuln.save()

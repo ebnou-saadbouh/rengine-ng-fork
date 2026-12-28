@@ -53,6 +53,7 @@ _RULES = {
     'startScan.Command': _by(_SCAN, 'activity__scan_of__domain__project'),
     'startScan.ScanDiff': _by('domain__project'),
     'startScan.VulnerabilityLifecycle': _by('domain__project'),
+    'startScan.VulnerabilityEvent': _by('lifecycle__domain__project'),
     'startScan.Subdomain': _TARGET_OR_SCAN,
     'startScan.EndPoint': _TARGET_OR_SCAN,
     'startScan.Vulnerability': _TARGET_OR_SCAN,
@@ -143,6 +144,7 @@ _PAGE_OBJECTS = {
     'change_scheduled_task_status': ('id', 'django_celery_beat.PeriodicTask'),
     'asm_vuln_detail': ('lc_id', 'startScan.VulnerabilityLifecycle'),
     'asm_set_disposition': ('lc_id', 'startScan.VulnerabilityLifecycle'),
+    'asm_recheck': ('lc_id', 'startScan.VulnerabilityLifecycle'),
 }
 
 

@@ -868,6 +868,9 @@ class Vulnerability(models.Model):
 	priority_tier = models.IntegerField(null=True, blank=True)
 	priority_reason = models.CharField(max_length=500, null=True, blank=True)
 	enrichment_date = models.DateTimeField(null=True, blank=True)
+	# Address given to the tool, which is not where it matched: running a test again
+	# from the matched URL (/app/.env) would request /app/.env/.env and miss it.
+	input_url = models.CharField(max_length=10000, null=True, blank=True)
 	# === end ASM fork additions ===
 
 	# used for subscans
@@ -1406,47 +1409,64 @@ class AIProvider(models.Model):
 
 
 # === ASM fork: vulnerability lifecycle register (the "cahier") ===
+# States set by the tool, always from an observation. Only a recheck that really
+# ran can close a finding (see reNgine.asm.lifecycle).
 VULN_STATUS_NEW = 'new'
 VULN_STATUS_OPEN = 'open'
 VULN_STATUS_FIXED = 'fixed'
+VULN_STATUS_NOT_EXPOSED = 'not_exposed'
 VULN_STATUS_REAPPEARED = 'reappeared'
 VULN_STATUS_CHOICES = (
 	(VULN_STATUS_NEW, 'Nouvelle'),
 	(VULN_STATUS_OPEN, 'Ouverte'),
 	(VULN_STATUS_FIXED, 'Corrigée'),
+	(VULN_STATUS_NOT_EXPOSED, 'Plus exposée'),
 	(VULN_STATUS_REAPPEARED, 'Réapparue'),
 )
+VULN_STATUS_ACTIVE = (VULN_STATUS_NEW, VULN_STATUS_OPEN, VULN_STATUS_REAPPEARED)
 
 # Human risk disposition (ISO 27005 / NIST RMF): decided by a PERSON with a
 # justification, never automatically. 'remediate' is the default (to act on).
 DISPOSITION_REMEDIATE = 'remediate'
 DISPOSITION_FALSE_POSITIVE = 'false_positive'
 DISPOSITION_RISK_ACCEPTED = 'risk_accepted'
-DISPOSITION_WONT_FIX = 'wont_fix'
+DISPOSITION_NOT_OURS = 'not_ours'
+DISPOSITION_WONT_FIX = 'wont_fix'  # kept for old rows, no longer offered: it is an accepted risk
 DISPOSITION_CHOICES = (
-	(DISPOSITION_REMEDIATE, 'À corriger'),
-	(DISPOSITION_FALSE_POSITIVE, 'Faux positif'),
+	(DISPOSITION_REMEDIATE, 'À traiter'),
 	(DISPOSITION_RISK_ACCEPTED, 'Risque accepté'),
+	(DISPOSITION_FALSE_POSITIVE, 'Faux positif'),
+	(DISPOSITION_NOT_OURS, 'Pas à nous'),
 	(DISPOSITION_WONT_FIX, 'Ne pas corriger'),
 )
 
 
-class VulnerabilityLifecycle(models.Model):
-	"""Single source of truth for a domain's vulnerabilities over time.
+# What a targeted recheck proved (see reNgine.asm.recheck).
+CHECK_PRESENT = 'present'            # the test ran and found it again
+CHECK_ABSENT = 'absent'              # the test ran, the service answered, nothing found
+CHECK_UNREACHABLE = 'unreachable'    # the name or the port no longer answers
+CHECK_INCONCLUSIVE = 'inconclusive'  # nothing can be concluded: the state is kept
+CHECK_RESULT_CHOICES = (
+	(CHECK_PRESENT, 'Toujours présente'),
+	(CHECK_ABSENT, 'Plus présente'),
+	(CHECK_UNREACHABLE, 'Service injoignable'),
+	(CHECK_INCONCLUSIVE, 'Impossible à vérifier'),
+)
 
-	One row per logical vulnerability (identity = template_id + subdomain),
-	consolidating every scan: first/last seen, current state (new/open/fixed/
-	reappeared) and which engines have actually detected it. Rule: only an
-	engine that has already seen a vuln can change its state, so an engine that
-	does not cover a vuln never (falsely) marks it fixed. A vuln is 'fixed' only
-	after a covering engine misses it for several consecutive scans (flapping
-	smoothing). See reNgine.asm.lifecycle.
+
+class VulnerabilityLifecycle(models.Model):
+	"""One row per logical vulnerability: test (template_id) + host + port.
+
+	The row is a summary. Everything that happened is in its journal
+	(VulnerabilityEvent), and the summary is recomputed from it by
+	reNgine.asm.lifecycle: never set the state or the disposition by hand.
 	"""
 	id = models.AutoField(primary_key=True)
 	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='vuln_lifecycles')
 	vuln_key = models.CharField(max_length=600)
 	template_id = models.CharField(max_length=300, null=True, blank=True)
 	subdomain_name = models.CharField(max_length=300, null=True, blank=True)
+	port = models.IntegerField(null=True, blank=True)
 	name = models.CharField(max_length=2500, null=True, blank=True)
 	severity = models.IntegerField(null=True, blank=True)
 	priority_tier = models.IntegerField(null=True, blank=True)
@@ -1456,17 +1476,24 @@ class VulnerabilityLifecycle(models.Model):
 	first_seen_scan = models.ForeignKey(ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	last_seen_scan = models.ForeignKey(ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	times_seen = models.IntegerField(default=0)
+	# Scans that did not report it since the last detection. Information only.
 	consecutive_missing = models.IntegerField(default=0)
 	engines_seen = models.JSONField(default=list, blank=True)
 	# Most recent raw Vulnerability row for this key (for technical details).
 	last_vuln = models.ForeignKey(
 		'Vulnerability', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-	# Stable per-scan transition markers (first_seen_scan already marks "new").
-	reappeared_at_scan = models.ForeignKey(
-		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-	fixed_at_scan = models.ForeignKey(
-		ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-	# Human risk disposition (decided by a person, with a justification).
+	# What is needed to run the very same test again, kept even if the scan is
+	# deleted: {source, type, template, inputs: [...], url}.
+	recheck_data = models.JSONField(default=dict, blank=True)
+	# Last targeted recheck (see reNgine.asm.recheck).
+	last_checked_at = models.DateTimeField(null=True, blank=True)
+	last_check_result = models.CharField(
+		max_length=20, choices=CHECK_RESULT_CHOICES, blank=True, default='')
+	check_requested_at = models.DateTimeField(null=True, blank=True)
+	unreachable_since = models.DateTimeField(null=True, blank=True)
+	# False for a 'fixed' inherited from the old rule (two scans without it).
+	fix_verified = models.BooleanField(default=False)
+	# Human risk disposition: summary of the last decision of the journal.
 	disposition = models.CharField(
 		max_length=20, choices=DISPOSITION_CHOICES, default=DISPOSITION_REMEDIATE)
 	disposition_reason = models.TextField(null=True, blank=True)
@@ -1474,6 +1501,8 @@ class VulnerabilityLifecycle(models.Model):
 		User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 	disposition_at = models.DateTimeField(null=True, blank=True)
 	review_date = models.DateField(null=True, blank=True)
+	# Why a person should look at the decision again (expired, port split...).
+	review_note = models.CharField(max_length=500, blank=True, default='')
 	updated_at = models.DateTimeField(default=timezone.now)
 
 	class Meta:
@@ -1482,4 +1511,59 @@ class VulnerabilityLifecycle(models.Model):
 
 	def __str__(self):
 		return f'{self.vuln_key} [{self.status}] (domain {self.domain_id})'
+
+
+EVENT_IMPORTED = 'imported'
+EVENT_SEEN = 'seen'
+EVENT_NOT_SEEN = 'not_seen'
+EVENT_CHECK = 'check'
+EVENT_DECISION = 'decision'
+EVENT_DECISION_EXPIRED = 'expired'
+EVENT_CHOICES = (
+	(EVENT_IMPORTED, 'Reprise de l\'ancien registre'),
+	(EVENT_SEEN, 'Vue par un scan'),
+	(EVENT_NOT_SEEN, 'Non vue par un scan'),
+	(EVENT_CHECK, 'Revérification'),
+	(EVENT_DECISION, 'Décision'),
+	(EVENT_DECISION_EXPIRED, 'Décision expirée'),
+)
+
+class VulnerabilityEvent(models.Model):
+	"""Append-only journal of the register: what was observed, what was decided,
+	when, by whom. An entry is never changed nor removed by the application; it
+	only disappears with the target it belongs to."""
+	id = models.AutoField(primary_key=True)
+	lifecycle = models.ForeignKey(
+		VulnerabilityLifecycle, on_delete=models.CASCADE, related_name='events')
+	kind = models.CharField(max_length=20, choices=EVENT_CHOICES)
+	result = models.CharField(max_length=20, choices=CHECK_RESULT_CHOICES, blank=True, default='')
+	# When it happened, which is not when it was written: scans may be processed
+	# late or out of order.
+	occurred_at = models.DateTimeField()
+	recorded_at = models.DateTimeField(default=timezone.now)
+	scan = models.ForeignKey(ScanHistory, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	author_name = models.CharField(max_length=150, blank=True, default='')
+	details = models.JSONField(default=dict, blank=True)
+
+	class Meta:
+		ordering = ['occurred_at', 'id']
+		constraints = [
+			# A scan counts once for a finding, however often it is processed.
+			models.UniqueConstraint(
+				fields=['lifecycle', 'scan', 'kind'],
+				condition=models.Q(kind__in=['seen', 'not_seen']),
+				name='asm_event_once_per_scan'),
+		]
+
+	def save(self, *args, **kwargs):
+		if self.pk and not self._state.adding:
+			raise ValueError('The vulnerability journal is append-only')
+		super().save(*args, **kwargs)
+
+	def delete(self, *args, **kwargs):
+		raise ValueError('The vulnerability journal is append-only')
+
+	def __str__(self):
+		return f'{self.kind} {self.result} @ {self.occurred_at:%Y-%m-%d %H:%M} (lifecycle {self.lifecycle_id})'
 # === end ASM fork ===

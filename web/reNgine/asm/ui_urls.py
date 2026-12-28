@@ -7,4 +7,5 @@ urlpatterns = [
     path('<slug:slug>/vulns', ui_views.asm_register, name='asm_register'),
     path('<slug:slug>/vuln/<int:lc_id>', ui_views.asm_vuln_detail, name='asm_vuln_detail'),
     path('<slug:slug>/vuln/<int:lc_id>/disposition', ui_views.asm_set_disposition, name='asm_set_disposition'),
+    path('<slug:slug>/vuln/<int:lc_id>/recheck', ui_views.asm_recheck, name='asm_recheck'),
 ]

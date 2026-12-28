@@ -23,7 +23,6 @@
 
         {# --- Filtres par état (chips) --- #}
         <div class="btn-group btn-group-sm mb-3 flex-wrap" role="group">
-          {% with base="?status=" tail="" %}
           <a href="?status=todo{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'todo' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              À traiter <span class="badge bg-light text-dark ms-1">{{ counts.todo }}</span></a>
@@ -36,13 +35,20 @@
           <a href="?status=fixed{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'fixed' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              Corrigées <span class="badge bg-light text-dark ms-1">{{ counts.fixed }}</span></a>
+          <a href="?status=not_exposed{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'not_exposed' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Plus exposées <span class="badge bg-light text-dark ms-1">{{ counts.not_exposed }}</span></a>
           <a href="?status=treated{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'treated' %}btn-primary{% else %}btn-outline-primary{% endif %}">
-             Traitées <span class="badge bg-light text-dark ms-1">{{ counts.treated }}</span></a>
+             Décidées <span class="badge bg-light text-dark ms-1">{{ counts.treated }}</span></a>
+          {% if counts.review or f_status == 'review' %}
+          <a href="?status=review{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
+             class="btn {% if f_status == 'review' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+             Décisions à revoir <span class="badge bg-light text-dark ms-1">{{ counts.review }}</span></a>
+          {% endif %}
           <a href="?status=all{% if f_q %}&q={{ f_q|urlencode }}{% endif %}{% if f_tier %}&tier={{ f_tier }}{% endif %}"
              class="btn {% if f_status == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
              Toutes <span class="badge bg-light text-dark ms-1">{{ counts.all }}</span></a>
-          {% endwith %}
         </div>
 
         {# --- Recherche + priorité --- #}
@@ -76,27 +82,31 @@
                 <th>Priorité</th>
                 <th>État</th>
                 <th>Vulnérabilité</th>
-                <th>Sous-domaine</th>
+                <th>Adresse</th>
                 <th>Sévérité</th>
                 <th class="text-center">Vue</th>
-                <th>Dernière vérif.</th>
+                <th>Dernière fois vue</th>
+                <th>Dernière revérification</th>
               </tr>
             </thead>
             <tbody>
               {% for row in rows %}
               <tr>
                 <td><span class="badge bg-{{ row.tier_class }}">{{ row.tier_label }}</span></td>
-                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}</td>
+                <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}{% if row.obj.review_note %} <span class="badge bg-warning" title="{{ row.obj.review_note }}">À revoir</span>{% endif %}{% if row.obj.status == 'fixed' and not row.obj.fix_verified %} <span class="text-muted font-12">non revérifiée</span>{% endif %}</td>
                 <td><a href="{% url 'asm_vuln_detail' project.slug row.obj.id %}">{{ row.obj.name|default:row.obj.vuln_key|truncatechars:70 }}</a></td>
-                <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}</code></td>
+                <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}{% if row.obj.port %}:{{ row.obj.port|stringformat:"d" }}{% endif %}</code></td>
                 <td>{{ row.severity_label }}</td>
                 <td class="text-center">{{ row.obj.times_seen }}×</td>
                 <td class="font-12">
                   {% if row.obj.last_seen_date %}{{ row.obj.last_seen_date|naturaltime }}{% else %}—{% endif %}
                 </td>
+                <td class="font-12">
+                  {% if row.obj.last_checked_at %}{{ row.obj.get_last_check_result_display }}, {{ row.obj.last_checked_at|naturaltime }}{% else %}—{% endif %}
+                </td>
               </tr>
               {% empty %}
-              <tr><td colspan="7" class="text-center text-muted">
+              <tr><td colspan="8" class="text-center text-muted">
                 Aucune vulnérabilité pour ce filtre. (Le registre se remplit à la fin de chaque scan.)
               </td></tr>
               {% endfor %}

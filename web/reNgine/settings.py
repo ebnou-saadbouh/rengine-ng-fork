@@ -64,6 +64,10 @@ EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
 EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=20)
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='rengine-asm@localhost')
 ASM_ALERT_EMAIL_RECIPIENTS = env.list('ASM_ALERT_EMAIL_RECIPIENTS', default=[])
+# When a service no longer answers, a recheck first makes sure our own connection
+# works: at least one of these hosts must answer on port 443. The default ones
+# are already contacted by this tool (EPSS scores, KEV catalog).
+ASM_CONNECTIVITY_HOSTS = env.list('ASM_CONNECTIVITY_HOSTS', default=['api.first.org', 'www.cisa.gov'])
 # === end ASM fork ===
 
 # Globals

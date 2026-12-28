@@ -33,7 +33,8 @@ Objectif : maintenance facile, pas de conflit avec les mises à jour reNgine.
 ```
 Scan terminé
   → Enrichissement   (extraction CVE → EPSS/KEV/exposition/priorité)  enrichment.py (+ cve_extract.py)
-  → Cycle de vie     (cahier : nouveau / ouvert / corrigé / réapparu) reNgine/asm/lifecycle.py
+  → Cycle de vie     (cahier : ce que le scan a vu ou non)            reNgine/asm/lifecycle.py
+  → Revérification   (ce que le scan n'a pas vu : même test refait)   reNgine/asm/recheck.py
   → Diff             (vs scan précédent réussi du MÊME moteur)         reNgine/asm/diff.py
   → Digest IA        (si changement notable)                          reNgine/asm/ai/digest.py
   → Alerte           (si changement notable : natif + email)          reNgine/asm/alerting.py
@@ -103,20 +104,46 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 - Idempotent, défensif (ne fait que normaliser une donnée déjà présente).
 
 ### 3.8 Cycle de vie des vulnérabilités (le « cahier »)
-- **Source de vérité unique** par vuln, suivie dans le temps : états
-  **nouveau / ouvert / corrigé / réapparu**. Modèle `VulnerabilityLifecycle`,
-  logique dans `reNgine/asm/lifecycle.py`.
-- **Identité** d'une vuln = `template_id` + **sous-domaine** (stable ; ni l'URL
-  volatile, ni le CVE trop rare).
-- **Règle de couverture** (clé pour le multi-moteur) : *seul un moteur qui a déjà
-  vu une vuln peut changer son état*. Un moteur qui ne la couvre pas ne peut donc
-  **jamais** la marquer « corrigée » à tort.
-- **Lissage du flapping** : « corrigé » seulement après `FIX_CONFIRM_SCANS` (= 2)
-  absences consécutives par un moteur qui la couvre.
-- **Fraîcheur** : `last_seen_date` = quand l'état a été confirmé (utile si les
-  scans sont espacés).
-- Reconstruire depuis l'historique :
-  `from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
+- **Une ligne par vulnérabilité** : test (`template_id`) + hôte + **port**. Modèle
+  `VulnerabilityLifecycle`, logique dans `reNgine/asm/lifecycle.py`.
+- **Un journal** (`VulnerabilityEvent`) garde tout ce qui s'est passé : détections,
+  absences, revérifications, décisions. La ligne n'est qu'un résumé recalculé depuis
+  ce journal. On n'écrit donc jamais l'état ou la décision à la main.
+
+**L'état est constaté par l'outil :**
+
+| État | Ce qui le prouve |
+|---|---|
+| Nouvelle / Ouverte | la faille a été vue |
+| Corrigée | le **même test** a été refait, le service a répondu, la faille n'y est plus |
+| Plus exposée | plus rien ne répond : 3 contrôles de suite sur au moins 24 h (`GONE_MIN_CHECKS`, `GONE_MIN_SPAN`) |
+| Réapparue | elle était corrigée ou plus exposée, elle est revue |
+
+Un scan qui ne voit plus une faille **ne prouve rien** (autre moteur, site en panne,
+raté ponctuel) : il déclenche seulement une revérification. Si elle ne permet pas de
+conclure, l'état ne change pas.
+
+**La décision est prise par une personne :** À traiter, Risque accepté (date de fin
+obligatoire, 180 jours proposés), Faux positif, Pas à nous. À la date de fin, la
+faille revient dans la liste.
+
+**Revérifier** (`reNgine/asm/recheck.py`) : par le bouton de la fiche, ou
+automatiquement après chaque scan de surveillance réussi, pendant 10 minutes au plus
+(`AFTER_SCAN_BUDGET`) ; le reste passe après le scan suivant. Le garde-fou de
+périmètre s'applique. Le bouton demande le droit de lancer un scan, la décision celui
+de modifier la configuration des scans.
+
+Limites connues :
+- seules les failles trouvées par **Nuclei** se revérifient ; celles de Dalfox et
+  CRLFuzz restent ouvertes ;
+- une page de blocage d'un pare-feu qui répond « 200 » n'est pas reconnue.
+
+Relire l'historique d'une cible (n'efface rien) :
+`from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
+
+Tests : `manage.py test startScan.tests.test_asm_register
+startScan.tests.test_asm_recheck startScan.tests.test_asm_ui_authz`, à lancer dans le
+conteneur **celery**, où Nuclei est installé (ailleurs, ses tests sont ignorés).
 
 ### 3.9 Intégrations UI
 - **Onglet « ASM »** sur le détail d'un scan (diff + digest + priorité max) —
@@ -173,7 +200,15 @@ ASM_ALERT_EMAIL_RECIPIENTS=toi@exemple.com,equipe@exemple.com
 ```
 Secrets → restent dans `.env` (jamais commités).
 
-### 4.4 Garde-fou périmètre
+### 4.4 Revérification — contrôle de notre propre connexion
+Avant de dire qu'un service ne répond plus, l'outil vérifie que **notre** connexion
+marche : un de ces hôtes doit répondre sur le port 443. À changer dans `.env` si le
+serveur n'a pas le droit de les joindre (sinon rien ne passera « Plus exposée ») :
+```
+ASM_CONNECTIVITY_HOSTS=api.first.org,www.cisa.gov
+```
+
+### 4.5 Garde-fou périmètre
 `/admin/` → **Scope rules** (ajouter motifs + référence mandat), puis
 **Scope policies** → cocher `strict_mode` pour le projet. Ne l'activer qu'une
 fois les règles saisies.
@@ -226,8 +261,20 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 | `0071_asm_ai_provider` | `AIProvider` |
 | `0072_asm_scandiff_ai_digest` | `ai_digest` / `ai_digest_at` sur `ScanDiff` |
 | `0073_asm_vuln_lifecycle` | `VulnerabilityLifecycle` (le cahier de cycle de vie) |
+| `0074` à `0076` | dernière détection brute, scans de transition, décision humaine |
+| `0077_asm_journal` | `VulnerabilityEvent` (journal), port, résultat des revérifications |
+| `0078_asm_journal_carry_over` | reprend l'ancien cahier : dates, états, décisions ; une ligne par port |
+| `0079_asm_lifecycle_drop_markers` | retire deux colonnes remplacées par le journal |
 
 Appliquer : `… manage.py migrate startScan`
+
+`0078` ne se défait **pas** : sauvegarder la base avant, sans scan en cours.
+```bash
+docker compose -f docker/docker-compose.yml exec -T db \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/rengine-avant-0079.dump
+```
+Une ligne qui couvrait plusieurs ports est séparée. La décision reste sur le port
+affiché, et une note demande de décider pour les autres (filtre « Décisions à revoir »).
 
 ---
 

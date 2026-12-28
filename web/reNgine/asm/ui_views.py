@@ -16,16 +16,14 @@ logger = logging.getLogger(__name__)
 TIER_LABEL = {1: 'KEV / exploité activement', 2: 'Exploitabilité élevée',
               3: 'Standard', 4: 'Faible'}
 TIER_CLASS = {1: 'danger', 2: 'warning', 3: 'info', 4: 'secondary'}
-STATUS_LABEL = {'new': 'Nouvelle', 'open': 'Ouverte',
-                'fixed': 'Corrigée', 'reappeared': 'Réapparue'}
-STATUS_CLASS = {'new': 'primary', 'open': 'info',
-                'fixed': 'success', 'reappeared': 'warning'}
+STATUS_CLASS = {'new': 'primary', 'open': 'info', 'fixed': 'success',
+                'not_exposed': 'secondary', 'reappeared': 'warning'}
 SEVERITY_LABEL = {-1: 'Inconnue', 0: 'Info', 1: 'Faible',
                   2: 'Moyenne', 3: 'Élevée', 4: 'Critique'}
-DISPOSITION_LABEL = {'remediate': 'À corriger', 'false_positive': 'Faux positif',
-                     'risk_accepted': 'Risque accepté', 'wont_fix': 'Ne pas corriger'}
-DISPOSITION_CLASS = {'remediate': 'light', 'false_positive': 'secondary',
-                     'risk_accepted': 'warning', 'wont_fix': 'secondary'}
+DISPOSITION_CLASS = {'remediate': 'light text-dark', 'false_positive': 'secondary',
+                     'risk_accepted': 'warning', 'not_ours': 'dark', 'wont_fix': 'secondary'}
+CHECK_CLASS = {'present': 'danger', 'absent': 'success',
+               'unreachable': 'secondary', 'inconclusive': 'light text-dark'}
 
 
 def _authorized_project(request, slug):
@@ -41,19 +39,96 @@ def _authorized_project(request, slug):
     return get_user_projects(request.user).filter(slug=slug).first()
 
 
+def _may(user, permission):
+    """Server-side role check, denied by default."""
+    from rolepermissions.checkers import has_permission
+    return bool(getattr(user, 'is_authenticated', False)
+                and (user.is_superuser or has_permission(user, permission)))
+
+
 def _can_decide_disposition(user):
     """Whether the user may RECORD a risk disposition (a write decision).
 
-    reNgine has no dedicated 'risk approver' right, so we DEFAULT-DENY and require
-    an existing privileged permission: modify_scan_configurations (SysAdmin and
+    reNgine has no dedicated 'risk approver' right, so an existing privileged
+    permission is required: modify_scan_configurations (SysAdmin and
     PenetrationTester have it; Auditor and role-less users do not).
     TODO (arbitrage Ebnou): add a dedicated 'accept_risk' role/permission."""
-    from rolepermissions.checkers import has_permission
     from reNgine.definitions import PERM_MODIFY_SCAN_CONFIGURATIONS
-    return bool(
-        getattr(user, 'is_authenticated', False)
-        and (user.is_superuser or has_permission(user, PERM_MODIFY_SCAN_CONFIGURATIONS))
-    )
+    return _may(user, PERM_MODIFY_SCAN_CONFIGURATIONS)
+
+
+def _can_recheck(user):
+    """A recheck sends traffic to the target: same right as starting a scan."""
+    from reNgine.definitions import PERM_INITATE_SCANS_SUBSCANS
+    return _may(user, PERM_INITATE_SCANS_SUBSCANS)
+
+
+def _state_sentence(lc):
+    """Why the finding is in this state, in one sentence."""
+    from django.utils import timezone
+
+    def day(value):
+        return timezone.localtime(value).strftime('%d/%m/%Y') if value else '?'
+    if lc.status == 'fixed':
+        if lc.fix_verified:
+            return (f'Le même test a été refait le {day(lc.last_checked_at)} : '
+                    f'le service répond et la faille n\'y est plus.'
+                    if lc.last_check_result == 'absent' else
+                    'Le même test a été refait : le service répondait et la faille n\'y était plus.')
+        return ('Classée par l\'ancienne règle (absente de deux scans), jamais revérifiée. '
+                'Elle le sera au prochain scan.')
+    if lc.status == 'not_exposed':
+        return (f'Le service ne répond plus depuis le {day(lc.unreachable_since)}. La faille n\'a pas été '
+                f'corrigée : si le service est rallumé avec elle, elle redeviendra « Réapparue ».')
+    if lc.unreachable_since:
+        return (f'Non vérifiée : le service ne répond plus depuis le {day(lc.unreachable_since)}. '
+                f'Elle passera « Plus exposée » si plusieurs contrôles le confirment.')
+    if lc.last_check_result == 'inconclusive' and lc.last_checked_at > (lc.last_seen_date or lc.last_checked_at):
+        return 'Non vérifiée : la dernière revérification n\'a pas permis de conclure (voir l\'historique).'
+    if lc.status == 'reappeared':
+        return f'Elle avait disparu, elle est de nouveau là depuis le {day(lc.last_seen_date)}.'
+    if lc.status == 'new':
+        return f'Vue pour la première fois le {day(lc.first_seen_date)}.'
+    return f'Présente à la dernière observation, le {day(lc.last_seen_date)}.'
+
+
+def _history(lc, limit=100):
+    """The journal, most recent first. Consecutive scans that say the same thing
+    are grouped on one line."""
+    from django.utils.dateparse import parse_date
+    from reNgine.asm.lifecycle import compute_state
+    from startScan.models import DISPOSITION_CHOICES, VULN_STATUS_CHOICES
+    dispositions, statuses = dict(DISPOSITION_CHOICES), dict(VULN_STATUS_CHOICES)
+    events = list(lc.events.all())
+    became = {event.pk: status for event, status in compute_state(events).transitions}
+    lines = []
+    for e in events:
+        details, status = e.details or {}, became.get(e.pk)
+        line = {'kind': e.kind, 'first': e.occurred_at, 'last': e.occurred_at, 'count': 1,
+                'title': e.get_kind_display(), 'class': 'light text-dark', 'text': '',
+                'scan_id': e.scan_id, 'author': e.author_name,
+                'status': statuses.get(status), 'status_class': STATUS_CLASS.get(status)}
+        if e.kind in ('seen', 'not_seen'):
+            line['class'] = 'danger' if e.kind == 'seen' else 'light text-dark'
+            line['text'] = details.get('engine') or ''
+            previous = lines[-1] if lines else None
+            if previous and previous['kind'] == e.kind and not status and previous['text'] == line['text']:
+                previous.update(last=e.occurred_at, count=previous['count'] + 1, scan_id=e.scan_id)
+                continue
+        elif e.kind == 'check':
+            line['title'] = f'Revérification : {e.get_result_display().lower()}'
+            line['class'], line['text'] = CHECK_CLASS.get(e.result, 'light text-dark'), details.get('reason', '')
+        elif e.kind == 'decision':
+            until = parse_date(details.get('review_date') or '')
+            line['title'] = f'Décision : {dispositions.get(details.get("disposition"), "?")}'
+            line['class'] = 'primary'
+            line['text'] = (details.get('reason') or '') + (f' (jusqu\'au {until:%d/%m/%Y})' if until else '')
+        elif e.kind == 'expired':
+            line['class'], line['text'] = 'warning', details.get('note', '')
+        elif e.kind == 'imported':
+            line['text'] = f'État repris : {statuses.get(details.get("status"), "?")}'
+        lines.append(line)
+    return lines[::-1][:limit]
 
 
 @login_required
@@ -61,13 +136,16 @@ def asm_register(request, slug):
     """The central screen: one row per logical vulnerability (the cahier),
     with filters (to-do / new / reappeared / fixed / all), tier and search."""
     from django.http import Http404
-    from startScan.models import (VulnerabilityLifecycle, VULN_STATUS_FIXED,
-                                   DISPOSITION_REMEDIATE)
+    from reNgine.asm.lifecycle import expire_due_decisions
+    from startScan.models import (VulnerabilityLifecycle, VULN_STATUS_ACTIVE,
+                                   VULN_STATUS_CHOICES, DISPOSITION_REMEDIATE)
 
     project = _authorized_project(request, slug)
     if project is None:
         raise Http404('Projet inconnu ou non autorisé.')
+    expire_due_decisions(domain__project=project)
     base = VulnerabilityLifecycle.objects.filter(domain__project=project)
+    todo = base.filter(status__in=VULN_STATUS_ACTIVE, disposition=DISPOSITION_REMEDIATE)
 
     status = request.GET.get('status', 'todo')
     tier = (request.GET.get('tier') or '').strip()
@@ -75,11 +153,13 @@ def asm_register(request, slug):
 
     rows = base
     if status == 'todo':
-        # Actionable: not fixed AND still to remediate (no human disposition).
-        rows = rows.exclude(status=VULN_STATUS_FIXED).filter(disposition=DISPOSITION_REMEDIATE)
+        # Actionable: still there AND nobody decided otherwise.
+        rows = todo
     elif status == 'treated':
         rows = rows.exclude(disposition=DISPOSITION_REMEDIATE)
-    elif status in ('new', 'open', 'fixed', 'reappeared'):
+    elif status == 'review':
+        rows = rows.exclude(review_note='')
+    elif status in dict(VULN_STATUS_CHOICES):
         rows = rows.filter(status=status)
     # 'all' -> no filter
 
@@ -100,19 +180,21 @@ def asm_register(request, slug):
             'obj': r,
             'tier_label': TIER_LABEL.get(r.priority_tier, '—'),
             'tier_class': TIER_CLASS.get(r.priority_tier, 'secondary'),
-            'status_label': STATUS_LABEL.get(r.status, r.status),
+            'status_label': r.get_status_display(),
             'status_class': STATUS_CLASS.get(r.status, 'secondary'),
             'severity_label': SEVERITY_LABEL.get(r.severity, '—'),
-            'disposition_label': DISPOSITION_LABEL.get(r.disposition, r.disposition),
+            'disposition_label': r.get_disposition_display(),
             'disposition_class': DISPOSITION_CLASS.get(r.disposition, 'secondary'),
             'is_treated': r.disposition != DISPOSITION_REMEDIATE,
         })
 
     counts = {
-        'todo': base.exclude(status=VULN_STATUS_FIXED).filter(disposition=DISPOSITION_REMEDIATE).count(),
+        'todo': todo.count(),
         'new': base.filter(status='new').count(),
         'reappeared': base.filter(status='reappeared').count(),
         'fixed': base.filter(status='fixed').count(),
+        'not_exposed': base.filter(status='not_exposed').count(),
+        'review': base.exclude(review_note='').count(),
         'treated': base.exclude(disposition=DISPOSITION_REMEDIATE).count(),
         'all': base.count(),
     }
@@ -136,12 +218,18 @@ def asm_vuln_detail(request, slug, lc_id):
     lifecycle history."""
     from django.http import Http404
     from django.shortcuts import get_object_or_404
+    from datetime import timedelta
+    from django.utils import timezone
+    from reNgine.asm.lifecycle import RISK_ACCEPTANCE_DAYS, expire_due_decisions
+    from reNgine.asm.recheck import IN_PROGRESS_MINUTES, why_not_recheckable
     from scanEngine.models import EngineType
-    from startScan.models import VulnerabilityLifecycle, DISPOSITION_CHOICES
+    from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
+                                   DISPOSITION_WONT_FIX)
 
     project = _authorized_project(request, slug)
     if project is None:
         raise Http404('Projet inconnu ou non autorisé.')
+    expire_due_decisions(pk=lc_id, domain__project=project)
     lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
     v = lc.last_vuln  # latest raw finding (may be None on legacy rows)
 
@@ -163,16 +251,26 @@ def asm_vuln_detail(request, slug, lc_id):
         'v': v,
         'tier_label': TIER_LABEL.get(lc.priority_tier, '—'),
         'tier_class': TIER_CLASS.get(lc.priority_tier, 'secondary'),
-        'status_label': STATUS_LABEL.get(lc.status, lc.status),
+        'status_label': lc.get_status_display(),
+        'state_sentence': _state_sentence(lc),
+        'history': _history(lc),
+        'checking': bool(lc.check_requested_at and lc.check_requested_at
+                         > timezone.now() - timedelta(minutes=IN_PROGRESS_MINUTES)),
+        'can_recheck': _can_recheck(request.user),
+        'can_decide': _can_decide_disposition(request.user),
+        'why_not_recheckable': why_not_recheckable(lc),
+        'default_end_date': timezone.localdate() + timedelta(days=RISK_ACCEPTANCE_DAYS),
         'status_class': STATUS_CLASS.get(lc.status, 'secondary'),
         'severity_label': SEVERITY_LABEL.get(lc.severity, '—'),
         'engine_names': engine_names,
         'cves': cves,
         'cwes': cwes,
         'references_text': references_text,
-        'disposition_label': DISPOSITION_LABEL.get(lc.disposition, lc.disposition),
+        'disposition_label': lc.get_disposition_display(),
         'disposition_class': DISPOSITION_CLASS.get(lc.disposition, 'secondary'),
-        'disposition_choices': DISPOSITION_CHOICES,
+        # "Ne pas corriger" is an accepted risk without an end date: no longer offered.
+        'disposition_choices': [c for c in DISPOSITION_CHOICES
+                                if c[0] != DISPOSITION_WONT_FIX or lc.disposition == c[0]],
         'asm_register_active': 'active',
     }
     return render(request, 'asm/vuln_detail.html', ctx)
@@ -180,40 +278,92 @@ def asm_vuln_detail(request, slug, lc_id):
 
 @login_required
 def asm_set_disposition(request, slug, lc_id):
-    """Record a HUMAN risk disposition on a register row (false positive /
-    risk accepted / won't fix / remediate), with a mandatory justification for
-    anything other than 'remediate'. Never automatic — a person decides."""
+    """Record a HUMAN decision on a finding, with a mandatory justification for
+    anything other than 'to remediate' and an end date for an accepted risk.
+    Never automatic: a person decides, and every decision stays in the journal."""
     from django.contrib import messages
     from django.http import Http404
     from django.shortcuts import get_object_or_404, redirect
     from django.utils import timezone
     from django.utils.dateparse import parse_date
+    from reNgine.asm.lifecycle import record_decision
     from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
-                                   DISPOSITION_REMEDIATE)
+                                   DISPOSITION_REMEDIATE, DISPOSITION_RISK_ACCEPTED,
+                                   DISPOSITION_WONT_FIX)
 
     project = _authorized_project(request, slug)
     if project is None:
         raise Http404('Projet inconnu ou non autorisé.')
     lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
-    if request.method == 'POST':
-        if not _can_decide_disposition(request.user):
-            messages.error(request, "Vous n'êtes pas autorisé à décider d'une disposition sur ce projet.")
-            return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
-        disp = request.POST.get('disposition')
-        if disp not in {k for k, _ in DISPOSITION_CHOICES}:
-            # An unknown value must NEVER silently reset an existing decision.
-            messages.error(request, "Disposition invalide.")
-            return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
-        reason = (request.POST.get('disposition_reason') or '').strip()
-        if disp != DISPOSITION_REMEDIATE and not reason:
-            messages.error(request, "Une justification est obligatoire pour traiter une vulnérabilité.")
-        else:
-            lc.disposition = disp
-            lc.disposition_reason = reason or None
-            lc.disposition_by = request.user if request.user.is_authenticated else None
-            lc.disposition_at = timezone.now()
-            lc.review_date = parse_date(request.POST.get('review_date') or '') or None
-            lc.updated_at = timezone.now()
-            lc.save()
-            messages.info(request, "Disposition enregistrée.")
-    return redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
+    back = redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
+    if request.method != 'POST':
+        return back
+    if not _can_decide_disposition(request.user):
+        messages.error(request, "Vous n'êtes pas autorisé à décider sur ce projet.")
+        return back
+
+    disposition = request.POST.get('disposition')
+    reason = (request.POST.get('disposition_reason') or '').strip()
+    try:
+        end_date = parse_date(request.POST.get('review_date') or '')
+        valid_date = bool(end_date or not request.POST.get('review_date'))
+    except ValueError:
+        end_date, valid_date = None, False
+
+    if disposition not in dict(DISPOSITION_CHOICES) or disposition == DISPOSITION_WONT_FIX:
+        # An unknown value must NEVER silently reset an existing decision.
+        messages.error(request, 'Choix invalide.')
+    elif not valid_date or (end_date and end_date < timezone.localdate()):
+        messages.error(request, 'La date de fin est invalide ou déjà passée.')
+    elif disposition != DISPOSITION_REMEDIATE and not reason:
+        messages.error(request, 'Une justification est obligatoire.')
+    elif disposition == DISPOSITION_RISK_ACCEPTED and not end_date:
+        messages.error(request, 'Un risque accepté doit avoir une date de fin.')
+    else:
+        record_decision(lc, request.user, disposition, reason,
+                        None if disposition == DISPOSITION_REMEDIATE else end_date)
+        messages.info(request, 'Décision enregistrée.')
+    return back
+
+
+@login_required
+def asm_recheck(request, slug, lc_id):
+    """Button "Revérifier": run the same test again on this finding (background task)."""
+    from datetime import timedelta
+    from django.contrib import messages
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404, redirect
+    from django.utils import timezone
+    from reNgine.asm.recheck import IN_PROGRESS_MINUTES, refused_by_scope, why_not_recheckable
+    from reNgine.tasks import recheck_finding
+    from startScan.models import VulnerabilityLifecycle
+
+    project = _authorized_project(request, slug)
+    if project is None:
+        raise Http404('Projet inconnu ou non autorisé.')
+    lc = get_object_or_404(VulnerabilityLifecycle, pk=lc_id, domain__project=project)
+    back = redirect('asm_vuln_detail', slug=slug, lc_id=lc.id)
+    if request.method != 'POST':
+        return back
+    if not _can_recheck(request.user):
+        messages.error(request, "Vous n'êtes pas autorisé à lancer une vérification.")
+        return back
+    refusal = why_not_recheckable(lc) or refused_by_scope(lc)
+    if refusal:
+        messages.error(request, refusal)
+        return back
+
+    now = timezone.now()
+    row = VulnerabilityLifecycle.objects.filter(pk=lc.pk)
+    free = row.filter(Q(check_requested_at=None)
+                      | Q(check_requested_at__lt=now - timedelta(minutes=IN_PROGRESS_MINUTES)))
+    if not free.update(check_requested_at=now):
+        messages.info(request, 'Une vérification est déjà en cours.')
+        return back
+    try:
+        recheck_finding.delay(lc.pk, request.user.pk)
+    except Exception as e:
+        logger.error('ASM recheck of finding %s could not be queued: %s', lc.pk, e)
+        row.update(check_requested_at=None)
+        messages.error(request, "La vérification n'a pas pu être lancée.")
+    return back

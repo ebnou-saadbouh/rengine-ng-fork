@@ -68,16 +68,16 @@ def build_facts(diff):
     """Build the factual summary handed to the model.
 
     Vulnerabilities come from the lifecycle register (the cahier): only the
-    RELIABLE changes of this scan (truly new / reappeared / fixed), so flapping
-    never appears as a change. Ports and subdomains still come from the diff.
+    RELIABLE changes of this scan (truly new / reappeared / fixed or no longer
+    exposed after a recheck), so flapping never appears as a change. Ports and subdomains still come from the diff.
     """
     from reNgine.asm.lifecycle import changes_for_scan
 
     domain = diff.domain.name if diff.domain_id else '?'
     baseline = not diff.previous_scan_id
-    ch = {'new': [], 'reappeared': [], 'fixed': []} if baseline \
+    ch = {'new': [], 'reappeared': [], 'fixed': [], 'not_exposed': []} if baseline \
         else changes_for_scan(diff.current_scan_id)
-    new, reap, fixed = ch['new'], ch['reappeared'], ch['fixed']
+    new, reap, fixed, gone = ch['new'], ch['reappeared'], ch['fixed'], ch['not_exposed']
 
     lines = [
         f"Domaine: {domain}",
@@ -85,7 +85,7 @@ def build_facts(diff):
          if baseline else
          "Scan comparé au précédent scan réussi du même moteur."),
         f"Vulnérabilités: {len(new)} vraiment nouvelles, {len(reap)} réapparues, "
-        f"{len(fixed)} corrigées",
+        f"{len(fixed)} corrigées, {len(gone)} plus exposées",
         f"Ports: +{diff.ports_opened} ouverts, -{diff.ports_closed} fermés",
         f"Sous-domaines: +{diff.subdomains_added} ajoutés, -{diff.subdomains_removed} retirés",
     ]
@@ -100,7 +100,11 @@ def build_facts(diff):
         lines.extend(_fmt_lc(lc) for lc in reap[:10])
     if fixed:
         lines.append("")
-        lines.append(f"Vulnérabilités corrigées (ne sont plus détectées): {len(fixed)}")
+        lines.append(f"Vulnérabilités corrigées (confirmé par un nouveau test): {len(fixed)}")
+    if gone:
+        lines.append("")
+        lines.append(f"Vulnérabilités plus exposées (le service ne répond plus, "
+                     f"la faille n'a pas été corrigée): {len(gone)}")
 
     opened = (diff.ports_detail or {}).get('opened') or []
     if opened:
