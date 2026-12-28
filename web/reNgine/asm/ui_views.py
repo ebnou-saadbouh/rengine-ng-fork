@@ -69,7 +69,7 @@ def _can_recheck(user):
 def _state_sentence(lc):
     """Why the finding is in this state, in one sentence."""
     from django.utils import timezone
-    from reNgine.asm.recheck import can_be_confirmed, why_not_recheckable
+    from reNgine.asm.recheck import can_be_confirmed, is_unsigned, why_not_recheckable
 
     def day(value):
         return timezone.localtime(value).strftime('%d/%m/%Y') if value else '?'
@@ -85,11 +85,14 @@ def _state_sentence(lc):
                     f'le service répond et la faille n\'y est plus.'
                     if lc.last_check_result == 'absent' else
                     'Le même test a été refait : le service répondait et la faille n\'y était plus.')
-        return ('Classée par l\'ancienne règle (absente de deux scans), jamais revérifiée. '
-                'Elle le sera au prochain scan.')
+        return ('Classée par l\'ancienne règle (absente de deux scans), jamais revérifiée.'
+                + ('' if why_not_recheckable(lc) else ' Elle le sera au prochain scan.'))
     if lc.status == 'not_exposed':
         return (f'Le service ne répond plus depuis le {day(lc.unreachable_since)}. La faille n\'a pas été '
                 f'corrigée : si le service est rallumé avec elle, elle redeviendra « Réapparue ».')
+    if is_unsigned(lc):
+        return ('Trouvée par un test non officiel, que l\'équipe de Nuclei n\'a pas validé : la faille n\'existe '
+                'peut-être pas. À vérifier par une personne, puis choisir « Faux positif » ou « Confirmer la correction ».')
     if lc.unreachable_since:
         return (f'Non vérifiée : le service ne répond plus depuis le {day(lc.unreachable_since)}. '
                 f'Elle passera « Plus exposée » si plusieurs contrôles le confirment.')
@@ -157,6 +160,7 @@ def asm_register(request, slug):
     with filters (to-do / new / reappeared / fixed / all), tier and search."""
     from django.http import Http404
     from reNgine.asm.lifecycle import expire_due_decisions
+    from reNgine.asm.recheck import unsigned_tests
     from startScan.models import (VulnerabilityEvent, VulnerabilityLifecycle, VULN_STATUS_ACTIVE,
                                    VULN_STATUS_CHOICES, DISPOSITION_REMEDIATE)
 
@@ -168,6 +172,11 @@ def asm_register(request, slug):
     todo = base.filter(status__in=VULN_STATUS_ACTIVE, disposition=DISPOSITION_REMEDIATE)
 
     status = request.GET.get('status', 'todo')
+    # Still to be judged, found by a test that the nuclei team did not sign.
+    unsigned = unsigned_tests(base.filter(recheck_data__source='nuclei')
+                              .values_list('recheck_data__template', flat=True).order_by().distinct())
+    unofficial = Q(status__in=VULN_STATUS_ACTIVE, disposition=DISPOSITION_REMEDIATE,
+                   recheck_data__source='nuclei', recheck_data__template__in=list(unsigned))
     tier = (request.GET.get('tier') or '').strip()
     q = (request.GET.get('q') or '').strip()
 
@@ -179,6 +188,8 @@ def asm_register(request, slug):
         rows = rows.exclude(disposition=DISPOSITION_REMEDIATE)
     elif status == 'review':
         rows = rows.exclude(review_note='')
+    elif status == 'unofficial':
+        rows = rows.filter(unofficial)
     elif status == 'to_confirm':
         rows = rows.filter(TO_CONFIRM)
     elif status in dict(VULN_STATUS_CHOICES):
@@ -210,6 +221,8 @@ def asm_register(request, slug):
             'disposition_class': DISPOSITION_CLASS.get(r.disposition, 'secondary'),
             'is_treated': r.disposition != DISPOSITION_REMEDIATE,
             'to_confirm': r.pk in to_confirm,
+            'is_unofficial': ((r.recheck_data or {}).get('source') == 'nuclei'
+                              and r.recheck_data.get('template') in unsigned),
         })
 
     counts = {
@@ -220,6 +233,7 @@ def asm_register(request, slug):
         'not_exposed': base.filter(status='not_exposed').count(),
         'review': base.exclude(review_note='').count(),
         'to_confirm': len(to_confirm),
+        'unofficial': base.filter(unofficial).count(),
         'treated': base.exclude(disposition=DISPOSITION_REMEDIATE).count(),
         'all': base.count(),
     }

@@ -7,7 +7,9 @@ a risk disposition (§8.2.1, server-side §8.3.1).
 Run with:
     python3 manage.py test startScan.tests.test_asm_ui_authz
 """
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -190,6 +192,20 @@ class AsmUiAuthzTests(TestCase):
         record_check(self.row_a, 'blocked', timezone.now(), {'answered': False, 'silent': True, 'reason': 'R'})
         VulnerabilityLifecycle.objects.filter(pk=self.row_a.pk).update(last_seen_date=None)
         self.assertContains(self.client.get(page), 'peut-être bloqués')
+
+    def test_findings_of_unsigned_tests_are_flagged(self):
+        VulnerabilityLifecycle.objects.filter(pk=self.row_a.pk).update(
+            template_id='x', recheck_data={'source': 'nuclei', 'template': 'x.yaml', 'inputs': ['https://a.example']})
+        self.client.force_login(self.analyst)
+        for text, flagged in (('id: x', True), ('id: x\n# digest: a:b', False)):
+            with tempfile.TemporaryDirectory() as folder, \
+                    mock.patch('reNgine.definitions.NUCLEI_DEFAULT_TEMPLATES_PATH', folder):
+                (Path(folder) / 'x.yaml').write_text(text)
+                rows = self.client.get(reverse('asm_register', args=['proj-a']), {'status': 'unofficial'})
+                page = self.client.get(reverse('asm_vuln_detail', args=['proj-a', self.row_a.id]))
+            self.assertEqual('VULN_A_ONLY' in rows.content.decode(), flagged)
+            self.assertEqual('test non officiel' in page.content.decode(), flagged)
+            self.assertEqual('Confirmer la correction</button>' in page.content.decode(), flagged)
 
     def test_pages_show_the_history_and_every_filter(self):
         self.decide(disposition='not_ours', disposition_reason='sold in 2024')

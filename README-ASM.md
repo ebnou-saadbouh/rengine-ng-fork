@@ -78,6 +78,15 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
   `reNgine/asm/monitoring.py` → `launch_monitoring_scan(domain_id, engine_id)`
   injecte les sous-domaines connus comme `imported_subdomains`.
 - Moteur dédié **« ASM - Monitoring (inventory) »** (sans `subdomain_discovery`).
+- **Tests signés seulement** : les moteurs « ASM - Monitoring » et « Revérifier » passent
+  `-disable-unsigned-templates` à Nuclei. Les tests non signés par son équipe (collection
+  geeknik livrée avec reNgine, `ssrf_nagli.yaml`, tests ajoutés à la main) restent
+  installés mais ne sont pas lancés : ils peuvent être agressifs ou se tromper.
+  - Réglage par moteur : `'signed_templates_only': true` ou `false` dans le bloc `nuclei`.
+    Sans cette ligne : oui pour les moteurs dont le nom commence par « ASM - Monitoring »,
+    non pour les autres. « Revérifier » ne lance jamais un test non signé.
+  - Les failles déjà trouvées par ces tests restent dans le registre, avec la mention
+    « Test non officiel » : une personne décide.
 
 ### 3.5 Garde-fou périmètre (scope)
 - Bloque un scan **hors périmètre autorisé** en mode strict : scan complet,
@@ -148,8 +157,8 @@ confirmation, celui de modifier la configuration des scans. Le journal garde les
 reçus (200, 403, 404...).
 
 Limites connues :
-- seules les failles trouvées par **Nuclei** se revérifient ; celles de Dalfox et
-  CRLFuzz se ferment avec « Confirmer la correction » ;
+- seules les failles trouvées par un test **Nuclei signé** se revérifient ; celles de
+  Dalfox, de CRLFuzz et des tests non signés se ferment avec « Confirmer la correction » ;
 - une page de blocage inconnue qui répond « 200 » n'est pas reconnue ;
 - si un pare-feu ignore notre adresse sur **un seul** site, l'outil croit le site arrêté.
 
@@ -255,7 +264,7 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 - **Souvent** : « ASM - Monitoring (inventory) » → re-vérifie l'existant
   (rapide, sans amass) → alimente **cahier** + diff + digest + alerte.
 
-> Le moteur « inventory » lance **nuclei complet** (templates par défaut,
+> Le moteur « inventory » lance **nuclei complet** (tous les tests signés,
 > sévérités low→critical) : la surveillance re-teste donc **toute** la surface
 > connue, ce qui rend l'état du cahier digne de confiance.
 
@@ -311,6 +320,7 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 - Enrichir le **rapport PDF** natif avec les données ASM (priorité, diff, digest, cahier).
 - Signal **PoC/exploit public** par CVE (renforce le triage).
 - **Historique EPSS** (évolution du risque dans le temps).
+- Trier la collection **geeknik** : garder les tests utiles et sans danger.
 - Affiner la priorité des findings **sans CVE** via les **tags nuclei**.
 - Lissage « intelligent » du flapping côté diff (en complément du cahier).
 - Monitoring **TLS / logs CT** (crt.sh) — *perspective*.

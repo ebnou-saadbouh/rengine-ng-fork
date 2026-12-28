@@ -53,6 +53,9 @@ vulnerability_scan: {
   'fetch_llm_report': false,
   'nuclei': {
     'use_nuclei_config': false,
+    # Seulement les tests signés par l'équipe de Nuclei : ni la collection geeknik
+    # livrée avec reNgine, ni les tests ajoutés à la main sans signature.
+    'signed_templates_only': true,
     'severities': ['low', 'medium', 'high', 'critical'],
     # 'tags': ['cve', 'exposure', 'misconfiguration'],   # décommenter pour cibler davantage
   }

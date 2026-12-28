@@ -6,23 +6,25 @@ skipped where nuclei is not installed; run them in the celery container.
 """
 import http.server
 import shutil
+import subprocess
 import tempfile
 import threading
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock, skipUnless
 
+import yaml
 from django.test import SimpleTestCase
 from django.utils import timezone
 
 from reNgine.asm import recheck
 from reNgine.asm.lifecycle import record_check, update_lifecycle
-from reNgine.tasks.vulnerability import nuclei_individual_severity_module, parse_nuclei_result
+from reNgine.tasks.vulnerability import nuclei_individual_severity_module, nuclei_scan, parse_nuclei_result
 from reNgine.utilities.database import save_vulnerability
 from reNgine.utilities.url import sanitize_url
 from startScan.models import (
     ScopePolicy, ScopeRule, Subdomain, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle)
-from startScan.tests.test_asm_register import RegisterCase
+from startScan.tests.test_asm_register import RegisterCase, WWW
 
 TARGET = {'host': 'www.alpha.example', 'port': 443, 'type': 'http', 'template_id': 'exposed-file',
           'template_path': '/nonexistent', 'inputs': ['https://www.alpha.example'], 'options': [],
@@ -135,6 +137,50 @@ class InputTests(RegisterCase):
         for template_id in ('a,b', '*', '-t', 'a b', ''):
             row.template_id = template_id
             self.assertTrue(recheck.why_not_recheckable(row), template_id)
+
+
+class SignedTestsOnly(RegisterCase):
+    """The tests that the nuclei team did not sign stay installed but are not run."""
+
+    def command(self, engine_name, **nuclei):
+        """The nuclei command that a scan of this engine starts."""
+        scan = self.scan(1, urls=(), process=False)
+        engine = scan.scan_type
+        engine.engine_name = engine_name
+        engine.yaml_configuration = yaml.safe_dump(
+            {'vulnerability_scan': {'nuclei': {'severities': ['high'], **nuclei}}})
+        engine.save()
+        module = 'reNgine.tasks.vulnerability.'
+        with tempfile.TemporaryDirectory() as folder, mock.patch(module + 'run_command'), \
+                mock.patch(module + 'group'), mock.patch(module + 'get_http_urls', return_value=[WWW]), \
+                mock.patch(module + 'ensure_endpoints_crawled_and_execute', side_effect=lambda f, ctx, d: f(ctx, d)), \
+                mock.patch(module + 'nuclei_individual_severity_module') as severity:
+            nuclei_scan(ctx={'scan_history_id': scan.id, 'domain_id': self.domain.id, 'engine_id': engine.id,
+                             'results_dir': folder, 'track': False,
+                             'yaml_configuration': yaml.safe_load(engine.yaml_configuration)})
+        return severity.si.call_args[0][0]
+
+    def test_monitoring_engines_only(self):
+        option = '-disable-unsigned-templates'
+        self.assertIn(option, self.command('ASM - Monitoring (inventory)'))
+        self.assertNotIn(option, self.command('Scan - Active (common ports)'))
+        self.assertIn(option, self.command('Scan - Active (common ports)', signed_templates_only=True))
+        self.assertNotIn(option, self.command('ASM - Monitoring (fast)', signed_templates_only=False))
+
+    def test_a_finding_of_an_unsigned_test_is_left_to_a_person(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch('reNgine.definitions.NUCLEI_DEFAULT_TEMPLATES_PATH', folder), \
+                mock.patch.object(recheck, 'check_target') as check:
+            test = Path(folder) / 'other.yaml'
+            test.write_text('id: exposed-file\n')
+            self.scan(1, template='other.yaml')
+            self.assertIn('non officiel', recheck.why_not_recheckable(self.row()))
+            self.assertEqual(recheck.recheck_after_scan(self.scan(2, urls=()).id), {'refused': 1})
+            self.assertEqual((check.call_count, self.row().status), (0, 'open'))
+            self.assertTrue(recheck.can_be_confirmed(self.row()))
+            test.write_text('id: exposed-file\n# digest: abc:def\n')
+            self.assertEqual(recheck.why_not_recheckable(self.row()), '')
+            self.assertEqual(recheck.unsigned_tests(['gone.yaml', None, '']), set())
 
 
 class AfterScanTests(RegisterCase):
@@ -316,6 +362,7 @@ http:
       - {{type: word, words: ["DEMO_MARKER"]}}
       - {{type: status, status: [200]}}
 '''
+SIGNED = '# digest: made-up-so-invalid'
 CALLBACK_TEMPLATE = '''id: callback
 info: {name: Demo callback, author: demo, severity: high}
 http:
@@ -332,17 +379,24 @@ class RealNucleiTests(RegisterCase):
         super().setUp()
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        (Path(folder.name) / 'exposed-file.yaml').write_text(TEMPLATE.format(id='exposed-file', path='.env'))
-        (Path(folder.name) / 'callback.yaml').write_text(CALLBACK_TEMPLATE)
+        (Path(folder.name) / 'exposed-file.yaml').write_text(TEMPLATE.format(id='exposed-file', path='.env') + SIGNED)
+        (Path(folder.name) / 'callback.yaml').write_text(CALLBACK_TEMPLATE + SIGNED)
         (Path(folder.name) / 'two-paths.yaml').write_text(TEMPLATE.format(id='two-paths', path='first').replace(
-            '/first"]', '/first", "{{BaseURL}}/second"]'))
+            '/first"]', '/first", "{{BaseURL}}/second"]') + SIGNED)
+        # Only the nuclei team can sign: the option is taken away, except where it is tested.
+        self.signed_only = False
+        run = subprocess.run
+        case = self
+
+        def run_nuclei(cmd, **options):
+            return run([c for c in cmd if case.signed_only or c != '-disable-unsigned-templates'], **options)
         for patch in (mock.patch('reNgine.definitions.NUCLEI_DEFAULT_TEMPLATES_PATH', folder.name),
                       mock.patch.object(recheck, 'RETRY_DELAY', 0),
+                      mock.patch.object(recheck.subprocess, 'run', side_effect=run_nuclei),
                       mock.patch.object(recheck, '_own_connection_works', return_value=True)):
             patch.start()
             self.addCleanup(patch.stop)
         self.answers = {'/': (200, 'home'), '/app/.env': (200, 'DEMO_MARKER')}
-        case = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -406,6 +460,12 @@ class RealNucleiTests(RegisterCase):
         self.answers['/first'] = (302, '')
         self.assertEqual(self.result(), ('absent', 'fixed'))
         self.assertEqual(self.last.details['codes'], [302, 404])
+
+    def test_a_test_without_a_valid_signature_is_not_run(self):
+        self.seen(input_url=f'{self.address}/app')
+        self.signed_only = True
+        self.assertEqual(self.result(), ('inconclusive', 'open'))
+        self.assertIn('signature', self.last.details['reason'])
 
     def test_port_closed(self):
         self.seen(input_url=f'{self.address}/app')

@@ -15,8 +15,8 @@ when a gateway answers 502 for a stopped server, when a firewall blocks us, and
 when it could not send a single request (tests that need an external callback
 server). So the trace of the requests really sent and the answers are read too.
 
-Detection only: this replays a test that a scan already ran, nothing more. It
-goes through the scope guardrail like any scan.
+Detection only: this replays a test that a scan already ran, nothing more, and
+only if the nuclei team signed it. It goes through the scope guardrail like any scan.
 """
 
 import json
@@ -59,6 +59,28 @@ SILENT_WINDOW = timedelta(days=7)  # only sites that still answered recently cou
 _SAFE_ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.:-]*$')  # no list, no wildcard
 
 
+def unsigned_tests(paths):
+    """Those of these tests (relative to the templates folder) that the nuclei team
+    did not sign. A test that is not there is left out: nothing is known about it.
+    For display and to skip them; nuclei itself verifies the signatures."""
+    from reNgine.definitions import NUCLEI_DEFAULT_TEMPLATES_PATH
+    unsigned = set()
+    for path in {p for p in paths if p}:
+        try:
+            text = (Path(NUCLEI_DEFAULT_TEMPLATES_PATH) / path).read_text(errors='replace')
+        except OSError:
+            continue
+        if not re.search(r'^# digest: ', text, re.M):
+            unsigned.add(path)
+    return unsigned
+
+
+def is_unsigned(lc):
+    from reNgine.definitions import NUCLEI
+    data = lc.recheck_data or {}
+    return data.get('source') == NUCLEI and bool(unsigned_tests([data.get('template')]))
+
+
 def why_not_recheckable(lc):
     """Reason, in the operator's words, or '' if a recheck can be run."""
     from reNgine.definitions import NUCLEI
@@ -72,6 +94,8 @@ def why_not_recheckable(lc):
                 'Adresse exacte du test inconnue. Elle sera enregistrée au prochain scan qui voit la faille.')
     if not _SAFE_ID.match(lc.template_id or '') or not data.get('inputs'):
         return 'Test ou adresse inconnus, revérification impossible.'
+    if is_unsigned(lc):
+        return "Test non officiel : il n'est plus lancé."
     return ''
 
 
@@ -137,7 +161,7 @@ def _run_nuclei(target):
     with tempfile.TemporaryDirectory(prefix='asm-recheck-') as tmp:
         trace, answers = os.path.join(tmp, 'trace'), os.path.join(tmp, 'answers')
         # The JSON output only has the last answer of a test, hence -store-resp.
-        cmd = ['nuclei', '-duc', '-silent', '-j', '-or', '-ot', '-ms', '-tlog', trace,
+        cmd = ['nuclei', '-duc', '-disable-unsigned-templates', '-silent', '-j', '-or', '-ot', '-ms', '-tlog', trace,
                '-store-resp', '-store-resp-dir', answers,
                '-id', target['template_id'], '-t', target['template_path'], *target['options']]
         # A list file, not -u: nuclei splits the value of -u on commas.
@@ -160,7 +184,7 @@ def _run_nuclei(target):
         return True, codes, False, None
     error = None
     if run.returncode != 0:
-        error = ("Ce test n'existe plus dans les modèles Nuclei installés."
+        error = ("Ce test n'existe plus dans les modèles Nuclei installés, ou sa signature n'est pas valide."
                  if 'no templates provided' in run.stderr else 'Nuclei a échoué.')
     elif not sent or not lines:
         error = "Le test n'a envoyé aucune requête."
