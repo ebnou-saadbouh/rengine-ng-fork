@@ -168,6 +168,12 @@ def initiate_scan(
             engine_id=engine_id,
             status=CELERY_TASK_STATUS_MAP[scan.scan_status])
 
+        # === ASM fork: this engine discovers nothing, give it what is already known ===
+        from reNgine.asm.monitoring import get_known_subdomains, uses_inventory
+        if not imported_subdomains and uses_inventory(engine):
+            imported_subdomains = get_known_subdomains(domain.id)
+        # === end ASM fork ===
+
         # Save imported subdomains in DB
         save_imported_subdomains(imported_subdomains, ctx=ctx)
 

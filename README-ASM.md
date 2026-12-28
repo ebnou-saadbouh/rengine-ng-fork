@@ -250,6 +250,16 @@ fois les règles saisies.
 ## 5. Utilisation
 
 ### Lancer un scan de surveillance (sur l'inventaire connu)
+Dans l'interface : **Targets → Initiate Scan → « ASM - Monitoring (inventory) »**, en
+laissant vide la liste des sous-domaines. « Rescan », les scans programmés, les scans de
+plusieurs cibles et le bouton « Scan de surveillance (ASM) » de **Target Summary** font la
+même chose : ce moteur reçoit toujours les adresses déjà connues de la cible. Une liste
+saisie à la main est respectée.
+
+L'inventaire vient des scans encore présents : si tous sont supprimés, il est vide et il
+faut relancer un scan complet.
+
+En ligne de commande :
 ```bash
 docker compose -f docker/docker-compose.yml exec -T celery \
   poetry run -C /home/rengine/rengine python3 manage.py shell -c "
@@ -320,20 +330,26 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 
 ---
 
-## 9. Backlog v2 (idées)
-- **Refonte front-end** complète : le **cahier** (3.8) comme **écran central**
-  (registre des vulns + filtres « à traiter / changements / corrigées », digest
-  en bandeau), en gardant les graphes utiles. *(prochaine grande étape)*
-- **Export** vers les 2 outils internes (patch mgmt + vuln mgmt).
-- Enrichir le **rapport PDF** natif avec les données ASM (priorité, diff, digest, cahier).
-- Signal **PoC/exploit public** par CVE (renforce le triage).
-- **Historique EPSS** (évolution du risque dans le temps).
-- Trier la collection **geeknik** : garder les tests utiles et sans danger.
-- Affiner la priorité des findings **sans CVE** via les **tags nuclei**.
-- Lissage « intelligent » du flapping côté diff (en complément du cahier).
-- Monitoring **TLS / logs CT** (crt.sh) — *perspective*.
-- Détection de **takeover** de sous-domaine — *perspective (non prioritaire)*.
-- **Planification auto** des surveillances — *écarté (lancement manuel préféré)*.
+## 9. Suite
+**En cours** : tests des fonctions en place, mise à jour quotidienne du catalogue KEV et
+résistance à une panne d'EPSS, puis **refonte du front-end**.
+
+**Backlog**, dans l'ordre :
+1. **Rapport rédigé avec une IA** : l'IA écrit les explications, les chiffres viennent
+   toujours de la base. Corriger aussi deux totaux faux du rapport PDF natif.
+2. **Inventaire des actifs** : première et dernière vue, certificats, service responsable,
+   gardé même si les scans sont supprimés.
+3. Page **« Quoi de neuf ? »** : les changements du jour.
+4. **Scans programmés** de surveillance.
+5. **Export** vers les outils internes de correction.
+6. Trier la collection **geeknik** : garder les tests utiles et sans danger.
+7. **Nettoyage technique** : restes de l'audit, versions des bibliothèques à fixer.
+8. **VPS externe** : protection, sauvegarde et restauration testée, installation.
+9. **Alertes**, en dernier, si besoin.
+
+**Idées, non décidées** : signal d'exploit public par CVE, historique EPSS, priorité des
+failles sans CVE par les tags nuclei, surveillance TLS / logs CT, prise de contrôle de
+sous-domaine.
 
 ## 10. Décidé / fait au-delà des étapes 1→6
 - **Extraction CVE** (3.7), **cycle de vie / cahier** (3.8), **intégrations UI** (3.9).

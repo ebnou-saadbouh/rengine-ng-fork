@@ -49,6 +49,12 @@ Initiating scan for {{domain.name}}
                 <div class="alert bg-soft-primary border-0 mt-1 mb-1" role="alert">
                   <span class="">Separate the subdomains using <b>new line</b>. If the subdomain does not belong to <b>{{domain.name}}</b> it will be skipped.</span>
                 </div>
+                <!-- === ASM fork === -->
+                <div class="alert bg-soft-success border-0 mt-1 mb-1" role="alert">
+                  <span>Avec le moteur <b>{{inventory_engine}}</b>, laissez cette case vide :
+                  {% if known_count > 1 %}les <b>{{known_count}} adresses déjà connues</b> seront ajoutées automatiquement.{% else %}les adresses déjà connues seront ajoutées automatiquement. Pour l'instant aucun sous-domaine n'est connu : lancez d'abord un scan complet.{% endif %}</span>
+                </div>
+                <!-- === end ASM fork === -->
                 <label for="importSubdomainFormControlTextarea" class="form-label mt-1">Subdomains List</label>
                 <textarea class="form-control" id="importSubdomainFormControlTextarea" name="importSubdomainTextArea" rows="6" spellcheck="false"></textarea>
               </div>

@@ -19,6 +19,8 @@ from django.db.models.functions import Lower
 
 from api.serializers import IpSerializer
 from reNgine.access import authorized, authorized_scheduled_scans
+from reNgine.asm.monitoring import (
+    INVENTORY_ENGINE, get_known_subdomains, inventory_message, launch_monitoring_scan, uses_inventory)
 from reNgine.celery import app
 from reNgine.utilities.database import create_scan_activity, create_scan_object
 from reNgine.utilities.subdomain import get_interesting_subdomains
@@ -338,13 +340,15 @@ def start_scan_ui(request, slug, domain_id):
             'initiated_by_id': request.user.id
         }
         initiate_scan.apply_async(kwargs=kwargs)
-        scan.save()
+        # ASM fork: no scan.save() here, it would erase what the task has just written
 
         # Send start notif
-        messages.add_message(
-            request,
-            messages.INFO,
-            f'Scan Started for {domain.name}')
+        message = f'Scan Started for {domain.name}'
+        # === ASM fork: say how many known addresses will be checked ===
+        if not subdomains_in and uses_inventory(scan.scan_type):
+            message = inventory_message(domain.name, len(get_known_subdomains(domain.id)))
+        # === end ASM fork ===
+        messages.add_message(request, messages.INFO, message)
         return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
 
     # GET request
@@ -360,6 +364,8 @@ def start_scan_ui(request, slug, domain_id):
         'scan_history_active': 'active',
         'domain': domain,
         'engines': engine,
+        'inventory_engine': INVENTORY_ENGINE,
+        'known_count': len(get_known_subdomains(domain.id)),
         'custom_engine_count': custom_engine_count}
     return render(request, 'startScan/start_scan_ui.html', context)
 
@@ -375,21 +381,17 @@ def start_asm_monitoring(request, slug, domain_id):
         return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
     engine = (
         EngineType.objects
-        .filter(engine_name__iexact='ASM - Monitoring (inventory)')
+        .filter(engine_name__iexact=INVENTORY_ENGINE)
         .first()
     )
     if not engine:
         messages.add_message(
             request, messages.ERROR,
-            "Moteur 'ASM - Monitoring (inventory)' introuvable. Créez-le d'abord dans Scan Engine.")
+            f"Moteur '{INVENTORY_ENGINE}' introuvable. Créez-le d'abord dans Scan Engine.")
         return HttpResponseRedirect(reverse('scan_history', kwargs={'slug': slug}))
     try:
-        from reNgine.asm.monitoring import launch_monitoring_scan
         res = launch_monitoring_scan(domain.id, engine.id, request.user.id)
-        messages.add_message(
-            request, messages.INFO,
-            f"Scan de surveillance ASM lancé pour {domain.name} "
-            f"({res['imported']} actifs connus réévalués).")
+        messages.add_message(request, messages.INFO, inventory_message(domain.name, res['imported']))
     except Exception as e:
         messages.add_message(
             request, messages.ERROR,
@@ -792,8 +794,7 @@ def start_organization_scan(request, id, slug):
                 # 'out_of_scope_subdomains': subdomains_out
             }
             initiate_scan.apply_async(kwargs=kwargs)
-            scan.save()
-
+            # ASM fork: no scan.save() here, it would erase what the task has just written
 
         # Send start notif
         ndomains = len(organization.get_domains())

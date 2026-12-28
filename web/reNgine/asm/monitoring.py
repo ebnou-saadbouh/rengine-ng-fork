@@ -9,11 +9,30 @@ domain and feeds them to reNgine's native initiate_scan as
 Best used with an engine that has NO `subdomain_discovery` block, so no time
 is wasted rediscovering: the scan just re-checks the whole known surface
 (ports, crawl, nuclei) quickly.
+
+INVENTORY_ENGINE discovers nothing by itself: without this list it would only
+look at the main domain. So initiate_scan adds the list on its own, whatever the
+way the scan was started (button, Initiate Scan, Rescan, schedule...).
 """
 
 import logging
 
 logger = logging.getLogger(__name__)
+
+INVENTORY_ENGINE = 'ASM - Monitoring (inventory)'
+
+
+def uses_inventory(engine):
+    """True for the engine that rechecks what is known instead of discovering."""
+    return (engine.engine_name or '').strip().lower() == INVENTORY_ENGINE.lower()
+
+
+def inventory_message(domain_name, count):
+    """What to tell the person who starts this scan."""
+    if count > 1:
+        return f'Scan de surveillance ASM lancé pour {domain_name} ({count} adresses connues à revérifier).'
+    return (f'Scan de surveillance ASM lancé pour {domain_name}, mais seul le domaine principal est connu. '
+            "Lancez d'abord un scan complet pour découvrir ses sous-domaines.")
 
 
 def get_known_subdomains(domain_id):
