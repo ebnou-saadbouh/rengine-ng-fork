@@ -2,11 +2,11 @@ from django.conf import settings
 from django.conf.urls import url
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
+from easm.login import Login, Logout
 from .common_views import permission_denied, page_not_found
 
 schema_view = get_schema_view(
@@ -19,6 +19,8 @@ schema_view = get_schema_view(
    public=True,
    permission_classes=[permissions.AllowAny],
 )
+
+handler404 = 'easm.views.home.not_found'
 
 urlpatterns = [
     url(r'^swagger(?P<format>\.json|\.yaml)$', schema_view.without_ui(cache_timeout=0), name='schema-json'),
@@ -42,14 +44,17 @@ urlpatterns = [
     path(
         'asm/',
         include('reNgine.asm.ui_urls')),
+    path(
+        'easm/',
+        include('easm.urls')),
     # === end ASM fork ===
     path(
         'login/',
-        auth_views.LoginView.as_view(template_name='base/login.html'),
+        Login.as_view(),
         name='login'),
     path(
         'logout/',
-        auth_views.LogoutView.as_view(template_name='base/logout.html'),
+        Logout.as_view(),
         name='logout'),
     path(
         'api/',

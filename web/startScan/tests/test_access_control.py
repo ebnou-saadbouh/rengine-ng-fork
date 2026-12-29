@@ -296,7 +296,7 @@ class PageTests(TwoProjects):
     KEY = {
         'startScan.ScanHistory': 'scan', 'startScan.Vulnerability': 'vuln', 'targetApp.Domain': 'domain',
         'targetApp.Organization': 'org', 'django_celery_beat.PeriodicTask': 'task',
-        'startScan.VulnerabilityLifecycle': 'lifecycle',
+        'startScan.VulnerabilityLifecycle': 'lifecycle', 'startScan.Subdomain': 'sub', 'startScan.SubScan': 'subscan',
     }
 
     def test_every_page_with_an_id_is_declared(self):
@@ -313,6 +313,8 @@ class PageTests(TwoProjects):
         client = self.login(self.pentester)
         with mock.patch('startScan.views.run_command') as run, mock.patch('targetApp.views.run_command') as run2:
             for name, (argument, label) in access._PAGE_OBJECTS.items():
+                if label in access._SHARED:  # the engines belong to every project: the role decides
+                    continue
                 url = reverse(name, kwargs={'slug': 'proj-a', argument: self.b[self.KEY[label]].id})
                 for method in (client.get, client.post):
                     self.assertEqual(method(url).status_code, 404, name)

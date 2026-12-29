@@ -1,0 +1,7 @@
+{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Réglages des programmes" %} · EASM{% endblock %}
+{% block main %}
+<header class="head"><div><a class="back" href="{% go "settings" %}">{% t "Retour aux réglages" %}</a><h1>{% t "Réglages des programmes" %}</h1><span class="sub">{% t "Le fichier de réglage de chaque programme de scan" %}</span></div></header>
+<nav class="tabs">{% for k, n, f in all %}<a href="{% go "configs" %}?tool={{ k }}"{% if k == chosen.0 %} aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}</nav>
+<p class="note">{% t "Ce fichier peut contenir des clés d’accès. Un moteur ne le lit que si son option « use_…_config » est à « true »." %}</p>
+<form method="post" class="panel stack t"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><div class="fld"><label for="text">{{ chosen.1 }} <span class="mono mut">{{ path }}</span></label><textarea class="y" id="text" name="text" spellcheck="false" autocomplete="off">{{ text }}</textarea></div><div class="acts"><button class="btn main">{% t "Enregistrer" %}</button></div></form>
+{% endblock %}

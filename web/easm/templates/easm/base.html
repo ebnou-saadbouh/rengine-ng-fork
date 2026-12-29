@@ -1,0 +1,25 @@
+{% extends "easm/shell.html" %}{% load easm %}
+{% block body %}<a class="skip" href="#main">{% t "Aller au contenu" %}</a>
+<div class="app">
+<nav class="nav" aria-label="{% t "Menu principal" %}">
+<div class="brand"><strong class="lbl">EASM</strong><button type="button" class="icb" data-fold aria-label="{% t "Replier ou ouvrir le menu" %}">{% icon "fold" %}</button></div>
+<label class="proj lbl"><span>{% t "Projet" %}</span><select data-project>{% for p in projects %}<option value="{% url "easm_today" p.slug %}"{% if p.id == project.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+<a href="{% go "today" %}"{% if section == "today" %} aria-current="page"{% endif %}>{% icon "today" %}<span class="lbl">{% t "Aujourd’hui" %}</span></a>
+<a href="{% go "findings" %}"{% if section == "findings" %} aria-current="page"{% endif %}>{% icon "findings" %}<span class="lbl">{% t "Vulnérabilités" %}</span>{% if todo_count %}<span class="n lbl num">{{ todo_count }}</span>{% endif %}</a>
+<a href="{% go "assets" %}"{% if section == "assets" %} aria-current="page"{% endif %}>{% icon "assets" %}<span class="lbl">{% t "Actifs" %}</span></a>
+<a href="{% go "scans" %}"{% if section == "scans" %} aria-current="page"{% endif %}>{% icon "scans" %}<span class="lbl">{% t "Scans" %}</span></a>
+<a href="{% go "reports" %}"{% if section == "reports" %} aria-current="page"{% endif %}>{% icon "reports" %}<span class="lbl">{% t "Rapports" %}</span></a>
+<a href="{% go "settings" %}"{% if section == "settings" %} aria-current="page"{% endif %}>{% icon "settings" %}<span class="lbl">{% t "Réglages" %}</span></a>
+</nav>
+<div style="min-width:0">
+<div class="top" data-poll="{% go "live" %}">
+<form class="find" role="search" method="get" action="{% go "search" %}"><label class="sr" for="find">{% t "Rechercher partout" %}</label><input id="find" type="search" name="q" value="{% if section == "search" %}{{ q }}{% endif %}" placeholder="{% t "Adresse, IP, faille ou CVE" %}" autocomplete="off"><kbd aria-hidden="true">/</kbd><button aria-label="{% t "Rechercher" %}">{% icon "find" %}</button></form>
+<div class="right">
+<a class="live" href="{% go "history" %}" data-live{% if not live.running %} hidden{% endif %}><span class="dot" aria-hidden="true"></span><span data-live-text>{{ live.text }}</span></a>
+<details class="menu"><summary><span class="ava" aria-hidden="true">{{ user.username|first }}</span><span>{{ user.username }}</span>{% icon "down" 16 %}</summary>
+<div class="pop"><div class="who"><strong>{{ user.username }}</strong><span class="sm mut">{% t "Rôle" %}{% colon %} {{ role|tr }}</span></div>
+<div class="set">{% include "easm/prefs.html" %}</div>
+<a href="{% go "account" %}">{% t "Mon compte" %}</a><a href="{% go "search" %}">{% t "Outils de vérification" %}</a><a href="{% go "about" %}">{% t "À propos et licences" %}</a><a href="{% url "dashboardIndex" project.slug %}">{% t "Ancienne interface" %}</a><a href="{% url "logout" %}?next=/easm/">{% t "Se déconnecter" %}</a></div></details>
+</div></div>
+<main id="main">{% include "easm/messages.html" %}
+{% block main %}{% endblock %}</main></div></div>{% endblock %}

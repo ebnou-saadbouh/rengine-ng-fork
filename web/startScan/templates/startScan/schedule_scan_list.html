@@ -44,6 +44,8 @@ Scheduled Scans
             <td>
               {% if task.interval %}
               Will run  {{ task.interval }}
+              {% elif task.crontab %}
+              Will run at {{ task.crontab.hour }}:{% if task.crontab.minute|length == 1 %}0{% endif %}{{ task.crontab.minute }} UTC{% if task.crontab.day_of_week != "*" %}, every week (day {{ task.crontab.day_of_week }}, 0 is Sunday){% elif task.crontab.day_of_month != "*" %}, on day {{ task.crontab.day_of_month }} of every month{% else %}, every day{% endif %}
               {% elif task.clocked %}
               Will run exactly at {{ task.clocked.clocked_time}} UTC
               {% endif %}

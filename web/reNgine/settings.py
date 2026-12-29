@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     'startScan.apps.StartscanConfig',
     'recon_note.apps.ReconNoteConfig',
     'commonFilters.apps.CommonfiltersConfig',
+    'easm.apps.EasmConfig',  # === ASM fork: EASM interface ===
     'django_ace',
     'django_celery_beat',
     'django_extensions',

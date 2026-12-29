@@ -1,0 +1,1246 @@
+# The English texts of the interface, one per line: French|English.
+Administrateur|Administrator
+Analyste sécurité|Security analyst
+Auditeur|Auditor
+Déjà exploitée (KEV)|Already exploited (KEV)
+Exploitation probable|Likely to be exploited
+Standard|Standard
+Faible|Low
+Nouvelle|New
+Présente|Present
+Réapparue|Reappeared
+Corrigée|Fixed
+Plus exposée|No longer exposed
+À traiter|To handle
+Risque accepté|Risk accepted
+Faux positif|False positive
+Surveiller|Monitor
+Découvrir|Discover
+Scan complet|Full scan
+Scan complet, ports étendus|Full scan, extended ports
+Recherche de sous-domaines|Subdomain search
+Traces publiques|Public traces
+Première visite des sites|First visit of the websites
+Ports ouverts|Open ports
+Pare-feu web|Web firewall
+Pages des sites|Website pages
+Fichiers oubliés|Forgotten files
+Captures d’écran|Screenshots
+Failles connues|Known vulnerabilities
+Tests Nuclei|Nuclei tests
+Stockages cloud|Cloud storage
+Sous-domaines|Subdomains
+Ports|Ports
+Pare-feu|Firewall
+Pages|Pages
+Captures|Screenshots
+Failles|Findings
+En cours|Running
+Terminé|Finished
+Échoué|Failed
+Arrêté|Stopped
+{n} scan en cours|{n} scan running
+À confirmer|To confirm
+Test bloqué|Test blocked
+Décision de l’équipe|Team decision
+Urgentes (P1, P2)|Urgent (P1, P2)
+Autres (P3, P4)|Other (P3, P4)
+Nouvelles|New
+Réapparues|Reappeared
+Décisions à revoir|Decisions to review
+Tests non officiels|Unofficial tests
+Corrigées|Fixed
+Plus exposées|No longer exposed
+Décidées|Decided
+Toutes|All
+Chaque semaine|Every week
+Chaque mois|Every month
+Aucun détecté|None detected
+À propos et licences|About and licences
+Tests de failles|Finding tests
+Mon compte|My account
+Mot de passe actuel|Current password
+Nouveau mot de passe|New password
+Changer le mot de passe|Change the password
+Retour aux actifs|Back to assets
+Port|Port
+Service|Service
+Vue pour la première fois|Seen for the first time
+À relire par une personne|To be reviewed by a person
+Fichiers et dossiers trouvés|Files and folders found
+Adresse|Address
+Réponse|Response
+Taille|Size
+Équipe responsable|Owner team
+Enregistrer|Save
+Équipe|Team
+Domaine|Domain
+Technologies|Technologies
+Temps de réponse|Response time
+Tester cette adresse|Test this address
+Actifs|Assets
+Adresses|Addresses
+Domaines|Domains
+Rechercher|Search
+Tous|All
+Répondent|Responding
+Nom|Name
+Tout sélectionner|Select all
+Menu principal|Main menu
+Projet|Project
+Aujourd’hui|Today
+Vulnérabilités|Vulnerabilities
+Scans|Scans
+Rapports|Reports
+Réglages|Settings
+Rechercher partout|Search everywhere
+Adresse, IP, faille ou CVE|Address, IP, finding or CVE
+Rôle|Role
+Outils de vérification|Lookup tools
+Se déconnecter|Sign out
+Graphiques|Charts
+À faire|To do
+Failles à traiter|Findings to handle
+Délai moyen de correction|Average time to fix
+Failles à traiter, semaine par semaine|Findings to handle, week by week
+Pays d’hébergement|Hosting countries
+Ports les plus ouverts|Most common open ports
+Technologies vues|Technologies seen
+Réponses des sites web|Website responses
+Actifs les plus exposés|Most exposed assets
+Adresses IP les plus partagées|Most shared IP addresses
+Familles de failles|Types of findings
+CVE présentes|CVEs present
+Types de faiblesse (CWE)|Weakness types (CWE)
+Retour aux réglages|Back to settings
+Décision|Decision
+Valable jusqu’au|Valid until
+Raison|Reason
+Lancer un scan|Start a scan
+Mettre à jour|Update
+Créé le|Created on
+Bureau d’enregistrement|Registrar
+Ajouter|Add
+Vue le|Seen on
+Surveillance|Monitoring
+Programmer|Schedule
+Derniers scans|Latest scans
+Ajouter des domaines|Add domains
+Dernier scan|Last scan
+Jamais|Never
+Scanner|Scan it
+Supprimer|Delete
+Groupes|Groups
+Créer un groupe|Create a group
+Moteur|Engine
+Retour aux moteurs|Back to engines
+Moteurs|Engines
+Créer un moteur|Create an engine
+Tests|Tests
+Retour aux vulnérabilités|Back to vulnerabilities
+Déjà exploitée|Already exploited
+Oui.|Yes.
+Elle figure dans la liste CISA (KEV).|It is in the CISA list (KEV).
+Visible depuis Internet|Visible from the Internet
+Explication écrite par l’IA|Explanation written by AI
+Écrire une nouvelle explication|Write a new explanation
+Détails techniques|Technical details
+Référence|Reference
+Type de faiblesse|Weakness type
+Gravité (CVSS)|Severity (CVSS)
+Étiquettes|Tags
+Historique|History
+Outil|Tool
+État constaté par l’outil|Status found by the tool
+Revérifier maintenant|Recheck now
+Confirmer la correction|Confirm the fix
+Enregistrer la décision|Save the decision
+Faille|Finding
+Priorité|Priority
+Une ligne par faille, suivie d’un scan à l’autre|One line per finding, tracked from scan to scan
+Regrouper|Group
+Ne pas regrouper|Do not group
+Par faille|By finding
+Par adresse|By address
+État|Status
+Dernière revérification|Last recheck
+Décider pour la sélection|Decide for the selection
+Début|Start
+Type|Type
+Durée|Duration
+Résultat|Result
+Arrêter|Stop
+Absente|Missing
+Listes de mots|Wordlists
+Mots|Words
+Ajouter une liste|Add a list
+Connexion|Sign in
+Mot de passe|Password
+Se connecter|Sign in
+Programmer un scan|Schedule a scan
+Prochain départ|Next run
+Activer|Turn on
+Plateforme|Platform
+Espace disque|Disk space
+Supprimer tous les scans|Delete all scans
+Langue|Language
+Apparence|Appearance
+Clair|Light
+Sombre|Dark
+Nouvelle version|New version
+À jour|Up to date
+Modifier|Edit
+Projets|Projects
+Présentation du PDF|PDF layout
+E-mail|Email
+Couleur principale|Main colour
+Couleur secondaire|Second colour
+Retour à l’historique|Back to history
+Arrêter le scan|Stop the scan
+Étapes|Steps
+Supprimer ce scan|Delete this scan
+Rien de nouveau|Nothing new
+Lancer|Start
+Programmés|Scheduled
+Deux choix suffisent au quotidien|Two choices cover everyday work
+Ne cherche pas de nouveau sous-domaine.|Does not look for new subdomains.
+À lancer chaque jour|Run every day
+Cherche de nouveaux sous-domaines, puis les teste.|Looks for new subdomains, then tests them.
+Plus long, car la recherche recommence depuis le début.|Takes longer, because the search starts from scratch.
+À lancer chaque semaine|Run every week
+Groupe|Group
+Tout l’historique|Full history
+Périmètre autorisé|Allowed scope
+Règles|Rules
+Recherche|Search
+Services externes|External services
+Notifications|Notifications
+Confirmée par revérification|Confirmed by recheck
+Ouvrir la fiche|Open the finding
+Tout le registre|Full register
+Tous les graphiques|All charts
+Adresses e-mail|Email addresses
+Documents|Documents
+Document|Document
+Compte|Account
+Dernière connexion|Last sign-in
+Aucun|None
+Désactivé|Off
+Désactiver|Turn off
+Oui|Yes
+Non|No
+Bienvenue|Welcome
+Nom du projet|Project name
+Aucun rôle|No role
+Votre rôle ne permet pas cette action.|Your role does not allow this action.
+Inconnue|Unknown
+Information|Information
+Moyenne|Medium
+Élevée|High
+Critique|Critical
+Pas à nous|Not ours
+Ne pas corriger|Will not fix
+Mode de débogage|Debug mode
+Numéro d’objet|Object number
+Paramètre sensible|Sensitive parameter
+Extension de fichier sensible|Sensitive file extension
+Nom sensible|Sensitive name
+Nom de fichier|File name
+Commande|Command
+Redirection|Redirect
+Requête de base de données|Database query
+Adresse appelée|Address called
+Modèle de page|Page template
+Texte affiché|Displayed text
+Chemin d’image|Image path
+Partage entre sites|Sharing between sites
+Clé cloud|Cloud key
+Stockage cloud|Cloud storage
+Nom à l’abandon|Abandoned name
+Surveiller et chercher de nouvelles adresses|Monitor and look for new addresses
+Scan complet sur une liste d’adresses|Full scan of a list of addresses
+Reconnaissance sur une liste d’adresses|Reconnaissance of a list of addresses
+Reconnaissance avec captures|Reconnaissance with screenshots
+Reconnaissance avec captures, ports étendus|Reconnaissance with screenshots, extended ports
+Une adresse : failles connues|One address: known vulnerabilities
+Une adresse : ports ouverts|One address: open ports
+Une adresse : pages du site|One address: website pages
+Une adresse : fichiers oubliés|One address: forgotten files
+Une adresse : pare-feu web|One address: web firewall
+Une adresse : capture d’écran|One address: screenshot
+Deuxième visite des sites|Second visit of the websites
+Dernière visite des sites|Last visit of the websites
+Tests XSS (Dalfox)|XSS tests (Dalfox)
+Tests CRLF (CRLFuzz)|CRLF tests (CRLFuzz)
+Tests Nuclei par gravité|Nuclei tests by severity
+Visite des sites|Website visit
+En attente|Waiting
+dimanche|Sunday
+lundi|Monday
+mardi|Tuesday
+mercredi|Wednesday
+jeudi|Thursday
+vendredi|Friday
+samedi|Saturday
+Une seule fois, le {when}|Once, on {when}
+Chaque jour à {hour}|Every day at {hour}
+Chaque mois, le {n} à {hour}|Every month, on day {n} at {hour}
+Chaque {day} à {hour}|Every {day} at {hour}
+{n} scans en cours|{n} scans running
+À nous|Ours
+Chez un prestataire|At a provider
+À surveiller seulement|Monitor only
+À enquêter|To investigate
+Toujours présente|Still present
+Plus présente|No longer present
+Service injoignable|Service unreachable
+Impossible à vérifier|Could not be checked
+Présente à la dernière observation, le {day}.|Present when last observed, on {day}.
+Pas encore revérifiée|Not rechecked yet
+Classée par l’ancienne règle (absente de deux scans), jamais revérifiée.|Closed by the old rule (missing from two scans), never rechecked.
+Le service ne répond plus depuis le {day}. La faille n’a pas été corrigée : si le service est rallumé avec elle, elle redeviendra « Réapparue ».|The service has not responded since {day}. The finding was not fixed: if the service comes back with it, it becomes “Reappeared”.
+Trouvée par un test non officiel, que l’équipe de Nuclei n’a pas validé : la faille n’existe peut-être pas. Une personne doit vérifier, puis choisir « Faux positif » ou « Confirmer la correction ».|Found by an unofficial test that the Nuclei team has not validated: the finding may not be real. A person must check, then choose “False positive” or “Confirm the fix”.
+Non vérifiée : le service ne répond plus depuis le {day}. Elle passera « Plus exposée » si plusieurs contrôles le confirment.|Not checked: the service has not responded since {day}. It becomes “No longer exposed” if several checks confirm it.
+Non vérifiée : la dernière revérification n’a pas permis de conclure (voir l’historique).|Not checked: the last recheck was inconclusive (see the history).
+Vue pour la dernière fois le {day}. L’outil ne sait pas refaire ce test : si elle est corrigée, une personne doit le confirmer.|Last seen on {day}. The tool cannot repeat this test: if it is fixed, a person must confirm it.
+Elle avait disparu, elle est de nouveau là depuis le {day}.|It had disappeared, it has been back since {day}.
+Vue pour la première fois le {day}.|First seen on {day}.
+Jusqu’au {day}|Until {day}
+Correction confirmée par {name} le {day}. Si la faille est revue, elle redeviendra « Réapparue ».|Fix confirmed by {name} on {day}. If the finding is seen again, it becomes “Reappeared”.
+Le même test a été refait : le service répondait et la faille n’y était plus.|The same test was run again: the service responded and the finding was gone.
+Le même test a été refait le {day} : le service répond et la faille n’y est plus.|The same test was run again on {day}: the service responds and the finding is gone.
+À confirmer par une personne.|To be confirmed by a person.
+Vue par un scan|Seen by a scan
+Non vue par un scan|Not seen by a scan
+Revérifiée : {result}|Rechecked: {result}
+Réponse au test : {codes}.|Response to the test: {codes}.
+Décision : {what}|Decision: {what}
+Correction confirmée|Fix confirmed
+Reprise de l’ancien registre|Taken over from the old register
+Décision arrivée à sa date de fin|Decision reached its end date
+{n} jour|{n} day
+{n} jours|{n} days
+aujourd’hui|less than a day
+o|B
+Ko|KB
+Mo|MB
+Go|GB
+To|TB
+Rien à montrer pour le moment.|Nothing to show yet.
+{a} urgentes, {b} autres|{a} urgent, {b} other
+{a} arrivées, {b} réglées|{a} arrived, {b} closed
+Semaine finie le {day}|Week ending {day}
+Pays où sont hébergées les adresses|Countries where the addresses are hosted
+Adresse retirée de l’inventaire.|Address removed from the inventory.
+Aucune adresse sélectionnée.|No address selected.
+Enregistré.|Saved.
+{n} test lancé sur cette adresse.|{n} test started on this address.
+{n} tests lancés sur cette adresse.|{n} tests started on this address.
+Conseils écrits. Ils doivent être relus par une personne.|Advice written. A person must review it.
+Le modèle d’IA n’a pas répondu. Vérifiez Réglages, Services externes.|The AI model did not answer. Check Settings, External services.
+Ajouté : {names}.|Added: {names}.
+Non ajouté : {names}.|Not added: {names}.
+Écrivez au moins un domaine.|Enter at least one domain.
+{n} domaine supprimé avec son historique.|{n} domain deleted with its history.
+{n} domaines supprimés avec leur historique.|{n} domains deleted with their history.
+{n} adresse mise à jour.|{n} address updated.
+{n} adresses mises à jour.|{n} addresses updated.
+Choisissez au moins un test.|Choose at least one test.
+Ce fichier dépasse 2 Mo.|This file is larger than 2 MB.
+Ce nom de groupe est déjà utilisé par un autre projet.|This group name is already used by another project.
+Un scan en cours doit d’abord être arrêté.|A running scan must be stopped first.
+Groupe enregistré.|Group saved.
+Informations du registre mises à jour.|Registry information updated.
+Le registre n’a pas répondu. Réessayez plus tard ou ajoutez une clé Netlas.|The registry did not answer. Try again later or add a Netlas key.
+{n} adresse retirée de l’inventaire.|{n} address removed from the inventory.
+{n} adresses retirées de l’inventaire.|{n} addresses removed from the inventory.
+Ce nom de groupe est vide ou déjà utilisé.|This group name is empty or already used.
+Groupe supprimé. Ses domaines restent.|Group deleted. Its domains remain.
+Pour information|For information
+Aucune faille sélectionnée.|No finding selected.
+Une revérification est déjà en cours.|A recheck is already running.
+Revérification lancée pour {n} faille. Le résultat arrive en quelques minutes.|Recheck started for {n} finding. The result arrives in a few minutes.
+Revérification lancée pour {n} failles. Le résultat arrive en quelques minutes.|Recheck started for {n} findings. The results arrive in a few minutes.
+Explication écrite. Elle doit être relue par une personne.|Explanation written. A person must review it.
+Choix invalide.|Invalid choice.
+La revérification n’a pas pu être lancée.|The recheck could not be started.
+{n} faille non revérifiée. Raison : {why}|{n} finding not rechecked. Reason: {why}
+{n} failles non revérifiées. Dernière raison : {why}|{n} findings not rechecked. Last reason: {why}
+Correction confirmée.|Fix confirmed.
+L’outil peut conclure lui-même sur cette faille : cliquez sur « Revérifier maintenant ».|The tool can settle this finding by itself: click “Recheck now”.
+La date de fin est invalide ou déjà passée.|The end date is invalid or already past.
+Une raison est obligatoire.|A reason is required.
+Un risque accepté doit avoir une date de fin.|An accepted risk must have an end date.
+Décision enregistrée pour {n} faille.|Decision saved for {n} finding.
+Décision enregistrée pour {n} failles.|Decision saved for {n} findings.
+{n} étape sur {b}|{n} step out of {b}
+{n} étapes sur {b}|{n} steps out of {b}
+Tout de suite|Right now
+Chaque jour|Every day
+Toutes les quelques heures|Every few hours
+Une seule fois, plus tard|Once, later
+{n} scan programmé.|{n} scan scheduled.
+{n} scans programmés.|{n} scans scheduled.
+Scan supprimé. Le registre des failles garde sa mémoire.|Scan deleted. The findings register keeps its memory.
+Forme non reconnue : {name}.|Format not recognised: {name}.
+Choisissez un scan et au moins un domaine.|Choose a scan and at least one domain.
+Hors du périmètre autorisé, non lancé : {names}.|Outside the allowed scope, not started: {names}.
+{n} scans lancés.|{n} scans started.
+La date ou l’heure n’est pas valide.|The date or time is not valid.
+Scan lancé.|Scan started.
+{n} scan supprimé. Le registre des failles garde sa mémoire.|{n} scan deleted. The findings register keeps its memory.
+{n} scans supprimés. Le registre des failles garde sa mémoire.|{n} scans deleted. The findings register keeps its memory.
+Scan arrêté. Ce qu’il n’a pas vu n’est jamais compté comme corrigé.|Scan stopped. What it did not see is never counted as fixed.
+Ce scan est déjà terminé.|This scan is already finished.
+Test arrêté.|Test stopped.
+Test supprimé.|Test deleted.
+Ce scan programmé n’existe plus.|This scheduled scan no longer exists.
+Scan programmé supprimé.|Scheduled scan deleted.
+Scan programmé activé.|Scheduled scan turned on.
+Scan programmé en pause.|Scheduled scan paused.
+Ce domaine est hors du périmètre autorisé.|This domain is outside the allowed scope.
+Slack|Slack
+Discord|Discord
+Telegram|Telegram
+Lark|Lark
+Adresse du webhook|Webhook address
+Jeton du robot|Bot token
+Numéro de la discussion|Chat number
+Début et fin des scans|Start and end of scans
+Failles trouvées|Findings discovered
+Adresses apparues ou disparues|Addresses that appeared or disappeared
+Noms sensibles|Sensitive names
+Joindre les fichiers de résultats|Attach the result files
+Joindre les erreurs techniques|Attach technical errors
+Essai : l’interface EASM peut envoyer des messages ici.|Test: the EASM interface can send messages here.
+Seul le super-administrateur peut changer un super-administrateur.|Only the super administrator can change a super administrator.
+Le nom est obligatoire.|The name is required.
+Ce fichier dépasse 50 Mo.|This file is larger than 50 MB.
+Versions vérifiées.|Versions checked.
+Réglage de {name} enregistré.|{name} settings saved.
+Le téléchargement s’est arrêté.|The download stopped.
+Projet enregistré.|Project saved.
+Ce moteur est utilisé par un scan en cours.|This engine is used by a running scan.
+Moteur supprimé.|Engine deleted.
+Le texte doit contenir au moins un test connu : {names}.|The text must contain at least one known test: {names}.
+Ce nom est déjà pris.|This name is already taken.
+Moteur enregistré.|Engine saved.
+Il faut un nom, un nom court (lettres, chiffres, tirets) et un fichier texte.|A name, a short name (letters, digits, hyphens) and a text file are needed.
+Mise à jour de {name} lancée. Vérifiez les versions dans quelques minutes.|Update of {name} started. Check the versions in a few minutes.
+Clé supprimée.|Key deleted.
+{n} capture supprimée.|{n} screenshot deleted.
+{n} captures supprimées.|{n} screenshots deleted.
+Ce compte n’existe plus.|This account no longer exists.
+Vous ne pouvez pas supprimer ou désactiver votre propre compte.|You cannot delete or turn off your own account.
+Compte supprimé. Les scans et décisions de cette personne restent.|Account deleted. This person’s scans and decisions remain.
+Compte créé.|Account created.
+Compte enregistré.|Account saved.
+Projet supprimé.|Project deleted.
+Ce nom de projet est vide ou déjà pris.|This project name is empty or already taken.
+Le texte a une erreur à la ligne {n}.|The text has an error on line {n}.
+Le texte n’est pas valide.|The text is not valid.
+Ce moteur a changé de nom : les raccourcis « Surveiller » et « Découvrir » cherchent l’ancien.|This engine was renamed: the “Monitor” and “Discover” shortcuts look for the old name.
+Périmètre imposé.|Scope enforced.
+Périmètre non imposé.|Scope not enforced.
+Ce nom court est déjà pris.|This short name is already taken.
+Liste ajoutée.|List added.
+Liste supprimée.|List deleted.
+Aucune commande de mise à jour pour cet outil.|No update command for this tool.
+Outil retiré.|Tool removed.
+Clé enregistrée.|Key saved.
+Modèle choisi : {name}.|Model chosen: {name}.
+Compte activé.|Account turned on.
+Compte désactivé.|Account turned off.
+Choisissez un rôle.|Choose a role.
+Vous ne pouvez pas retirer votre propre rôle d’administrateur.|You cannot remove your own administrator role.
+C’est le dernier projet : créez-en un autre d’abord.|This is the last project: create another one first.
+Forme non reconnue ou plage de plus de 64 adresses : {names}.|Format not recognised, or range of more than 64 addresses: {names}.
+{n} règle ajoutée.|{n} rule added.
+{n} règles ajoutées.|{n} rules added.
+Règle enregistrée.|Rule saved.
+Choisissez un fichier {end} au nom simple (lettres, chiffres, tirets).|Choose a {end} file with a simple name (letters, digits, hyphens).
+Ce texte n’est pas valide, rien n’a été changé.|This text is not valid, nothing was changed.
+Téléchargement lancé.|Download started.
+Nom de modèle non reconnu.|Model name not recognised.
+{n} commande effacée du journal.|{n} command cleared from the log.
+{n} commandes effacées du journal.|{n} commands cleared from the log.
+Ce nom d’utilisateur est vide, déjà pris ou contient un espace.|This username is empty, already taken or contains a space.
+Projet créé. Il reste à lancer une première découverte.|Project created. The next step is a first discovery.
+Règle supprimée.|Rule deleted.
+Fichier ajouté : {name}.|File added: {name}.
+Ce fichier n’est pas valide.|This file is not valid.
+Fichier supprimé.|File deleted.
+Mots enregistrés.|Words saved.
+Vérifiez les champs : {names}.|Check these fields: {names}.
+Installation lancée.|Installation started.
+Outil enregistré.|Tool saved.
+Modèle supprimé.|Model deleted.
+Le modèle n’a pas pu être supprimé.|The model could not be deleted.
+Notifications enregistrées.|Notifications saved.
+Adresse GitHub non reconnue.|GitHub address not recognised.
+Message d’essai envoyé aux canaux allumés.|Test message sent to the channels that are on.
+Aucun message n’est parti. Vérifiez les adresses et la connexion.|No message was sent. Check the addresses and the connection.
+Proxy enregistré.|Proxy saved.
+{name} reste éteint : il manque une information.|{name} stays off: some information is missing.
+Qui possède ce domaine ou cette IP ?|Who owns this domain or IP?
+Quelles IP ce domaine a-t-il utilisées ?|Which IPs has this domain used?
+Quel nom est derrière cette IP ?|Which name is behind this IP?
+Que dit-on de cette CVE ?|What is known about this CVE?
+Ce site est-il derrière un pare-feu ?|Is this website behind a firewall?
+Quel logiciel fait tourner ce site ?|Which software runs this website?
+Présentation du rapport enregistrée.|Report layout saved.
+Mot de passe changé.|Password changed.
+Oui, ajoutée le {day}|Yes, added on {day}
+Le rapport n’a pas pu être créé.|The report could not be created.
+Aucun nom enregistré|No name recorded
+Refusé : hors du périmètre autorisé|Refused: outside the allowed scope
+Ce moteur ne contient aucun test|This engine contains no test
+Le dossier des résultats n’a pas pu être créé|The results folder could not be created
+Ce logiciel|This software
+EASM surveille ce que vos adresses montrent sur Internet. Il est construit sur reNgine-ng {v}, modifié et complété.|EASM monitors what your addresses show on the Internet. It is built on reNgine-ng {v}, modified and extended.
+Il est distribué sous la licence GNU GPL version 3, sans aucune garantie. Cette licence vous donne le droit de l’utiliser, de l’étudier, de le modifier et de le partager aux mêmes conditions.|It is distributed under the GNU GPL version 3 licence, without any warranty. This licence gives you the right to use it, study it, change it and share it under the same terms.
+Code source de cette version|Source code of this version
+Texte de la licence|Licence text
+Ce que l’outil fait et ne fait pas|What the tool does and does not do
+Il découvre, teste, revérifie et range par priorité.|It discovers, tests, rechecks and sorts by priority.
+L’IA résume et explique. Elle n’exploite jamais une faille et ne décide de rien.|AI summarises and explains. It never exploits a finding and decides nothing.
+Une faille n’est « Corrigée » qu’après une revérification réussie ou la confirmation d’une personne.|A finding is “Fixed” only after a successful recheck or a person’s confirmation.
+Une adresse sans faille connue n’est pas une adresse sûre : l’outil ne voit que ce qu’il sait tester.|An address with no known finding is not a safe address: the tool only sees what it can test.
+Éléments repris d’autres projets|Elements taken from other projects
+Carte du monde|World map
+domaine public|public domain
+Failles déjà exploitées|Already exploited vulnerabilities
+Probabilité d’exploitation|Probability of exploitation
+Changer mon mot de passe|Change my password
+Nouveau mot de passe, encore une fois|New password, once more
+Affichage|Display
+Gardé dans ce navigateur.|Kept in this browser.
+Mes projets|My projects
+Importante|Important
+Réponse {n}|Response {n}
+Ne répond pas|Not responding
+Ouvrir le site|Open the website
+{n} corrigée|{n} fixed
+{n} corrigées|{n} fixed
+port {n}|port {n}
+depuis {since}|for {since}
+Aucune faille connue sur cette adresse.|No known finding on this address.
+{n} information relevée|{n} information item
+{n} informations relevées|{n} information items
+Précision|Detail
+Inhabituel|Unusual
+Aucun port ouvert connu.|No known open port.
+Ce qui a changé sur cette adresse|What changed on this address
+Scan {n}|Scan {n}
+Pas encore d’historique.|No history yet.
+Que protéger en premier ? Avis de l’IA|What to protect first? AI opinion
+L’IA lit seulement les faits de cette page et propose quoi fermer ou mettre à jour. Elle n’envoie rien à cette adresse.|AI only reads the facts on this page and suggests what to close or update. It sends nothing to this address.
+L’IA écrit, une à deux minutes…|AI is writing, one to two minutes…
+Demander un nouvel avis|Ask for a new opinion
+Demander un avis|Ask for an opinion
+Est-elle à nous ?|Is it ours?
+Statut|Status
+Note|Note
+Adresse importante|Important address
+Agrandir la capture|Enlarge the screenshot
+Capture de|Screenshot of
+Capture du|Screenshot taken
+Fiche|Details
+Serveur|Server
+Découverte|Discovered
+Dernière réponse|Last response
+Pages connues|Known pages
+Sur la même IP|On the same IP
+Lancer les tests choisis|Start the chosen tests
+Retirer cette adresse de l’inventaire ? Elle reviendra si un scan la voit de nouveau.|Remove this address from the inventory? It comes back if a scan sees it again.
+Retirer de l’inventaire|Remove from the inventory
+Carte|Map
+Tout ce que l’on voit de vous depuis Internet|Everything the Internet can see of you
+Exporter (CSV)|Export (CSV)
+Ajouter un domaine|Add a domain
+{n} adresse attend une réponse : est-elle à vous ?|{n} address needs an answer: is it yours?
+{n} adresses attendent une réponse : sont-elles à vous ?|{n} addresses need an answer: are they yours?
+Les passer en revue|Review them
+Adresse, IP, titre ou technologie|Address, IP, title or technology
+Ne répondent pas|Not responding
+Montrer|Show
+Tout|Everything
+Avec des failles|With findings
+Trier par|Sort by
+Risque|Risk
+Plus récentes|Newest
+Filtrer|Filter
+Filtre actif :|Active filter:
+réponse {n}|response {n}
+Retirer|Remove
+Aucune adresse ne correspond|No address matches
+Effacer les filtres|Clear the filters
+Pas de site web|No website
+{n} adresse|{n} address
+{n} adresses|{n} addresses
+sélectionnée|selected
+sélectionnées|selected
+Donner un statut|Set a status
+Retirer ces adresses de l’inventaire ? Elles reviendront si un scan les voit de nouveau.|Remove these addresses from the inventory? They come back if a scan sees them again.
+Que sont ces adresses ?|What are these addresses?
+Équipe responsable (facultatif)|Owner team (optional)
+Annuler|Cancel
+Aucune adresse connue|No known address
+Ajoutez un domaine puis lancez « Découvrir » : l’outil cherche ses sous-domaines et les range ici.|Add a domain, then start “Discover”: the tool looks for its subdomains and lists them here.
+Aller au contenu|Skip to content
+Replier ou ouvrir le menu|Collapse or open the menu
+Ancienne interface|Old interface
+L’évolution de votre exposition|How your exposure changes over time
+Vues|Views
+jours|days
+Sur {n} faille corrigée et revérifiée|Over {n} finding fixed and rechecked
+Sur {n} failles corrigées et revérifiées|Over {n} findings fixed and rechecked
+Aucune correction revérifiée|No rechecked fix
+Adresses connues|Known addresses
+Adresses qui répondent|Responding addresses
+Adresses connues, semaine par semaine|Known addresses, week by week
+Gravité des failles à traiter|Severity of findings to handle
+Failles les plus fréquentes|Most common findings
+Réglages des programmes|Program settings
+Le fichier de réglage de chaque programme de scan|The settings file of each scanning program
+Ce fichier peut contenir des clés d’accès. Un moteur ne le lit que si son option « use_…_config » est à « true ».|This file may contain access keys. An engine only reads it if its “use_…_config” option is “true”.
+À cette date, la faille revient dans « À traiter ».|On that date, the finding returns to “To handle”.
+Retour aux domaines|Back to domains
+Dans le périmètre|In scope
+Hors périmètre|Out of scope
+L’enregistrement de ce domaine a expiré le {day}.|This domain’s registration expired on {day}.
+L’enregistrement de ce domaine se termine le {day}. Sans renouvellement, quelqu’un d’autre peut le reprendre.|This domain’s registration ends on {day}. Without renewal, someone else can take it.
+{n} répond|{n} responds
+{n} répondent|{n} respond
+Voir la carte|View the map
+Enregistrement du domaine|Domain registration
+Recherche…|Searching…
+Fin|End
+Titulaire|Holder
+Contact|Contact
+Activé|On
+Non activé|Off
+Protections|Protections
+Pas encore demandé au registre.|Not requested from the registry yet.
+Domaines qui semblent liés|Domains that seem related
+Même titulaire ou même nom avec une autre fin. Ajoutez seulement ceux qui sont à vous.|Same holder, or same name with another ending. Only add those that are yours.
+Déjà suivi|Already tracked
+Anciennes adresses IP|Previous IP addresses
+Lieu|Location
+Propriétaire|Owner
+Description|Description
+Aucun scan programmé.|No scheduled scan.
+Aucun scan.|No scan.
+Les domaines que vous surveillez et leurs groupes|The domains you monitor and their groups
+Domaines, adresses IP, plages ou adresses web|Domains, IP addresses, ranges or web addresses
+Un par ligne. Chacun devient un domaine surveillé séparément.|One per line. Each becomes a separately monitored domain.
+Ou un fichier texte ou CSV|Or a text or CSV file
+Groupe (facultatif)|Group (optional)
+Description (facultatif)|Description (optional)
+Seuls les noms du périmètre autorisé sont acceptés.|Only names within the allowed scope are accepted.
+Voir le périmètre|View the scope
+Fin d’enregistrement|Registration end
+Actions|Actions
+Programmée|Scheduled
+À la main|Manual
+Expiré|Expired
+sélectionné|selected
+sélectionnés|selected
+Supprimer ces domaines ? Leurs scans, leurs adresses, leurs failles et leurs décisions disparaissent pour toujours.|Delete these domains? Their scans, addresses, findings and decisions disappear for good.
+Par filiale, pays ou équipe|By subsidiary, country or team
+{n} domaine|{n} domain
+{n} domaines|{n} domains
+Scanner le groupe|Scan the group
+Aucun groupe.|No group.
+Nouveau moteur|New engine
+Réglages (YAML)|Settings (YAML)
+Tests possibles|Possible tests
+Chaque bloc qui commence par un de ces noms ajoute un test. Retirez le bloc pour ne plus le lancer.|Each block starting with one of these names adds a test. Remove the block to stop running it.
+Un moteur est une recette : la liste des tests qu’un scan lance|An engine is a recipe: the list of tests a scan runs
+Conseillé|Recommended
+Copier|Copy
+Supprimer ce moteur ? {n} scan fait avec lui sera supprimé aussi.|Delete this engine? {n} scan made with it will be deleted too.
+Supprimer ce moteur ? {n} scans faits avec lui seront supprimés aussi.|Delete this engine? {n} scans made with it will be deleted too.
+Supprimer ce moteur ?|Delete this engine?
+Gravité|Severity
+Test non officiel|Unofficial test
+Copié|Copied
+Copier pour un ticket|Copy for a ticket
+Pourquoi cette priorité|Why this priority
+Date limite donnée par la CISA à ses agences : {day}.|Due date set by CISA for its agencies: {day}.
+Sans objet : cette faille n’a pas de numéro CVE.|Not applicable: this finding has no CVE number.
+Non signalée dans la liste CISA (KEV).|Not reported in the CISA list (KEV).
+de probabilité d’exploitation dans les 30 jours (EPSS).|probability of exploitation within 30 days (EPSS).
+Pas de score EPSS pour cette faille.|No EPSS score for this finding.
+Non, adresse interne.|No, internal address.
+Pas encore déterminé.|Not determined yet.
+Présente depuis {since}, vue {n} fois.|Present for {since}, times seen: {n}.
+Rien à corriger. Cette information aide à connaître vos actifs.|Nothing to fix. This information helps you know your assets.
+Le test ne donne pas de solution toute faite. Les liens officiels ci-dessous expliquent la faille.|The test gives no ready-made fix. The official links below explain the finding.
+Après la correction, cliquez sur « Revérifier maintenant » : l’outil refait le même test à la même adresse.|After the fix, click “Recheck now”: the tool repeats the same test at the same address.
+Ce que l’outil a trouvé|What the tool found
+Preuve : requête envoyée et réponse du serveur|Evidence: request sent and server response
+Requête|Request
+Ce que cela peut changer|What it can lead to
+Aucune explication pour le moment. L’IA résume et propose des étapes de correction. Elle n’exécute rien et ne décide de rien.|No explanation yet. AI summarises and suggests steps to fix it. It runs nothing and decides nothing.
+Détail technique supprimé avec son scan : l’explication n’est pas possible.|Technical detail deleted with its scan: no explanation is possible.
+Demander une explication|Ask for an explanation
+{n} sur 10|{n} out of 10
+Test|Test
+Élément reconnu|Matched item
+Vue par|Seen by
+Liens|Links
+Commande pour refaire la requête à la main|Command to repeat the request by hand
+{n} fois depuis le {day}|{n} times since {day}
+Revérification en cours. La page se met à jour toute seule.|Recheck running. The page updates by itself.
+Ce que vous avez vérifié (facultatif)|What you checked (optional)
+Confirmer que cette faille est corrigée ?|Confirm that this finding is fixed?
+jusqu’au {day}|until {day}
+Même faille ailleurs|Same finding elsewhere
+Voir toutes les adresses|View all addresses
+Autres failles sur cette adresse|Other findings on this address
+gravité|severity
+Présente depuis|Present for
+Correction|Fix
+Après la correction, prévenir l’équipe sécurité pour refaire le test.|After the fix, tell the security team so the test can be repeated.
+États|Statuses
+Ces lignes décrivent un produit ou une version vue par l’outil. Elles ne demandent pas de correction, elles aident à connaître vos actifs.|These lines describe a product or version seen by the tool. They need no fix, they help you know your assets.
+Un pare-feu a bloqué la revérification. Regardez sur le serveur, puis confirmez la correction ou laissez la faille à traiter.|A firewall blocked the recheck. Look on the server, then confirm the fix or leave the finding to handle.
+Ces failles viennent de tests que l’équipe de Nuclei n’a pas signés. Elles n’existent peut-être pas.|These findings come from tests the Nuclei team has not signed. They may not be real.
+Faille, adresse ou CVE|Finding, address or CVE
+Plus anciennes|Oldest
+Seulement l’adresse {host}.|Only the address {host}.
+Rien à traiter|Nothing to handle
+Aucune faille ne correspond|No finding matches
+Toutes les failles connues sont corrigées, décidées ou plus exposées.|All known findings are fixed, decided or no longer exposed.
+Changez les filtres ou choisissez un autre onglet.|Change the filters or choose another tab.
+Voir tout le registre|View the full register
+Failles différentes|Different findings
+Lignes|Rows
+{n} groupes pour {total} failles|{n} groups for {total} findings
+{n} faille|{n} finding
+{n} failles|{n} findings
+Revérifier|Recheck
+Une même décision pour la sélection|One decision for the selection
+Enregistrer le groupe|Save the group
+Supprimer ce groupe ? Ses domaines restent.|Delete this group? Its domains remain.
+Supprimer le groupe|Delete the group
+Historique des scans|Scan history
+Ce que chaque scan a changé|What each scan changed
+Aucun scan|No scan
+Les scans apparaissent ici dès leur lancement.|Scans appear here as soon as they start.
+Supprimer les scans choisis ? Leurs détails techniques seront perdus. Le registre des failles, lui, reste.|Delete the chosen scans? Their technical details will be lost. The findings register remains.
+{n} scan|{n} scan
+{n} scans|{n} scans
+Tests d’une seule adresse|Tests of a single address
+Action|Action
+Arrêter ce test ?|Stop this test?
+Supprimer ce test de l’historique ?|Delete this test from the history?
+Journal du scan {n}|Log of scan {n}
+Retour au scan|Back to the scan
+Chaque commande lancée par l’outil et ce qu’elle a répondu|Every command run by the tool and what it answered
+Seulement les erreurs|Errors only
+Réussie|Succeeded
+Sans réponse|No answer
+Code {n}|Code {n}
+Seulement la fin de la réponse.|Only the end of the answer.
+Aucune réponse écrite.|No written answer.
+Aucune commande.|No command.
+{n} commande|{n} command
+{n} commandes|{n} commands
+Clé|Key
+Enregistrée, finit par|Saved, ends with
+Remplacer la clé|Replace the key
+Supprimer cette clé ?|Delete this key?
+Listes et tests|Lists and tests
+Ce que l’outil essaie, et ce que vous lui ajoutez|What the tool tries, and what you add to it
+Fermer|Close
+Une adresse dont le nom ou le titre contient un de ces mots ressort dans Actifs, filtre « Noms sensibles ».|An address whose name or title contains one of these words stands out in Assets, filter “Sensitive names”.
+Aujourd’hui : {n} adresse.|Today: {n} address.
+Aujourd’hui : {n} adresses.|Today: {n} addresses.
+Mots de départ :|Starting words:
+Vos mots, séparés par des virgules|Your words, separated by commas
+Chercher dans le nom|Search in the name
+Chercher dans le titre de la page|Search in the page title
+Seulement si le site répond normalement (200)|Only if the website responds normally (200)
+Enregistrer les mots|Save the words
+Pour chercher des sous-domaines et des fichiers oubliés|To look for subdomains and forgotten files
+Nom court|Short name
+Supprimer cette liste ? Un moteur qui l’utilise ne la trouvera plus.|Delete this list? An engine that uses it will no longer find it.
+Aucune liste.|No list.
+Fichier texte, un mot par ligne|Text file, one word per line
+Tests Nuclei ajoutés à la main|Nuclei tests added by hand
+En plus de la collection officielle. Un test non signé par l’équipe de Nuclei peut se tromper : ses résultats sont marqués « Test non officiel ».|In addition to the official collection. A test not signed by the Nuclei team can be wrong: its results are marked “Unofficial test”.
+Supprimer ce test ?|Delete this test?
+Aucun.|None.
+Fichier .yaml|.yaml file
+Motifs d’adresses (gf)|URL patterns (gf)
+Ils trient les pages par type de paramètre, pour dire aux développeurs lesquelles relire.|They sort pages by type of parameter, to tell developers which ones to review.
+{n} motif installé|{n} pattern installed
+{n} motifs installés|{n} patterns installed
+Supprimer ce motif ?|Delete this pattern?
+Fichier .json|.json file
+Nom d’utilisateur ou mot de passe incorrect.|Wrong username or password.
+Nom d’utilisateur|Username
+Mot de passe oublié ? Un administrateur peut vous en donner un nouveau.|Forgot your password? An administrator can give you a new one.
+Domaine, adresses, IP et ports, d’un seul regard|Domain, addresses, IPs and ports at a glance
+Faille urgente (P1, P2)|Urgent finding (P1, P2)
+Les {n} premières adresses sont dessinées. Utilisez les filtres pour voir les autres.|The first {n} addresses are drawn. Use the filters to see the others.
+Rien à dessiner|Nothing to draw
+La carte se remplit après un premier scan.|The map fills in after a first scan.
+Précédent|Previous
+Page {a} sur {b}|Page {a} of {b}
+Suivant|Next
+Les adresses web que l’outil connaît|The web addresses the tool knows
+Exporter (texte)|Export (text)
+Adresse ou titre|Address or title
+À vérifier par les développeurs|To be checked by developers
+À vérifier|To check
+{n} ligne|{n} row
+{n} lignes|{n} rows
+Aucune page ne correspond|No page matches
+Un scan complet lit les pages des sites et cherche les fichiers oubliés.|A full scan reads the website pages and looks for forgotten files.
+Scans programmés|Scheduled scans
+Ce qui se lance tout seul|What starts by itself
+Sans surveillance automatique :|Without automatic monitoring:
+Rythme|Frequency
+Dernier départ|Last run
+Moteur supprimé|Deleted engine
+Actif|On
+En pause|Paused
+Mettre en pause|Pause
+Lancer maintenant|Start now
+Supprimer ce scan programmé ?|Delete this scheduled scan?
+Aucun scan programmé|No scheduled scan
+Conseil : « Surveiller » chaque nuit et « Découvrir » chaque semaine.|Tip: “Monitor” every night and “Discover” every week.
+État de santé, espace disque et nettoyage|Health, disk space and cleanup
+Le service qui lance les scans ne répond pas. Un scan lancé maintenant resterait « En attente ».|The service that starts scans is not responding. A scan started now would stay “Waiting”.
+Service de scan|Scan service
+En marche|Running
+Intelligence artificielle locale|Local artificial intelligence
+Liste CISA des failles exploitées (KEV)|CISA list of exploited vulnerabilities (KEV)
+Vide|Empty
+Version de reNgine-ng|reNgine-ng version
+Utilisé|Used
+Libre|Free
+Total|Total
+Le disque est presque plein. Un scan peut s’arrêter en cours de route.|The disk is almost full. A scan may stop midway.
+Ce projet contient|This project contains
+Résultats de tests|Test results
+Commandes au journal (tous les projets)|Logged commands (all projects)
+Nettoyer|Clean up
+Effacer le journal des commandes de plus de 30 jours|Clear the command log older than 30 days
+Pour tous les projets. Les résultats restent.|For all projects. The results remain.
+Effacer le journal de plus de 30 jours ?|Clear the log older than 30 days?
+Effacer|Clear
+Supprimer toutes les captures d’écran|Delete all screenshots
+De ce projet seulement.|For this project only.
+Supprimer toutes les captures de ce projet ?|Delete all screenshots of this project?
+De ce projet seulement. Le registre des failles et ses décisions restent.|For this project only. The findings register and its decisions remain.
+Supprimer tous les scans de ce projet ? C’est définitif.|Delete all scans of this project? This is final.
+Programmes de scan|Scanning programs
+Versions vérifiées le {when}|Versions checked on {when}
+Versions pas encore vérifiées|Versions not checked yet
+Vérification, une minute environ…|Checking, about a minute…
+Vérifier les versions|Check the versions
+{n} programme a une version plus récente.|{n} program has a newer version.
+{n} programmes ont une version plus récente.|{n} programs have a newer version.
+Mettez à jour quand aucun scan ne tourne.|Update when no scan is running.
+Programme|Program
+Installée|Installed
+Dernière|Latest
+Mettre à jour {name} ? Aucun scan ne doit tourner.|Update {name}? No scan must be running.
+Retirer ce programme ?|Remove this program?
+Ajouter un programme|Add a program
+Les commandes écrites ici sont exécutées sur le serveur. N’ajoutez qu’un programme dont vous connaissez l’auteur.|The commands written here are run on the server. Only add a program whose author you know.
+À quoi sert-il ?|What is it for?
+Adresse GitHub|GitHub address
+Adresse de la licence|Licence address
+Commande d’installation|Install command
+Commande de mise à jour|Update command
+Commande qui donne la version|Command that gives the version
+Il cherche des sous-domaines|It looks for subdomains
+Sa commande de recherche (avec {TARGET} et {OUTPUT})|Its search command (with {TARGET} and {OUTPUT})
+Membres|Members
+Un projet est étanche : ses membres ne voient que lui|A project is sealed: its members only see their own
+Créer un projet|Create a project
+Ouvert|Open
+Administrateurs seulement|Administrators only
+Supprimer ce projet ? Domaines, scans, failles et décisions disparaissent pour toujours.|Delete this project? Domains, scans, findings and decisions disappear for good.
+Créer|Create
+Accès refusé|Access denied
+Votre rôle n’ouvre pas cette page|Your role does not open this page
+Votre rôle : {role}. Un administrateur peut le changer dans Réglages, Utilisateurs et rôles.|Your role: {role}. An administrator can change it in Settings, Users and roles.
+Retour à l’accueil|Back to the home page
+Pour votre direction, vos équipes ou un auditeur|For your management, your teams or an auditor
+Situation du projet|Project situation
+Où nous en sommes aujourd’hui : failles à traiter, risques acceptés, évolution. Tiré du registre, donc de tous les scans.|Where we stand today: findings to handle, accepted risks, trend. Taken from the register, so from all scans.
+Ouvrir la synthèse|Open the summary
+Failles à traiter (CSV)|Findings to handle (CSV)
+Actifs (CSV)|Assets (CSV)
+Rapport PDF d’un scan|PDF report of a scan
+Scan terminé|Finished scan
+Contenu|Content
+Seulement les failles|Findings only
+Seulement les actifs|Assets only
+Sans les lignes « Information »|Without the “Information” rows
+Ouvrir le PDF|Open the PDF
+Télécharger|Download
+Ce rapport est en anglais, comme dans l’ancienne interface.|This report is in English, as in the old interface.
+Aucun scan terminé pour le moment.|No finished scan yet.
+Nom, couleurs, résumé|Name, colours, summary
+Nom de l’organisation|Organisation name
+Site web|Website
+Commencer par un résumé|Start with a summary
+Texte du résumé|Summary text
+Mots remplacés automatiquement :|Words replaced automatically:
+Bas de page|Footer
+Texte du bas de page|Footer text
+Citer reNgine-ng|Credit reNgine-ng
+Depuis|Running for
+Arrêter ce scan ? Ce qui est déjà trouvé reste, la suite n’est pas faite.|Stop this scan? What was already found remains, the rest is not done.
+Relancer|Run again
+Rapport|Report
+Ce scan a échoué.|This scan failed.
+Arrêté par {name}.|Stopped by {name}.
+Ce scan a été arrêté.|This scan was stopped.
+Ce qu’il n’a pas vu n’est jamais compté comme corrigé.|What it did not see is never counted as fixed.
+Terminé, mais une étape a échoué : les résultats sont incomplets.|Finished, but one step failed: the results are incomplete.
+{n} commande a signalé une erreur.|{n} command reported an error.
+{n} commandes ont signalé une erreur.|{n} commands reported an error.
+Lire le journal|Read the log
+Adresses testées|Addresses tested
+Pages trouvées|Pages found
+Résultats des tests|Test results
+Ce qui a changé dans le registre|What changed in the register
+Scan précédent|Previous scan
+{n} de plus dans le registre|{n} more in the register
+Le registre se met à jour à la fin du scan.|The register updates at the end of the scan.
+Ce scan n’a rien changé dans le registre.|This scan changed nothing in the register.
+Rien de nouveau. {n} faille déjà connue a été revue.|Nothing new. {n} known finding was seen again.
+Rien de nouveau. {n} failles déjà connues ont été revues.|Nothing new. {n} known findings were seen again.
+Rien de nouveau, et aucune faille dans ce scan.|Nothing new, and no finding in this scan.
+Adresses jamais vues avant|Addresses never seen before
+Les confirmer|Confirm them
+Vues au scan précédent, pas cette fois|Seen by the previous scan, not this time
+Une adresse peut manquer parce que la recherche varie d’un scan à l’autre. Elle reste dans vos actifs.|An address can be missing because the search varies from scan to scan. It stays in your assets.
+Tout ce que les tests ont donné|Everything the tests returned
+Dans ce scan seulement|In this scan only
+Adresses de ce scan|Addresses in this scan
+Étapes en échec|Failed steps
+Détail technique|Technical detail
+échec|failed
+arrêtée|stopped
+en cours|running
+Ce scan|This scan
+Lancé par|Started by
+Les adresses (texte)|The addresses (text)
+Les sites qui répondent (texte)|The responding websites (text)
+Les pages (texte)|The pages (text)
+Journal : {n} commande|Log: {n} command
+Journal : {n} commandes|Log: {n} commands
+Supprimer ce scan ? Ses détails techniques seront perdus. Le registre des failles, lui, reste.|Delete this scan? Its technical details will be lost. The findings register remains.
+Automatique|Automatic
+Arrêté par {name}|Stopped by {name}
+En ce moment|Right now
+Aucun domaine pour le moment|No domain yet
+Ajoutez d’abord les domaines que vous avez le droit de surveiller.|First add the domains you are allowed to monitor.
+Votre rôle permet de lire les résultats, pas de lancer un scan.|Your role lets you read results, not start a scan.
+Que faire ?|What to do?
+Revérifie les adresses déjà connues et leurs failles.|Rechecks the addresses already known and their findings.
+Un autre type de scan|Another type of scan
+Sur quels domaines ?|On which domains?
+Gérer les domaines|Manage domains
+{n} adresse connue|{n} known address
+{n} adresses connues|{n} known addresses
+Quand ?|When?
+Nombre d’heures entre deux scans|Hours between two scans
+Première fois le|First time on
+À (heure du serveur, UTC)|At (server time, UTC)
+L’ordinateur ou le serveur doit être allumé à cette heure. Sinon le scan part au prochain démarrage.|The computer or server must be on at that time. Otherwise the scan starts at the next boot.
+Options (facultatif)|Options (optional)
+Sous-domaines à ajouter|Subdomains to add
+Un par ligne.|One per line.
+Adresses à ne pas tester|Addresses not to test
+Une par ligne. Ce scan les laisse de côté.|One per line. This scan leaves them out.
+Tester seulement ce chemin|Test this path only
+Le périmètre n’est pas imposé sur ce projet : l’outil accepte n’importe quel domaine.|The scope is not enforced on this project: the tool accepts any domain.
+Imposer le périmètre|Enforce the scope
+Lancement…|Starting…
+Ce que vous avez le droit de tester, avec la référence de l’accord|What you are allowed to test, with the reference of the agreement
+Le périmètre est imposé|The scope is enforced
+Le périmètre n’est pas imposé|The scope is not enforced
+Un scan sur un nom absent de cette liste est refusé avant de partir.|A scan on a name missing from this list is refused before it starts.
+L’outil accepte de scanner n’importe quel nom. Écrivez vos règles puis imposez le périmètre.|The tool accepts to scan any name. Write your rules, then enforce the scope.
+Ne plus imposer le périmètre ? L’outil pourra scanner n’importe quel nom.|Stop enforcing the scope? The tool will be able to scan any name.
+Ne plus imposer|Stop enforcing
+Domaines suivis mais absents des règles :|Domains tracked but missing from the rules:
+Nom autorisé|Allowed name
+Référence de l’accord|Agreement reference
+Domaines couverts|Domains covered
+Supprimer cette règle ?|Delete this rule?
+Aucune règle.|No rule.
+Noms ou adresses IP|Names or IP addresses
+« societe.example » autorise aussi tous ses sous-domaines.|“societe.example” also allows all its subdomains.
+Référence de l’accord écrit|Written agreement reference
+Vérifier un nom|Check a name
+Nom ou IP|Name or IP
+Vérifier|Check
+Autorisé|Allowed
+par la règle {rule}|by the rule {rule}
+Aucune règle|No rule
+Un scan serait refusé.|A scan would be refused.
+Le scan partirait quand même : le périmètre n’est pas imposé.|The scan would start anyway: the scope is not enforced.
+{n} résultat pour {q}|{n} result for {q}
+{n} résultats pour {q}|{n} results for {q}
+Aucun résultat pour {q}|No result for {q}
+Écrivez au moins deux caractères.|Enter at least two characters.
+Cette CVE n’est présente dans aucune faille connue du projet. Cela ne prouve pas que vous n’êtes pas concerné : l’outil ne teste que ce qu’il sait tester.|This CVE is in no known finding of the project. This does not prove you are not affected: the tool only tests what it can test.
+Ouvrir le scan {n}|Open scan {n}
+Voir tout|View all
+Adresses IP|IP addresses
+Recherche et vérifications|Search and lookups
+La barre du haut cherche dans tout le projet. Les outils ci-dessous répondent à une question précise.|The bar at the top searches the whole project. The tools below answer one specific question.
+Rien trouvé.|Nothing found.
+Domaines liés|Related domains
+Ils interrogent des services publics|They query public services
+Visite le site : il doit être dans le périmètre.|Visits the website: it must be in scope.
+Intelligence artificielle, messages, clés et proxy|Artificial intelligence, messages, keys and proxy
+Intelligence artificielle|Artificial intelligence
+Ollama répond|Ollama responds
+Ollama ne répond pas|Ollama is not responding
+Avec un modèle local (Ollama), rien ne sort de votre serveur. Avec OpenAI, le texte des failles et les adresses partent chez OpenAI.|With a local model (Ollama), nothing leaves your server. With OpenAI, the text of findings and the addresses are sent to OpenAI.
+Modèle prêt : {name}|Model ready: {name}
+Téléchargement de {name} : {n} %|Downloading {name}: {n}%
+Modèle utilisé|Model used
+Choisir|Choose
+Local (Ollama)|Local (Ollama)
+OpenAI (clé nécessaire)|OpenAI (key needed)
+Utiliser ce modèle|Use this model
+Supprimer ce modèle du serveur ?|Delete this model from the server?
+Télécharger un autre modèle|Download another model
+Nom du modèle Ollama|Name of the Ollama model
+Un modèle occupe plusieurs gigaoctets de disque et de mémoire.|A model takes several gigabytes of disk and memory.
+Enregistré. Écrire ici pour le remplacer.|Saved. Type here to replace it.
+Quand envoyer un message ?|When to send a message?
+Un message envoyé contient les noms de vos adresses et de vos failles : n’utilisez qu’un canal privé.|A message contains the names of your addresses and findings: only use a private channel.
+Envoyer un essai|Send a test
+Réservé aux administrateurs.|Administrators only.
+E-mail allumé|Email on
+{n} destinataire|{n} recipient
+{n} destinataires|{n} recipients
+E-mail éteint|Email off
+Il se règle dans le fichier .env du serveur, pour que le mot de passe n’apparaisse jamais ici.|It is set in the server’s .env file, so that the password never appears here.
+Faire passer les scans par un proxy|Send scans through a proxy
+Proxys, un par ligne|Proxies, one per line
+Ce que l’outil teste|What the tool tests
+Ce que vous avez le droit de tester.|What you are allowed to test.
+Imposé, {n} règle|Enforced, {n} rule
+Imposé, {n} règles|Enforced, {n} rules
+Non imposé|Not enforced
+Les tests que chaque type de scan lance.|The tests each type of scan runs.
+{n} moteur|{n} engine
+{n} moteurs|{n} engines
+Mots à essayer, tests ajoutés, noms sensibles.|Words to try, added tests, sensitive names.
+{n} liste de mots|{n} wordlist
+{n} listes de mots|{n} wordlists
+Clés des sources, vitesse, options de Nuclei, Subfinder…|Source keys, speed, options for Nuclei, Subfinder…
+Ce à quoi l’outil est relié|What the tool is connected to
+Le modèle qui résume et explique.|The model that summarises and explains.
+{n} canal allumé|{n} channel on
+{n} canaux allumés|{n} channels on
+Clés et proxy|Keys and proxy
+proxy|proxy
+Administration|Administration
+Utilisateurs|Users
+Comptes, rôles et projets de chacun.|Everyone’s accounts, roles and projects.
+{n} compte actif|{n} active account
+{n} comptes actifs|{n} active accounts
+Un projet est étanche : ses membres ne voient que lui.|A project is sealed: its members only see their own.
+{n} projet|{n} project
+{n} projets|{n} projects
+Versions installées et mises à jour.|Installed versions and updates.
+{n} programme|{n} program
+{n} programmes|{n} programs
+État de santé, espace disque, nettoyage.|Health, disk space, cleanup.
+Pour confirmer, écrire :|To confirm, type:
+Confirmer|Confirm
+La dernière image de chaque site|The latest picture of each website
+{n} capture|{n} screenshot
+{n} captures|{n} screenshots
+Aucune capture|No screenshot
+Un scan « Reconnaissance avec captures » photographie chaque site.|A “Reconnaissance with screenshots” scan takes a picture of each website.
+Choisir ce scan|Choose this scan
+Synthèse|Summary
+Retour aux rapports|Back to reports
+Surface exposée : {name}|Exposed surface: {name}
+dernier scan le {when}|last scan on {when}
+Imprimer ou enregistrer en PDF|Print or save as PDF
+dont {n} urgente|{n} of them urgent
+dont {n} urgentes|{n} of them urgent
+Risques acceptés|Accepted risks
+Décidé par|Decided by
+Jusqu’au|Until
+Dernières corrections|Latest fixes
+Preuve|Evidence
+Revérifiée|Rechecked
+Jamais revérifiée|Never rechecked
+Dernier scan terminé : {scan}, {when}|Last finished scan: {scan}, {when}
+Aucun scan terminé pour le moment|No finished scan yet
+Commençons par vos domaines|Let’s start with your domains
+{n} faille à corriger en premier|{n} finding to fix first
+{n} failles à corriger en premier|{n} findings to fix first
+{n} faille nouvelle cette semaine, aucune urgente|{n} new finding this week, none urgent
+{n} failles nouvelles cette semaine, aucune urgente|{n} new findings this week, none urgent
+Rien de nouveau cette semaine, {n} faille à traiter|Nothing new this week, {n} finding to handle
+Rien de nouveau cette semaine, {n} failles à traiter|Nothing new this week, {n} findings to handle
+Rien à traiter aujourd’hui|Nothing to handle today
+Mise en route|Getting started
+Fait|Done
+Cette faille figure dans la liste CISA des failles déjà exploitées (KEV).|This finding is in the CISA list of already exploited vulnerabilities (KEV).
+Une exploitation est probable et l’adresse est visible depuis Internet.|Exploitation is likely and the address is visible from the Internet.
+Présente depuis {since}.|Present for {since}.
+Voir l’autre faille urgente|View the other urgent finding
+Voir les {n} autres urgentes|View the {n} other urgent ones
+Il reste à faire :|Still to do:
+Quoi de neuf depuis 7 jours ?|What’s new in the last 7 days?
+{host} et {n} autre adresse|{host} and {n} other address
+{host} et {n} autres adresses|{host} and {n} other addresses
+Aucun changement sur les failles depuis sept jours.|No change in findings for seven days.
+Voir les adresses|View the addresses
+{n} faille à confirmer par une personne|{n} finding to be confirmed by a person
+{n} failles à confirmer par une personne|{n} findings to be confirmed by a person
+{n} décision à revoir|{n} decision to review
+{n} décisions à revoir|{n} decisions to review
+Voir la liste|View the list
+Dernières arrivées|Latest arrivals
+Détail|Detail
+Aucun scan depuis plus de deux jours.|No scan for more than two days.
+Ce que n’importe qui peut lire sur vous|What anyone can read about you
+Ces informations sont publiques. Elles servent à préparer des messages piégés : prévenez les personnes citées et retirez ce qui n’a pas à être en ligne.|This information is public. It is used to prepare phishing messages: warn the people named and remove what should not be online.
+Noms d’employés|Employee names
+Résultats de recherche|Search results
+Mot de passe divulgué|Leaked password
+Aucune trouvée.|None found.
+Aucun trouvé.|None found.
+Documents et ce qu’ils révèlent|Documents and what they reveal
+Auteur|Author
+Logiciel|Software
+Système|System
+Fournisseur|Provider
+Accès public|Public access
+Fichiers|Files
+Lecture et écriture|Read and write
+Lecture|Read
+Fermé|Closed
+Nouveau mot de passe (vide : inchangé)|New password (empty: unchanged)
+8 caractères au moins, ni trop courant ni seulement des chiffres.|At least 8 characters, not too common and not only digits.
+Projets visibles|Visible projects
+Un administrateur voit tous les projets.|An administrator sees all projects.
+Une personne, un compte : chaque décision garde le nom de son auteur|One person, one account: every decision keeps the name of its author
+Créer un compte|Create an account
+Super-administrateur|Super administrator
+Supprimer ce compte ? Désactiver suffit souvent, et garde son historique.|Delete this account? Turning it off is often enough, and keeps its history.
+Qui peut faire quoi ?|Who can do what?
+Votre compte n’est encore dans aucun projet. Demandez à un administrateur de vous en ouvrir un.|Your account is not in any project yet. Ask an administrator to open one for you.
+Un projet, vos domaines, et la surveillance peut commencer.|A project, your domains, and monitoring can start.
+Domaines que vous avez le droit de tester|Domains you are allowed to test
+Un par ligne. L’outil refusera de tester tout le reste.|One per line. The tool will refuse to test anything else.
+Référence de l’accord écrit (facultatif)|Written agreement reference (optional)
+Créer le projet|Create the project
+Écrire ce que l’outil a le droit de tester|Write what the tool is allowed to test
+Ajouter vos domaines|Add your domains
+Lancer une première découverte|Start a first discovery
+Programmer une surveillance chaque jour|Schedule daily monitoring
+Lire les résultats de ses projets|Read the results of their projects
+Lancer et arrêter des scans|Start and stop scans
+Ajouter ou retirer des domaines|Add or remove domains
+Décider sur une faille|Decide on a finding
+Supprimer des résultats|Delete results
+Changer moteurs et périmètre|Change engines and scope
+Gérer comptes, clés et plateforme|Manage accounts, keys and platform
+Pages du site|Website pages
+Capture d’écran|Screenshot
+Pour utiliser un modèle OpenAI au lieu d’un modèle local.|To use an OpenAI model instead of a local one.
+Pour lire le registre des domaines et découvrir plus de sous-domaines.|To read the domain registry and discover more subdomains.
+« {what} » est arrivé à sa date de fin. À décider de nouveau.|“{what}” reached its end date. To be decided again.
+Cet actif n'est pas à nous : aucun test ne lui est envoyé.|This asset is not ours: no test is sent to it.
+La revérification existe seulement pour les failles trouvées par Nuclei.|Rechecking only exists for findings discovered by Nuclei.
+Adresse exacte du test inconnue. Elle sera enregistrée au prochain scan qui voit la faille.|Exact test address unknown. It will be saved by the next scan that sees the finding.
+Test ou adresse inconnus, revérification impossible.|Unknown test or address, recheck not possible.
+Test non officiel : il n'est plus lancé.|Unofficial test: it is no longer run.
+Le test a dépassé le temps autorisé.|The test ran out of time.
+Nuclei ne démarre pas ({x}).|Nuclei does not start ({x}).
+Ce test n'existe plus dans les modèles Nuclei installés, ou sa signature n'est pas valide.|This test is no longer in the installed Nuclei templates, or its signature is not valid.
+Nuclei a échoué.|Nuclei failed.
+Le test n'a envoyé aucune requête.|The test sent no request.
+Une partie du test n'a pas abouti ({x}).|Part of the test did not complete ({x}).
+La résolution du nom a échoué.|The name could not be resolved.
+Notre propre connexion Internet semble coupée.|Our own Internet connection seems to be down.
+Ce nom de domaine n'existe plus.|This domain name no longer exists.
+Rien ne répond sur le port {x}.|Nothing responds on port {x}.
+Le même test trouve encore la faille.|The same test still finds it.
+Le site a refusé le test : faille corrigée, ou seulement protégée par un pare-feu ? À vérifier sur le serveur.|The website refused the test: fixed, or only protected by a firewall? To be checked on the server.
+Le serveur derrière la passerelle ne répond plus (code {x}).|The server behind the gateway no longer responds (code {x}).
+Le site refuse nos requêtes, même sa page d'accueil (code {x}). À vérifier sur le serveur.|The website refuses our requests, even its home page (code {x}). To be checked on the server.
+Le site répond mal, impossible de conclure.|The website responds badly, no conclusion is possible.
+Le service répond et le même test ne trouve plus la faille.|The service responds and the same test no longer finds it.
+Erreur interne pendant la vérification.|Internal error during the check.
+Cette adresse est hors du périmètre autorisé.|This address is outside the allowed scope.
+Cette adresse n’a encore été vue par aucun scan.|No scan has seen this address yet.
+Aucun moteur ne contient ce test.|No engine contains this test.
+ce n’est ni un domaine, ni une IP, ni une adresse web|not a domain, an IP or a web address
+hors du périmètre autorisé|outside the allowed scope
+plage trop grande, 256 adresses au maximum|range too large, 256 addresses at most
+déjà dans la liste|already in the list
+déjà suivi par un autre projet|already tracked by another project
+En attente de départ|Waiting to start
+Mise à jour du registre|Updating the register
+Tous les {n} jours|Every {n} days
+Chaque heure|Every hour
+Toutes les {n} heures|Every {n} hours
+Chaque minute|Every minute
+Toutes les {n} minutes|Every {n} minutes
+Chaque seconde|Every second
+Toutes les {n} secondes|Every {n} seconds
+Code HTTP|HTTP code
+Titre|Title
+Première vue|First seen
+Dernière vue|Last seen
+{n} nouvelle|{n} new
+{n} nouvelles|{n} new
+{n} réapparue|{n} reappeared
+{n} réapparues|{n} reappeared
+{n} plus exposée|{n} no longer exposed
+{n} plus exposées|{n} no longer exposed
+Pas de réponse. Le service est peut-être injoignable depuis ce serveur.|No answer. The service may be unreachable from this server.
+Déjà exploitée (liste CISA)|Already exploited (CISA list)
+Produits|Products
+Publiée le|Published on
+Écrivez une adresse web simple, par exemple https://www.societe.example/|Enter a simple web address, for example https://www.societe.example/
+Plage trop grande, 32 adresses au maximum.|Range too large, 32 addresses at most.
+Cette valeur n’a pas la bonne forme.|This value does not have the right format.
+Pays|Country
+Serveurs de noms|Name servers
+Serveurs de messagerie|Mail servers
+Textes DNS|DNS texts
+Version|Version
+Site du logiciel|Software website
+Thème|Theme
+Extensions|Plugins
+Trouvé par|Found by
+Page introuvable|Page not found
+Cette adresse n’existe pas, a été supprimée, ou appartient à un projet que votre compte ne voit pas.|This address does not exist, was deleted, or belongs to a project your account cannot see.
+Démarrage|Starting
+Aucun site web n’a répondu pendant ce scan. Il ne dit donc rien sur les failles.|No website answered during this scan. So it says nothing about the findings.
+Causes possibles : le nom n’a pas d’adresse IP, le site est arrêté, ou un pare-feu bloque la machine qui scanne. Vérifiez le nom exact : avec et sans « www », ce sont deux adresses différentes.|Possible causes: the name has no IP address, the site is down, or a firewall blocks the scanning machine. Check the exact name: with and without "www" are two different addresses.
+Aucun site n’a répondu|No website answered
+Facultatif.|Optional.
+50 adresses au plus à la fois. Pour davantage, lancez un scan.|50 addresses at most at a time. For more, start a scan.
+{n} test lancé.|{n} test started.
+{n} tests lancés.|{n} tests started.
+Tester|Test
+Télécharger (CSV)|Download (CSV)
+Tester ces adresses|Test these addresses
+Les mêmes tests pour chaque adresse choisie, 50 adresses au plus.|The same tests for each selected address, 50 addresses at most.
+Voir les pages|See the pages

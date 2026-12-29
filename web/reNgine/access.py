@@ -47,6 +47,7 @@ _RULES = {
     'targetApp.Domain': _by('project'),
     'targetApp.Organization': _by('project'),
     'recon_note.TodoNote': _by('project'),
+    'easm.AssetNote': _by('project'),
     'startScan.ScanHistory': _by('domain__project'),
     'startScan.SubScan': _by(_SCAN),
     'startScan.ScanActivity': _by('scan_of__domain__project'),
@@ -146,7 +147,20 @@ _PAGE_OBJECTS = {
     'asm_set_disposition': ('lc_id', 'startScan.VulnerabilityLifecycle'),
     'asm_recheck': ('lc_id', 'startScan.VulnerabilityLifecycle'),
     'asm_confirm_fix': ('lc_id', 'startScan.VulnerabilityLifecycle'),
+    # EASM interface (web/easm)
+    **{f'easm_{name}': ('lc_id', 'startScan.VulnerabilityLifecycle') for name in (
+        'finding', 'finding_confirm', 'finding_recheck', 'finding_explain', 'finding_state')},
+    **{f'easm_{name}': ('host_id', 'startScan.Subdomain') for name in (
+        'asset', 'asset_test', 'asset_advise', 'asset_forget')},
+    **{f'easm_{name}': ('scan_id', 'startScan.ScanHistory') for name in (
+        'scan', 'scan_stop', 'scan_delete', 'journal', 'scan_list')},
+    'easm_single': ('single_id', 'startScan.SubScan'),
+    'easm_domain': ('domain_id', 'targetApp.Domain'),
+    'easm_engine': ('engine_id', 'scanEngine.EngineType'),
 }
+
+# Used by every project: they have no project rule, the role decides (see the page).
+_SHARED = {'scanEngine.EngineType'}
 
 
 def can_open_page_object(user, url_name, kwargs):
@@ -158,7 +172,9 @@ def can_open_page_object(user, url_name, kwargs):
     argument, label = _PAGE_OBJECTS.get(url_name, (None, None))
     if set(arguments) != {argument}:
         return False
-    if label == 'django_celery_beat.PeriodicTask':
+    if label in _SHARED:
+        rows = apps.get_model(label).objects.all()
+    elif label == 'django_celery_beat.PeriodicTask':
         rows = authorized_scheduled_scans(user)
     else:
         rows = authorized(user, apps.get_model(label))

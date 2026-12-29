@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.http import Http404
 from django.urls import resolve
 from dashboard.utils import get_user_projects
@@ -19,6 +21,15 @@ class ProjectAccessMiddleware:
         if 'slug' in resolved.kwargs:
             slug = resolved.kwargs['slug']
             project = Project.objects.filter(slug=slug).first()
+
+            # === EASM interface: its own login page, and "not found" without saying
+            # whether the project exists ===
+            if request.path_info.startswith('/easm/'):
+                if not request.user.is_authenticated:
+                    return redirect(f"{reverse('login')}?{urlencode({'next': request.path_info})}")
+                if not (project and project in get_user_projects(request.user)):
+                    raise Http404
+            # === end EASM interface ===
 
             # Check if the user is authenticated
             if not request.user.is_authenticated:

@@ -1,0 +1,424 @@
+"""What the screens read. No writing here.
+
+The scanner keeps one row per address AND per scan. The screens show one line per
+address: its most recent complete row, with the dates of the older ones.
+"""
+import json
+from collections import Counter, OrderedDict, defaultdict
+from datetime import timedelta
+
+from django.core.cache import cache
+from django.db.models import (
+    Case, CharField, Count, Exists, F, IntegerField, Max, Min, OuterRef, Q, Subquery, Value, When)
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from easm.i18n import _, plural
+from reNgine.definitions import (
+    ABORTED_TASK, FAILED_TASK, INITIATED_TASK, RUNNING_TASK, SUCCESS_TASK)
+
+# --------------------------------------------------------------------- findings
+
+PRIORITY = {1: 'Déjà exploitée (KEV)', 2: 'Exploitation probable', 3: 'Standard', 4: 'Faible'}
+SEVERITY = {-1: 'Inconnue', 0: 'Information', 1: 'Faible', 2: 'Moyenne', 3: 'Élevée', 4: 'Critique'}
+STATUS = {'new': ('Nouvelle', 'new'), 'open': ('Présente', ''), 'reappeared': ('Réapparue', 'warn'),
+          'fixed': ('Corrigée', 'ok'), 'not_exposed': ('Plus exposée', 'off')}
+DECISION = {'remediate': 'À traiter', 'risk_accepted': 'Risque accepté', 'false_positive': 'Faux positif',
+            'not_ours': 'Pas à nous', 'wont_fix': 'Ne pas corriger'}
+
+ACTIVE = Q(status__in=('new', 'open', 'reappeared'))
+UNDECIDED = Q(disposition='remediate')
+# Findings without a severity to act on (a version number, a detected product...).
+# Never the ones known to be exploited.
+INFO = Q(severity=0) & (Q(priority_tier__gte=3) | Q(priority_tier=None))
+TO_CONFIRM = (Q(status__in=('new', 'open', 'reappeared'), last_check_result='blocked')
+              & (Q(last_seen_date=None) | Q(last_seen_date__lt=F('last_checked_at'))))
+
+
+def findings(project):
+    from startScan.models import VulnerabilityLifecycle
+    return VulnerabilityLifecycle.objects.filter(domain__project=project)
+
+
+def todo(project):
+    return findings(project).filter(ACTIVE & UNDECIDED).exclude(INFO)
+
+
+def info(project):
+    return findings(project).filter(ACTIVE & UNDECIDED & INFO)
+
+
+# ----------------------------------------------------------------------- assets
+
+def hosts(project):
+    """One Subdomain row per address: the last complete scan wins over a scan
+    that is still running, was stopped or failed."""
+    from startScan.models import Port, Subdomain, VulnerabilityLifecycle
+    from easm.models import CANDIDATE, AssetNote
+    mine = Subdomain.objects.filter(target_domain__project=project).exclude(name='')
+    latest = (mine
+              .annotate(rank=Case(When(scan_history__scan_status=SUCCESS_TASK, then=0),
+                                  default=1, output_field=IntegerField()))
+              .order_by('target_domain', 'name', 'rank', '-id').distinct('target_domain', 'name'))
+    same = Subdomain.objects.filter(target_domain=OuterRef('target_domain'), name=OuterRef('name')).order_by()
+
+    def date(kind, rows):
+        return Subquery(rows.values('name').annotate(x=kind('discovered_date')).values('x'))
+    waiting = (VulnerabilityLifecycle.objects
+               .filter(ACTIVE & UNDECIDED).exclude(INFO)
+               .filter(domain=OuterRef('target_domain'), subdomain_name=OuterRef('name'))
+               .order_by().values('subdomain_name'))
+    note = AssetNote.objects.filter(project=project, name=OuterRef('name'))
+    return (Subdomain.objects.filter(pk__in=latest.values('pk')).annotate(
+        first=date(Min, same),
+        answered=date(Max, same.filter(http_status__gt=0)),
+        has_port=Exists(Port.objects.filter(ip_address__ip_addresses=OuterRef('pk'))),
+        waiting=Coalesce(Subquery(waiting.annotate(n=Count('id')).values('n')), 0),
+        worst=Subquery(waiting.annotate(w=Min('priority_tier')).values('w')),
+        review=Coalesce(Subquery(note.values('state')), Value(CANDIDATE), output_field=CharField()),
+        team=Coalesce(Subquery(note.values('team')), Value(''), output_field=CharField()),
+    ))
+
+
+UP = Q(http_status__gt=0) | Q(has_port=True)
+
+
+def interesting():
+    """Addresses whose name or page title contains one of the words chosen in the
+    settings (admin, login...): forgotten doors are often there."""
+    from scanEngine.models import InterestingLookupModel
+    rows = list(InterestingLookupModel.objects.order_by('custom_type', '-id'))
+    chosen = next((r for r in rows if r.custom_type), None) or (rows[0] if rows else None)
+    words = {w.strip().lower() for r in rows for w in (r.keywords or '').split(',') if w.strip()}
+    if not words or chosen is None:
+        return Q(pk__in=[])
+    query = Q(pk__in=[])
+    for word in words:
+        if chosen.url_lookup:
+            query |= Q(name__icontains=word)
+        if chosen.title_lookup:
+            query |= Q(page_title__icontains=word)
+    return query & Q(http_status=200) if chosen.condition_200_http_lookup else query
+
+
+# Families of addresses that take parameters, as sorted by the tool gf. The words say
+# what a developer has to check, not how to abuse them.
+PATTERN = {'debug_logic': 'Mode de débogage', 'idor': 'Numéro d’objet', 'interestingparams': 'Paramètre sensible',
+           'interestingext': 'Extension de fichier sensible', 'interestingsubs': 'Nom sensible', 'lfi': 'Nom de fichier',
+           'rce': 'Commande', 'redirect': 'Redirection', 'sqli': 'Requête de base de données', 'ssrf': 'Adresse appelée',
+           'ssti': 'Modèle de page', 'xss': 'Texte affiché', 'img-traversal': 'Chemin d’image', 'cors': 'Partage entre sites',
+           'aws-keys': 'Clé cloud', 's3-buckets': 'Stockage cloud', 'takeovers': 'Nom à l’abandon'}
+
+
+# ------------------------------------------------------------------------ scans
+
+ENGINE = {
+    'asm - monitoring (inventory)': 'Surveiller',
+    'asm - monitoring (fast)': 'Surveiller et chercher de nouvelles adresses',
+    'initial scan - rengine recommended': 'Découvrir',
+    'scan - active (common ports)': 'Scan complet',
+    'scan - active (common-uncommon ports)': 'Scan complet, ports étendus',
+    'scan - active (import subdomains - common ports)': 'Scan complet sur une liste d’adresses',
+    'initial scan - passive (import subdomains)': 'Reconnaissance sur une liste d’adresses',
+    'initial scan - passive with screenshots (common ports)': 'Reconnaissance avec captures',
+    'initial scan - passive with screenshots (common-uncommon ports)': 'Reconnaissance avec captures, ports étendus',
+    'subscan - vulnerabilities': 'Une adresse : failles connues',
+    'subscan - port scan': 'Une adresse : ports ouverts',
+    'subscan - fetch urls': 'Une adresse : pages du site',
+    'subscan - file fuzzing': 'Une adresse : fichiers oubliés',
+    'subscan - waf detection': 'Une adresse : pare-feu web',
+    'subscan - screenshots': 'Une adresse : capture d’écran',
+}
+MONITOR, DISCOVER = 'ASM - Monitoring (inventory)', 'Initial Scan - reNgine recommended'
+
+STEP = OrderedDict([
+    ('subdomain_discovery', 'Recherche de sous-domaines'), ('osint', 'Traces publiques'),
+    ('pre_crawl', 'Première visite des sites'), ('port_scan', 'Ports ouverts'),
+    ('waf_detection', 'Pare-feu web'), ('fetch_url', 'Pages des sites'),
+    ('intermediate_crawl', 'Deuxième visite des sites'), ('dir_file_fuzz', 'Fichiers oubliés'),
+    ('screenshot', 'Captures d’écran'), ('vulnerability_scan', 'Failles connues'),
+    ('post_crawl', 'Dernière visite des sites')])
+DETAIL_STEP = {'nuclei_scan': 'Tests Nuclei', 'dalfox_xss_scan': 'Tests XSS (Dalfox)',
+               'crlfuzz_scan': 'Tests CRLF (CRLFuzz)', 's3scanner': 'Stockages cloud',
+               'nuclei_individual_severity_module': 'Tests Nuclei par gravité'}
+TEST = {'subdomain_discovery': 'Sous-domaines', 'osint': 'Traces publiques', 'port_scan': 'Ports',
+        'waf_detection': 'Pare-feu', 'fetch_url': 'Pages', 'dir_file_fuzz': 'Fichiers oubliés',
+        'screenshot': 'Captures', 'vulnerability_scan': 'Failles', 'http_crawl': 'Visite des sites'}
+
+SCAN_STATE = {INITIATED_TASK: ('En attente', 'off'), RUNNING_TASK: ('En cours', 'new'),
+              SUCCESS_TASK: ('Terminé', 'ok'), FAILED_TASK: ('Échoué', 'bad'),
+              ABORTED_TASK: ('Arrêté', '')}
+IN_PROGRESS = (INITIATED_TASK, RUNNING_TASK)
+
+
+def engine_label(engine):
+    """Our short name when there is one, else the name written by the user."""
+    name = getattr(engine, 'engine_name', engine) or ''
+    return ENGINE.get(name.strip().lower(), name)
+
+
+def scans(project):
+    from startScan.models import ScanHistory
+    return (ScanHistory.objects.filter(domain__project=project)
+            .select_related('domain', 'scan_type', 'initiated_by', 'aborted_by').order_by('-start_scan_date', '-id'))
+
+
+def steps(scan):
+    """The stages of a scan in order: [{name, label, state, time, error}]."""
+    planned = set(scan.tasks or [])
+    if 'http_crawl' in planned:
+        planned |= {'pre_crawl', 'post_crawl'}
+        if planned & {'port_scan', 'fetch_url'}:
+            planned.add('intermediate_crawl')
+    seen = {}
+    for activity in scan.scanactivity_set.all():
+        old = seen.get(activity.name)
+        if old is None or activity.time >= old.time:
+            seen[activity.name] = activity
+    out = []
+    for name, label in STEP.items():
+        activity = seen.get(name)
+        if activity is None and name not in planned:
+            continue
+        state = {SUCCESS_TASK: 'd', FAILED_TASK: 'e', ABORTED_TASK: 'e', RUNNING_TASK: 'r'}.get(
+            getattr(activity, 'status', None), '')
+        out.append({'name': name, 'label': label, 'state': state, 'time': getattr(activity, 'time', None),
+                    'error': getattr(activity, 'error_message', '') or '',
+                    'status': getattr(activity, 'status', None)})
+    return out
+
+
+def silent(rows):
+    """Finished scans in which no website answered: they say nothing about the findings."""
+    from startScan.models import Subdomain
+    ids = [s.id for s in rows if s.scan_status == SUCCESS_TASK and 'http_crawl' in (s.tasks or [])]
+    seen = Subdomain.objects.filter(scan_history_id__in=ids).order_by()
+    return set(seen.values_list('scan_history_id', flat=True)) - set(
+        seen.filter(http_status__gt=0).values_list('scan_history_id', flat=True))
+
+
+def progress(scan):
+    """(done, total, percent, label of the current stage)"""
+    stages = steps(scan)
+    done = sum(1 for s in stages if s['state'] in ('d', 'e'))
+    current = next((s['label'] for s in stages if s['state'] == 'r'), None)
+    if scan.scan_status == INITIATED_TASK:
+        current = 'En attente de départ'
+    elif current is None and not done:
+        current = 'Démarrage'
+    elif current is None:  # between two stages
+        current = next((s['label'] for s in stages if not s['state']), None)
+    total = len(stages) or 1
+    return done, total, round(100 * done / total), current or 'Mise à jour du registre'
+
+
+def planned(project):
+    """Scheduled scans of the project. The domain and the engine are only stored in the
+    JSON arguments of the task."""
+    from django_celery_beat.models import PeriodicTask
+    from scanEngine.models import EngineType
+    from targetApp.models import Domain
+    domains = {d.id: d for d in Domain.objects.filter(project=project)}
+    engines = {e.id: e for e in EngineType.objects.all()}
+    out = []
+    for task in (PeriodicTask.objects.filter(task='initiate_scan')
+                 .select_related('interval', 'crontab', 'clocked').order_by('-enabled', 'id')):
+        try:
+            args = json.loads(task.kwargs or '{}')
+            task.domain_id, task.engine_id = int(args['domain_id']), int(args.get('engine_id') or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if task.domain_id in domains:
+            task.domain, task.engine = domains[task.domain_id], engines.get(task.engine_id)
+            out.append(task)
+    return out
+
+
+WEEK = ('dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi')
+
+
+def rhythm(task):
+    """How often a scheduled scan runs, in words."""
+    from easm.templatetags.easm import moment
+    if task.clocked:
+        return _('Une seule fois, le {when}', when=moment(task.clocked.clocked_time))
+    if task.crontab:
+        c = task.crontab
+        if not (c.hour.isdigit() and c.minute.isdigit()):
+            return str(c)
+        hour = f'{int(c.hour):02d}:{int(c.minute):02d}'
+        if c.day_of_month.isdigit():
+            return _('Chaque mois, le {n} à {hour}', n=c.day_of_month, hour=hour)
+        if c.day_of_week.isdigit():
+            return _('Chaque {day} à {hour}', day=_(WEEK[int(c.day_of_week) % 7]), hour=hour)
+        return _('Chaque jour à {hour}', hour=hour)
+    if task.interval:
+        n, period = task.interval.every, task.interval.period
+        names = {'days': ('Chaque jour', 'Tous les {n} jours'), 'hours': ('Chaque heure', 'Toutes les {n} heures'),
+                 'minutes': ('Chaque minute', 'Toutes les {n} minutes'), 'seconds': ('Chaque seconde', 'Toutes les {n} secondes')}
+        return _(names.get(period, (str(task.interval),) * 2)[n > 1], n=n)
+    return '–'
+
+
+def next_run(task):
+    """When it should start next, or None when it is off or already done."""
+    if not task.enabled:
+        return None
+    now = timezone.now()
+    if task.clocked:
+        return task.clocked.clocked_time if task.clocked.clocked_time > now else None
+    if task.start_time and task.start_time > now and not task.last_run_at:
+        return task.start_time
+    try:
+        wait = task.schedule.remaining_estimate(timezone.localtime(task.last_run_at or now))
+        return max(now, now + wait)
+    except Exception:
+        return None
+
+
+def live_summary(project):
+    from startScan.models import SubScan
+    n = scans(project).filter(scan_status__in=IN_PROGRESS).count()
+    n += SubScan.objects.filter(scan_history__domain__project=project, status__in=IN_PROGRESS).count()
+    text = _(plural(n, '{n} scan en cours', '{n} scans en cours'), n=n) if n else ''
+    return {'running': n, 'text': text}
+
+
+def scan_changes(scan_ids):
+    """{scan id: Counter(status: n)} read from the journal, for a list of scans."""
+    from reNgine.asm.lifecycle import changes_for_scan
+    out = {}
+    for scan_id in scan_ids:
+        key = f'easm-changes-{scan_id}'
+        value = cache.get(key)
+        if value is None:
+            value = {kind: len(rows) for kind, rows in changes_for_scan(scan_id).items() if rows}
+            cache.set(key, value, 60)
+        out[scan_id] = value
+    return out
+
+
+# ----------------------------------------------------------------------- charts
+
+def weekly(project, weeks=12):
+    """How many findings were waiting at the end of each week, replayed from the
+    journal: [{'end', 'urgent', 'other'}], plus the new and fixed ones per week."""
+    from reNgine.asm.lifecycle import compute_state
+    from startScan.models import VulnerabilityEvent
+    last = VulnerabilityEvent.objects.filter(lifecycle__domain__project=project).aggregate(x=Max('id'))['x']
+    today = timezone.localdate()
+    key = f'easm-weekly-{project.id}-{last}-{today}-{weeks}'
+    out = cache.get(key)
+    if out is not None:
+        return out
+    now = timezone.now()
+    ends = [now - timedelta(weeks=i) for i in range(weeks - 1, -1, -1)]
+    out = [{'end': end, 'urgent': 0, 'other': 0, 'new': 0, 'fixed': 0} for end in ends]
+    rows = {lc['id']: lc for lc in findings(project).exclude(INFO).values('id', 'priority_tier')}
+    journals = defaultdict(list)
+    for event in VulnerabilityEvent.objects.filter(lifecycle__in=rows).order_by('occurred_at', 'id'):
+        journals[event.lifecycle_id].append(event)
+    for pk, events in journals.items():
+        moves = {event.pk: status for event, status in compute_state(events).transitions}
+        status, decided, timeline = None, False, []
+        for event in events:
+            if event.kind == 'imported':
+                status = (event.details or {}).get('status') or status or 'open'
+            status = moves.get(event.pk, status)
+            if event.kind == 'decision':
+                decided = (event.details or {}).get('disposition') != 'remediate'
+            elif event.kind == 'expired':
+                decided = False
+            timeline.append((event.occurred_at, status in ('new', 'open', 'reappeared') and not decided))
+            for week in out:
+                if week['end'] - timedelta(weeks=1) < event.occurred_at <= week['end'] and event.pk in moves:
+                    if moves[event.pk] in ('new', 'reappeared'):
+                        week['new'] += 1
+                    elif moves[event.pk] in ('fixed', 'not_exposed'):
+                        week['fixed'] += 1
+        for week in out:
+            waiting = [state for when, state in timeline if when <= week['end']]
+            if waiting and waiting[-1]:
+                week['urgent' if (rows[pk]['priority_tier'] or 3) <= 2 else 'other'] += 1
+    # Weeks before the first event say nothing: leave them out.
+    first = next((i for i, w in enumerate(out) if w['urgent'] + w['other'] + w['new'] + w['fixed']), len(out) - 1)
+    out = out[max(0, min(first, len(out) - 4)):]
+    cache.set(key, out, 3600)
+    return out
+
+
+def assets_by_week(project, weeks=12):
+    from startScan.models import Subdomain
+    first = list(Subdomain.objects.filter(target_domain__project=project, discovered_date__isnull=False)
+                 .order_by().values('target_domain', 'name').annotate(x=Min('discovered_date')).values_list('x', flat=True))
+    now = timezone.now()
+    out = [{'end': now - timedelta(weeks=i)} for i in range(weeks - 1, -1, -1)]
+    for week in out:
+        week['n'] = sum(1 for d in first if d <= week['end'])
+    start = next((i for i, w in enumerate(out) if w['n']), len(out) - 1)
+    return out[max(0, min(start, len(out) - 4)):]
+
+
+def time_to_fix(project):
+    """Average days between the first sighting and the verified fix."""
+    from startScan.models import VulnerabilityEvent
+    rows = findings(project).filter(status='fixed', fix_verified=True).exclude(INFO)
+    fixed = dict(VulnerabilityEvent.objects.filter(lifecycle__in=rows).filter(
+        Q(kind='confirmed') | Q(kind='check', result='absent')).order_by().values('lifecycle')
+        .annotate(x=Max('occurred_at')).values_list('lifecycle', 'x'))
+    days = [(fixed[pk] - first).total_seconds() / 86400
+            for pk, first in rows.values_list('id', 'first_seen_date') if pk in fixed and first]
+    return (round(sum(days) / len(days), 1), len(days)) if days else (None, 0)
+
+
+def top(counter, n=8):
+    return [{'label': k, 'n': v} for k, v in counter.most_common(n)]
+
+
+SERVICE = {21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 143: 'IMAP', 389: 'LDAP',
+           443: 'HTTPS', 445: 'SMB', 465: 'SMTPS', 587: 'SMTP', 993: 'IMAPS', 995: 'POP3S', 1433: 'SQL Server', 1521: 'Oracle',
+           3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 8080: 'HTTP', 8443: 'HTTPS',
+           9200: 'Elasticsearch', 11211: 'Memcached', 27017: 'MongoDB'}
+
+
+def service(port):
+    name = SERVICE.get(port.number) or (port.service_name or '').split('/')[0]
+    return '' if name == 'unknown' else name
+
+
+def port_label(port):
+    """« 443, HTTPS ». The scanner names the same port in several ways (web, http...)."""
+    name = service(port)
+    return f'{port.number}, {name}' if name else str(port.number)
+
+
+def ports_of(host):
+    """Known ports of one address: [Port], lowest number first, once each."""
+    out = {}
+    for ip in host.ip_addresses.all():
+        for port in ip.ports.all():
+            out.setdefault(port.number, port)
+    return [out[n] for n in sorted(out)]
+
+
+def exposure(project):
+    """Counters behind the charts, computed on the latest row of every address."""
+    rows = hosts(project).prefetch_related('ip_addresses__ports', 'ip_addresses__geo_iso', 'technologies')
+    out = defaultdict(Counter)
+    up = known = 0
+    for host in rows:
+        known += 1
+        ports = ports_of(host)
+        up += bool(host.http_status or ports)
+        for port in ports:
+            out['ports'][port_label(port)] += 1
+        for tech in host.technologies.all():
+            out['tech'][tech.name.split(':')[0]] += 1
+        if host.http_status:
+            out['http'][host.http_status] += 1
+        for ip in host.ip_addresses.all():
+            out['ips'][ip.address] += 1
+            if ip.geo_iso and ip.geo_iso.iso:
+                out['country'][ip.geo_iso.iso.upper()] += 1
+    out['totals'].update(known=known, up=up)
+    return out

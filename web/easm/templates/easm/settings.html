@@ -1,0 +1,19 @@
+{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Réglages" %} · EASM{% endblock %}
+{% block main %}
+<header class="head"><div><h1>{% t "Réglages" %}</h1><span class="sub">{% t "Projet" %} {{ project.name }}</span></div></header>
+{% if not strict %}<p class="note warn">{% t "Le périmètre n’est pas imposé sur ce projet : l’outil accepte n’importe quel domaine." %} <a href="{% go "scope" %}">{% t "Imposer le périmètre" %}</a></p>{% endif %}
+<h2>{% t "Ce que l’outil teste" %}</h2><div class="half" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px">
+<a class="tile" href="{% go "scope" %}"><strong style="font-size:18px">{% t "Périmètre autorisé" %}</strong><span>{% t "Ce que vous avez le droit de tester." %}</span><span class="b">{% if strict %}{% tn rules "Imposé, {n} règle" "Imposé, {n} règles" %}{% else %}{% t "Non imposé" %}{% endif %}</span></a>
+<a class="tile" href="{% go "engines" %}"><strong style="font-size:18px">{% t "Moteurs" %}</strong><span>{% t "Les tests que chaque type de scan lance." %}</span><span class="b">{% tn engines "{n} moteur" "{n} moteurs" %}</span></a>
+{% if can.words %}<a class="tile" href="{% go "lists" %}"><strong style="font-size:18px">{% t "Listes et tests" %}</strong><span>{% t "Mots à essayer, tests ajoutés, noms sensibles." %}</span><span class="b">{% tn lists "{n} liste de mots" "{n} listes de mots" %}</span></a>{% endif %}
+{% if can.config %}<a class="tile" href="{% go "configs" %}"><strong style="font-size:18px">{% t "Réglages des programmes" %}</strong><span>{% t "Clés des sources, vitesse, options de Nuclei, Subfinder…" %}</span></a>{% endif %}</div>
+{% if can.config %}<h2>{% t "Ce à quoi l’outil est relié" %}</h2><div class="half" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px">
+<a class="tile" href="{% go "services" %}#ia"><strong style="font-size:18px">{% t "Intelligence artificielle" %}</strong><span>{% t "Le modèle qui résume et explique." %}</span><span class="b">{{ model|default:"–" }}</span></a>
+<a class="tile" href="{% go "services" %}#messages"><strong style="font-size:18px">{% t "Notifications" %}</strong><span>Slack, Discord, Telegram, Lark</span><span class="b">{% tn channels "{n} canal allumé" "{n} canaux allumés" %}</span></a>
+<a class="tile" href="{% go "services" %}#cles"><strong style="font-size:18px">{% t "Clés et proxy" %}</strong><span>OpenAI, Netlas, {% t "proxy" %}</span></a></div>{% endif %}
+{% if can.system %}<h2>{% t "Administration" %}</h2><div class="half" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px">
+<a class="tile" href="{% go "users" %}"><strong style="font-size:18px">{% t "Utilisateurs" %}</strong><span>{% t "Comptes, rôles et projets de chacun." %}</span><span class="b">{% tn users "{n} compte actif" "{n} comptes actifs" %}</span></a>
+<a class="tile" href="{% go "projects" %}"><strong style="font-size:18px">{% t "Projets" %}</strong><span>{% t "Un projet est étanche : ses membres ne voient que lui." %}</span><span class="b">{% tn n_projects "{n} projet" "{n} projets" %}</span></a>
+<a class="tile" href="{% go "programs" %}"><strong style="font-size:18px">{% t "Programmes de scan" %}</strong><span>{% t "Versions installées et mises à jour." %}</span><span class="b">{% tn programs "{n} programme" "{n} programmes" %}</span></a>
+<a class="tile" href="{% go "platform" %}"><strong style="font-size:18px">{% t "Plateforme" %}</strong><span>{% t "État de santé, espace disque, nettoyage." %}</span></a></div>{% endif %}
+{% endblock %}

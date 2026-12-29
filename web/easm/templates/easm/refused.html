@@ -1,0 +1,2 @@
+{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Accès refusé" %} · EASM{% endblock %}
+{% block main %}<div class="panel empty"><h1>{% t "Votre rôle n’ouvre pas cette page" %}</h1><p class="mut">{% t "Votre rôle : {role}. Un administrateur peut le changer dans Réglages, Utilisateurs et rôles." role=role|tr %}</p><a class="btn main" href="{% go "today" %}">{% t "Retour à l’accueil" %}</a></div>{% endblock %}

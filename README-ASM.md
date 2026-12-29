@@ -274,6 +274,33 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 "
 ```
 
+### La nouvelle interface (`/easm/`)
+Elle est installée **à côté** de l'ancienne : mêmes comptes, mêmes droits, même base. Rien
+n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
+
+| | Adresse |
+|---|---|
+| Nouvelle interface | `https://<serveur>/easm/`, ou « New EASM interface » dans le menu du compte |
+| Ancienne interface | `https://<serveur>/`, ou « Ancienne interface » dans le menu du compte |
+
+- **Aujourd'hui** : ce qui est nouveau, ce qui est urgent, la tendance, les graphiques.
+- **Vulnérabilités** : le registre, une ligne par faille. Les résultats de niveau
+  « information » sont dans leur propre onglet « Pour information ». C'est un choix
+  d'affichage : rien n'est effacé, et une faille P1 ou P2 reste toujours dans « À traiter ».
+- **Actifs** : adresses, domaines, carte, captures, pages, traces publiques. Chaque adresse
+  reçoit un statut (à nous, prestataire, à surveiller, à confirmer, à vérifier), repris des
+  états d'inventaire de Microsoft Defender EASM.
+- **Scans** : lancer, programmer, suivre en direct, journal des commandes. Un scan pendant
+  lequel aucun site n'a répondu est signalé : il ne dit rien sur les failles.
+- **Rapports**, **Réglages** : tout ce que l'ancienne interface réglait.
+
+Français ou anglais, clair ou sombre : menu du compte, en haut à droite. Le code est dans
+`web/easm/`. Les textes sont écrits en français dans le code, l'anglais est dans
+`web/easm/en.lang`, et un test refuse un texte sans traduction.
+
+L'outil **n'invente aucun délai de correction** : il affiche l'âge d'une faille et, pour une
+faille du catalogue KEV, la date fixée par la CISA.
+
 ### Workflow recommandé
 - **Déploiement** : faire tourner l'ASM depuis un **VPS externe** (vue
   « attaquant » = vraie surface publique ; évite que le scan interne déclenche
@@ -308,8 +335,9 @@ print(launch_monitoring_scan(d.id, engine_id=e.id, initiated_by_id=u.id if u els
 | `0078_asm_journal_carry_over` | reprend l'ancien cahier : dates, états, décisions ; une ligne par port |
 | `0079_asm_lifecycle_drop_markers` | retire deux colonnes remplacées par le journal |
 | `0080_asm_blocked_checks` | libellés « Test bloqué » et « Correction confirmée » (aucune donnée modifiée) |
+| `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
-Appliquer : `… manage.py migrate startScan`
+Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`
 
 `0078` ne se défait **pas** : sauvegarder la base avant, sans scan en cours.
 ```bash
@@ -331,17 +359,21 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 ---
 
 ## 9. Suite
-**En cours** : tests des fonctions en place, mise à jour quotidienne du catalogue KEV et
-résistance à une panne d'EPSS, puis **refonte du front-end**.
+**En cours** : retours sur la nouvelle interface, puis le lot « priorités » : mise à jour
+quotidienne du catalogue KEV, résistance à une panne d'EPSS, et étude de la directive CISA
+**BOD 26-04** (10 juin 2026). Elle remplace BOD 19-02 et BOD 22-01 et classe les corrections
+selon quatre critères : exposition publique, présence dans KEV, exploitation automatisable,
+impact technique.
 
 **Backlog**, dans l'ordre :
 1. **Rapport rédigé avec une IA** : l'IA écrit les explications, les chiffres viennent
    toujours de la base. Corriger aussi deux totaux faux du rapport PDF natif.
-2. **Inventaire des actifs** : première et dernière vue, certificats, service responsable,
-   gardé même si les scans sont supprimés.
-3. Page **« Quoi de neuf ? »** : les changements du jour.
-4. **Scans programmés** de surveillance.
-5. **Export** vers les outils internes de correction.
+2. **Inventaire des actifs** : certificats, et garder l'inventaire même si les scans sont
+   supprimés. (Fait dans la nouvelle interface : première vue, dernière réponse, statut, équipe.)
+3. **« Quoi de neuf ? »** : fait dans la page « Aujourd'hui », à juger à l'usage.
+4. **Scans programmés** : fait (chaque jour, semaine, mois ou toutes les N heures).
+5. **Export** vers les outils internes de correction : export CSV et texte prêt pour un ticket
+   déjà faits, le format attendu par ces outils reste à définir.
 6. Trier la collection **geeknik** : garder les tests utiles et sans danger.
 7. **Nettoyage technique** : restes de l'audit, versions des bibliothèques à fixer.
 8. **VPS externe** : protection, sauvegarde et restauration testée, installation.
@@ -352,6 +384,11 @@ failles sans CVE par les tags nuclei, surveillance TLS / logs CT, prise de contr
 sous-domaine.
 
 ## 10. Décidé / fait au-delà des étapes 1→6
+- **Moteurs testés** : les 15 moteurs livrés vont au bout sur un banc d'essai fermé, avec des
+  sites fictifs. Durées mesurées sur ce banc : surveillance 3 à 8 minutes, scan complet 16 à
+  42 minutes. Non vérifiable sans Internet : la découverte de nouveaux sous-domaines.
+- **Nouvelle interface** (`web/easm/`), à côté de l'ancienne (voir 5).
+- Un scan peut être **programmé** à heure fixe. L'heure est celle du serveur (UTC).
 - **HackerOne retiré** : page de réglage, bouton « Report to Hackerone » et envoi automatique
   pendant un scan. L'outil n'envoie plus de faille à ce service.
 - **To-do / Recon Note retirés** : page, menu, boutons et API.

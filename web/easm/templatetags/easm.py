@@ -1,0 +1,368 @@
+import hashlib
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import quote
+
+from django import template
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape, format_html, format_html_join
+from django.utils.safestring import mark_safe
+
+from easm import data, i18n
+from easm.i18n import _, html, is_english, plural, translate
+
+register = template.Library()
+
+
+@register.simple_tag
+def t(text, **values):
+    return html(text, **values)
+
+
+@register.simple_tag
+def tn(n, one, many, **values):
+    return html(plural(n, one, many), n=n, **values)
+
+
+@register.filter
+def tr(text):
+    return translate(text)
+
+
+@register.simple_tag(takes_context=True)
+def go(context, name, *args):
+    return reverse(f'easm_{name}', args=[context['project'].slug, *args])
+
+
+@register.simple_tag(takes_context=True)
+def qs(context, **changes):
+    """The current address with some parameters changed. page is always reset."""
+    params = context['params'].copy()
+    params.pop('page', None)
+    for key, value in changes.items():
+        params.pop(key, None)
+        if value not in (None, ''):
+            params[key] = value
+    text = params.urlencode()
+    return f'?{text}' if text else '?'
+
+
+@register.simple_tag
+def prio(tier):
+    if not tier:
+        return ''
+    return format_html('<span class="chip p{0}" data-tip="{1}">P{0}</span>', tier, _(data.PRIORITY.get(tier, '')))
+
+
+@register.simple_tag
+def state(lc):
+    if lc.disposition != 'remediate' and lc.status in ('new', 'open', 'reappeared'):
+        return format_html('<span class="chip">{}</span>', _(data.DECISION.get(lc.disposition, '')))
+    label, css = data.STATUS.get(lc.status, (lc.status, ''))
+    return format_html('<span class="chip {}">{}</span>', css, _(label))
+
+
+@register.simple_tag
+def scan_state(status):
+    label, css = data.SCAN_STATE.get(status, ('?', ''))
+    return format_html('<span class="chip {}">{}</span>', css, _(label))
+
+
+@register.filter
+def severity(value):
+    return _(data.SEVERITY.get(value, '?'))
+
+
+@register.filter
+def engine(value):
+    return _(data.engine_label(value))
+
+
+WHY = {'Blocked by scope guardrail': 'Refusé : hors du périmètre autorisé',
+       'No tasks configured': 'Ce moteur ne contient aucun test',
+       'Failed to create results directory': 'Le dossier des résultats n’a pas pu être créé'}
+
+
+@register.filter
+def why(message):
+    """Why a scan failed. The usual reasons in plain words, the others as written."""
+    for start, words in WHY.items():
+        if str(message or '').startswith(start):
+            return _(words)
+    return message or ''
+
+
+@register.simple_tag
+def colon():
+    """French puts a space before the colon, English does not."""
+    return ':' if is_english() else '\u00a0:'
+
+
+@register.filter
+def stored(text):
+    return i18n.stored(text)
+
+
+@register.filter
+def media(path):
+    """Address of a file of results. Stored with or without a leading slash."""
+    return '/media/' + quote(str(path or '').lstrip('/'))
+
+
+@register.filter
+def service(port):
+    return data.service(port) or '–'
+
+
+@register.filter
+def http_class(code):
+    code = code or 0
+    return 'ok' if 200 <= code < 300 else 'warn' if code >= 500 else ''
+
+
+@register.filter
+def day(value):
+    """28 déc., with the year when it is not this one."""
+    from django.utils.formats import date_format
+    from django.utils.translation import get_language
+    if not value:
+        return '–'
+    if hasattr(value, 'hour'):
+        value = timezone.localtime(value)
+    english = (get_language() or 'fr').startswith('en')
+    pattern = ('M j' if english else 'j b') + ('' if value.year == timezone.localdate().year else (', Y' if english else ' Y'))
+    return date_format(value, pattern) if english else date_format(value, pattern.replace('b', 'N'))
+
+
+@register.filter
+def moment(value):
+    if not value:
+        return '–'
+    return f'{day(value)} {timezone.localtime(value):%H:%M}'
+
+
+@register.filter
+def ago(value):
+    """How long something has been there, in whole days."""
+    if not value:
+        return '–'
+    n = (timezone.now() - value).days
+    if n < 1:
+        return _('aujourd’hui')
+    return _(plural(n, '{n} jour', '{n} jours'), n=n)
+
+
+@register.simple_tag
+def lasted(start, end=None):
+    if not start:
+        return '–'
+    seconds = max(0, int(((end or timezone.now()) - start).total_seconds()))
+    if seconds < 60:
+        return f'{seconds} s'
+    minutes = seconds // 60
+    if minutes < 60:
+        return f'{minutes} min'
+    hours = minutes // 60
+    if hours < 48:
+        return f'{hours} h {minutes % 60:02d}'
+    return _('{n} jours', n=hours // 24)
+
+
+@register.filter
+def size(n):
+    if not n or n < 0:
+        return '0'
+    for unit in (_('o'), _('Ko'), _('Mo'), _('Go')):
+        if n < 1024:
+            return f'{n:.0f} {unit}'
+        n /= 1024
+    return f'{n:.0f} {_("To")}'
+
+
+@register.filter
+def get(mapping, key):
+    return mapping.get(key) if hasattr(mapping, 'get') else None
+
+
+@register.filter
+def md(text):
+    """Small Markdown: titles, lists, bold, code. Everything else is shown as it is.
+    The text comes from scanned sites or from an AI model: it is escaped first, and
+    never becomes a link or a tag of its own."""
+    if isinstance(text, (list, tuple)):
+        text = '\n'.join(str(x) for x in text)
+    text = re.sub(r'^\[LLM:[^\]]*\]', '', str(text or '').strip()).strip()
+    out, items, para, code = [], [], [], None
+
+    def inline(line):
+        line = re.sub(r'`([^`]+)`', r'<code class="mono">\1</code>', escape(line))
+        return re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', line)
+
+    def flush():
+        if para:
+            out.append('<p>' + '<br>'.join(para) + '</p>')
+            para.clear()
+        if items:
+            out.append('<ul>' + ''.join(f'<li>{i}</li>' for i in items) + '</ul>')
+            items.clear()
+    for line in text.splitlines():
+        if line.strip().startswith('```'):
+            flush()
+            if code is None:
+                code = []
+            else:
+                out.append('<pre class="code">' + escape('\n'.join(code)) + '</pre>')
+                code = None
+        elif code is not None:
+            code.append(line)
+        elif not line.strip():
+            flush()
+        elif m := re.match(r'\s*#{1,6}\s+(.*)', line):
+            flush()
+            out.append(f'<h3>{inline(m[1])}</h3>')
+        elif m := re.match(r'\s*(?:[-*•]|\d+[.)])\s+(.*)', line):
+            if para:
+                flush()
+            items.append(inline(m[1]))
+        else:
+            if items:
+                flush()
+            para.append(inline(line.strip()))
+    if code:
+        out.append('<pre class="code">' + escape('\n'.join(code)) + '</pre>')
+    flush()
+    return mark_safe(''.join(out))
+
+
+@register.filter
+def top(counter, n=8):
+    return data.top(counter, n)
+
+
+# ----------------------------------------------------------------------- charts
+
+@register.simple_tag
+def bars(rows, link='', color='var(--c2)', limit=8):
+    """Horizontal bars. rows: [{'label', 'n', 'url'?, 'iso'?}]"""
+    rows = list(rows)[:limit]
+    if not rows:
+        return format_html('<p class="mut">{}</p>', _('Rien à montrer pour le moment.'))
+    top = max(r['n'] for r in rows) or 1
+
+    def name(row):
+        label = str(row['label'])
+        if row.get('iso'):
+            return format_html('<span data-iso="{}">{}</span>', row['iso'], label)
+        if row.get('url'):
+            return format_html('<a href="{}">{}</a>', row['url'], label)
+        return label
+    return format_html('<ul class="bars">{}</ul>', format_html_join('', (
+        '<li><span class="n" title="{}">{}</span><i style="width:{}%;background:{}"></i><span class="v num">{}</span></li>'),
+        ((r['label'], name(r), f"{100 * r['n'] / top:.1f}", mark_safe(color), r['n']) for r in rows)))
+
+
+def _scale(top):
+    for step in (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000):
+        if top <= step * 4:
+            return step, max(step * 2, step * -(-top // step))
+    return top, top
+
+
+@register.simple_tag
+def trend(weeks, height=170):
+    """Stacked columns: urgent findings below the others, one column per week."""
+    step, top = _scale(max([w['urgent'] + w['other'] for w in weeks] or [1]) or 1)
+    k = height / top
+    grid = ''.join(f'<span class="gl" style="top:{height - v * k:.0f}px"></span><span class="gt num" style="top:{height - v * k:.0f}px">{v}</span>'
+                   for v in range(0, top + 1, step))
+    cols, labels = [], []
+    every = 1 if len(weeks) <= 8 else 2
+    for i, w in enumerate(weeks):
+        tip = _('Semaine finie le {day}', day=day(w['end'])) + '\n' + _('{a} urgentes, {b} autres', a=w['urgent'], b=w['other'])
+        tip += '\n' + _('{a} arrivées, {b} réglées', a=w['new'], b=w['fixed'])
+        a, b = round(w['urgent'] * k), round(w['other'] * k)
+        cols.append(f'<span class="co" tabindex="0" role="img" style="height:{height}px" data-tip="{escape(tip)}" aria-label="{escape(tip)}">'
+                    + (f'<i style="height:{max(a, 3)}px;background:var(--c1);border-radius:4px 4px 0 0"></i>' if a else '')
+                    + (f'<i style="height:{max(b, 3)}px;background:var(--c2);border-radius:{"0" if a else "4px 4px 0 0"}"></i>' if b else '') + '</span>')
+        labels.append(f'<span>{day(w["end"]) if (len(weeks) - 1 - i) % every == 0 else ""}</span>')
+    legend = (f'<div class="leg"><span><i style="background:var(--c1)"></i>{_("Urgentes (P1, P2)")}</span>'
+              f'<span><i style="background:var(--c2)"></i>{_("Autres (P3, P4)")}</span></div>')
+    return mark_safe(f'{legend}<div class="trend" style="margin-top:18px">{grid}{"".join(cols)}</div><div class="xl" aria-hidden="true">{"".join(labels)}</div>')
+
+
+@register.simple_tag
+def line(weeks):
+    """One line: number of known addresses, week after week."""
+    values = [w['n'] for w in weeks]
+    low, high = min(values), max(values)
+    step, span = _scale(max(high - low, 1))
+    base = max(0, low - low % step)
+    top = base + max(span, step * 2)
+    while top < high:
+        top += step
+    x = lambda i: 44 + i * (540 / max(1, len(values) - 1))  # noqa: E731
+    y = lambda v: 200 - (v - base) * 180 / (top - base)  # noqa: E731
+    grid = ''.join(f'<path d="M36 {y(v):.0f}H590" stroke="var(--line)"/><text x="28" y="{y(v) + 4:.0f}" font-size="13" text-anchor="end" fill="var(--mut)">{v}</text>'
+                   for v in range(base, top + 1, step))
+    path = ' '.join(f'{"L" if i else "M"}{x(i):.0f} {y(v):.0f}' for i, v in enumerate(values))
+    dots = ''.join(f'<g tabindex="0" role="img" data-tip="{escape(day(w["end"]) + " : " + str(w["n"]))}" aria-label="{escape(day(w["end"]) + " : " + str(w["n"]))}">'
+                   f'<circle cx="{x(i):.0f}" cy="{y(w["n"]):.0f}" r="16" fill="transparent"/><circle cx="{x(i):.0f}" cy="{y(w["n"]):.0f}" r="4.5" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/></g>'
+                   for i, w in enumerate(weeks))
+    every = 1 if len(weeks) <= 6 else 2
+    names = ''.join(f'<text x="{x(i):.0f}" y="224" font-size="13" text-anchor="middle" fill="var(--mut)">{day(w["end"])}</text>'
+                    for i, w in enumerate(weeks) if (len(weeks) - 1 - i) % every == 0)
+    return mark_safe(f'<svg viewBox="0 0 600 232" style="display:block;width:100%;height:auto;overflow:visible">{grid}'
+                     f'<path d="{path}" fill="none" stroke="var(--c2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{dots}{names}</svg>')
+
+
+@lru_cache(maxsize=1)
+def _version():
+    folder = Path(__file__).parent.parent / 'static' / 'easm'
+    return hashlib.md5(b''.join((folder / name).read_bytes() for name in ('easm.css', 'easm.js'))).hexdigest()[:8]
+
+
+@register.simple_tag
+def version():
+    """Changes with the files, so that a browser never keeps an old style."""
+    return _version()
+
+
+@lru_cache(maxsize=1)
+def _world():
+    return json.loads((Path(__file__).parent.parent / 'world.json').read_text())
+
+
+@register.simple_tag
+def world(countries):
+    """Countries hosting the addresses. Darker: more addresses."""
+    shapes, top = _world(), max(list(countries.values()) or [1])
+    out = []
+    for iso, path in shapes['p'].items():
+        n = countries.get(iso, 0)
+        level = f' class="l{3 if n > top * .66 else 2 if n > top * .33 else 1}" data-iso="{iso}" data-count="{n}" data-tip="{iso} : {n}"' if n else ''
+        out.append(f'<path d="{path}"{level}/>')
+    return mark_safe(f'<svg class="world" viewBox="0 0 {shapes["w"]} {shapes["h"]}" style="display:block;width:100%;height:auto" role="img" '
+                     f'aria-label="{escape(_("Pays où sont hébergées les adresses"))}">{"".join(out)}</svg>')
+
+
+# ------------------------------------------------------------------------ icons
+
+_ICONS = {
+    'today': '<path d="M3 11 12 4l9 7v9H3z"/>',
+    'findings': '<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17v.5"/>',
+    'assets': '<rect x="3" y="4" width="18" height="6"/><rect x="3" y="14" width="18" height="6"/><path d="M7 7h.5M7 17h.5"/>',
+    'scans': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m12 12 6-6"/>',
+    'reports': '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
+    'settings': '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    'find': '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
+    'down': '<path d="m6 9 6 6 6-6"/>',
+    'fold': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+}
+
+
+@register.simple_tag
+def icon(name, px=20):
+    return mark_safe(f'<svg aria-hidden="true" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">{_ICONS[name]}</svg>')

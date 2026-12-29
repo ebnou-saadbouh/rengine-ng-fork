@@ -1,0 +1,6 @@
+{% extends "easm/shell.html" %}{% load easm %}{% block title %}{% t "Connexion" %} · EASM{% endblock %}
+{% block body %}<div class="auth"><div class="bar"><strong style="font-size:19px">EASM</strong><div class="prefs">{% include "easm/prefs.html" %}</div></div>
+<main class="box panel" style="gap:18px"><h1 style="font-size:26px">{% t "Connexion" %}</h1>{% include "easm/messages.html" %}
+{% if form.errors %}<p class="msg error" role="alert">{% t "Nom d’utilisateur ou mot de passe incorrect." %}</p>{% endif %}
+<form method="post" class="stack t"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next }}"><div class="fld"><label for="id_username">{% t "Nom d’utilisateur" %}</label><input id="id_username" name="username" value="{{ form.username.value|default:"" }}" autocomplete="username" autocapitalize="none" required autofocus></div><div class="fld"><label for="id_password">{% t "Mot de passe" %}</label><input id="id_password" type="password" name="password" autocomplete="current-password" required></div><button class="btn main">{% t "Se connecter" %}</button></form>
+<p class="sm mut">{% t "Mot de passe oublié ? Un administrateur peut vous en donner un nouveau." %}</p></main></div>{% endblock %}

@@ -1,0 +1,1 @@
+{% load easm %}{% for m in messages %}<div class="msg {{ m.level_tag }}" role="status"><span>{{ m|tr }}</span><button type="button" data-close aria-label="{% t "Fermer" %}">×</button></div>{% endfor %}
