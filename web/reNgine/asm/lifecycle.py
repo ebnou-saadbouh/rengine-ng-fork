@@ -306,14 +306,14 @@ def update_lifecycle(scan_history_id, subscan_id=None):
     """Write what one scan saw, and did not see, into the register.
 
     With `subscan_id`: what this test of one address saw. It says nothing about the
-    rest of the target, and neither does a scan during which a tool crashed: only what
-    was found is written then, never what was not.
+    rest of the target, and neither does a scan during which a tool crashed, nor one whose
+    engine tests no vulnerability: only what was found is written then, never what was not.
 
     Returns {new, reappeared: [vuln_key], seen, missed: int, scan_history_id}.
     Can be called again for the same scan, or for an old one. Fail-soft: never raises.
     """
     from django.db.models import F
-    from reNgine.definitions import SUCCESS_TASK
+    from reNgine.definitions import SUCCESS_TASK, VULNERABILITY_SCAN
     from startScan.models import (
         ScanHistory, SubScan, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle,
         EVENT_NOT_SEEN, EVENT_SEEN, EVENT_SEEN_ALONE,
@@ -377,7 +377,8 @@ def update_lifecycle(scan_history_id, subscan_id=None):
                 touched.append(lc)
             summary['seen'] = len(touched)
 
-            complete = subscan is None and scan.scan_status == SUCCESS_TASK
+            complete = (subscan is None and scan.scan_status == SUCCESS_TASK
+                        and (scan.tasks is None or VULNERABILITY_SCAN in scan.tasks))
             for lc in rows.values() if complete else ():
                 if (lc.vuln_key not in found and lc.status in VULN_STATUS_ACTIVE
                         and lc.first_seen_date < scan.start_scan_date):

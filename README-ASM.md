@@ -48,6 +48,7 @@ Ce qui s'écrit dépend de la fin du scan :
 | Fin | Ce qu'il a vu | Ce qu'il n'a pas vu | Revérification | Diff, digest, alerte |
 |---|---|---|---|---|
 | Réussi | écrit | écrit | oui | oui |
+| Réussi, moteur **sans test de failles** (captures, découverte…) | rien à écrire | **rien** | non | oui |
 | **Incomplet** (une étape a échoué) | écrit | **rien** | non | oui, sans « retiré » et avec la mention « Scan incomplet » |
 | Arrêté par une personne | rien | rien | non | non |
 | Test d'une seule adresse | écrit | **rien** | non | non |

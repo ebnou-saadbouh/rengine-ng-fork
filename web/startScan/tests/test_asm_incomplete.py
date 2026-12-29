@@ -10,7 +10,7 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from reNgine.asm import tool_failures
-from reNgine.asm.lifecycle import rebuild_for_domain, record_check, record_decision
+from reNgine.asm.lifecycle import rebuild_for_domain, record_check, record_decision, update_lifecycle
 from reNgine.asm.twins import also_by_ip, one_line_each, pairs, shown_under, with_their_ip
 from reNgine.definitions import ABORTED_TASK, FAILED_TASK, RUNNING_TASK, SUCCESS_TASK
 from reNgine.tasks.command import run_command, stream_command
@@ -179,6 +179,14 @@ class CrashTests(ScanCase):
         self.assertEqual((activity.name, activity.status), ('http_crawl', FAILED_TASK))
         self.assertIn('bad option', activity.error_message)
 
+    def test_an_engine_without_vulnerability_test_says_nothing(self):
+        """Screenshots only, for instance: nothing was tested, so nothing is missing."""
+        self.scan(1)
+        for n, tasks, missed in ((2, ['http_crawl', 'screenshot'], 0), (3, ['http_crawl', 'vulnerability_scan'], 1)):
+            scan = self.scan(n, (), process=False)
+            ScanHistory.objects.filter(pk=scan.pk).update(tasks=tasks)
+            self.assertEqual(update_lifecycle(scan.id)['missed'], missed, tasks)
+
     def test_tasks_that_start_together_are_all_remembered(self):
         from reNgine.celery_custom_task import remember_task
         scan = self.running(1)
@@ -275,7 +283,6 @@ class NameAndIpTests(ScanCase):
 
     def both(self, when, name=True, ip=True, tier=3, port=443, process=True, address=IP):
         """A scan that tested the site by its name and by its IP."""
-        from reNgine.asm.lifecycle import update_lifecycle
         scan = self.scan(when, urls=(f'{WWW}:{port}',) if name else (), process=False)
         www = scan.subdomain_set.get()
         www.ip_addresses.add(IpAddress.objects.get_or_create(address=self.IP)[0])
