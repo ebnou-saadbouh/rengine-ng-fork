@@ -6,7 +6,6 @@ const vuln_datatable_columns = [
 	{'data': 'name'},                  // Title
 	{'data': 'cvss_metrics'},          // CVSS Metrics
 	{'data': 'tags'},                  // Tags
-	{'data': 'hackerone_report_id'},   // Hackerone ID
 	{'data': 'severity'},              // Severity
 	{'data': 'cvss_score'},            // CVSS Score
 	{'data': 'cve_ids'},               // CVE/CWE (first)

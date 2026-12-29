@@ -29,7 +29,6 @@ from rest_framework.status import HTTP_400_BAD_REQUEST
 from rest_framework.parsers import JSONParser
 from rest_framework.decorators import api_view
 
-from recon_note.models import TodoNote
 from reNgine.access import authorized, restrict
 from reNgine.asm.scope import is_subscan_allowed, is_url_allowed
 from reNgine.celery import app
@@ -70,8 +69,7 @@ from reNgine.tasks import (
     run_cmseek,
     run_command,
     run_gf_list,
-    run_wafw00f,
-    send_hackerone_report
+    run_wafw00f
 )
 from reNgine.llm.llm import LLMAttackSuggestionGenerator
 from reNgine.llm.utils import convert_markdown_to_html, is_empty_attack_surface, get_default_llm_model
@@ -122,7 +120,6 @@ from .serializers import (
     OrganizationSerializer,
     OrganizationTargetsSerializer,
     ProjectSerializer,
-    ReconNoteSerializer,
     ScanHistorySerializer,
     SearchHistorySerializer,
     SubdomainChangesSerializer,
@@ -1025,51 +1022,6 @@ class CVEDetails(APIView):
         return Response({'status': True, 'result': response.json()})
 
 
-class AddReconNote(APIView):
-    required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
-    def post(self, request):
-        req = self.request
-        data = req.data
-
-        subdomain_id = safe_int_cast(data.get('subdomain_id'))
-        scan_history_id = safe_int_cast(data.get('scan_history_id'))
-        title = data.get('title')
-        description = data.get('description')
-        project = data.get('project')
-  
-        if not title:
-            return Response({"status": False, "error": "Title is required."}, status=400)
-        if not project:
-            return Response({"status": False, "error": "Project is required."}, status=400)
-
-
-        try:
-            project = authorized(self.request.user, Project).get(slug=project)
-            note = TodoNote()
-            note.title = title
-            note.description = description
-
-            if scan_history_id:
-                scan_history = authorized(self.request.user, ScanHistory).get(id=scan_history_id)
-                note.scan_history = scan_history
-
-            # get scan history for subdomain_id
-            if subdomain_id:
-                subdomain = authorized(self.request.user, Subdomain).get(id=subdomain_id)
-                note.subdomain = subdomain
-
-                # also get scan history
-                scan_history_id = subdomain.scan_history.id
-                scan_history = authorized(self.request.user, ScanHistory).get(id=scan_history_id)
-                note.scan_history = scan_history
-
-            note.project = project
-            note.save()
-            return Response({"status": True, "error": False, "id": note.id}, status=200)
-        except Exception as e:
-            logger.error(e)
-            return Response({"status": False, "error": "An error occurred."}, status=400)
-
 class ToggleSubdomainImportantStatus(APIView):
     required_permissions = {'POST': PERM_MODIFY_SCAN_RESULTS}
     def post(self, request):
@@ -1096,7 +1048,6 @@ class AddTarget(APIView):
     def post(self, request):
         req = self.request
         data = req.data
-        h1_team_handle = data.get('h1_team_handle')
         description = data.get('description')
         domain_name = data.get('domain_name')
         organization_name = data.get('organization')
@@ -1123,7 +1074,6 @@ class AddTarget(APIView):
         # Create domain object in DB
         domain, _ = Domain.objects.get_or_create(name=domain_name)
         domain.project = project
-        domain.h1_team_handle = h1_team_handle
         domain.description = description
         if not domain.insert_date:
             domain.insert_date = timezone.now()
@@ -1761,15 +1711,6 @@ class IPToDomain(APIView):
             return Response(response)
 
 
-class VulnerabilityReport(APIView):
-    required_permissions = {'GET': PERM_MODIFY_SCAN_CONFIGURATIONS}  # sends data to HackerOne
-    def get(self, request):
-        req = self.request
-        vulnerability_id = safe_int_cast(req.query_params.get('vulnerability_id'))
-        get_object_or_404(authorized(request.user, Vulnerability), id=vulnerability_id)
-        return Response({"status": send_hackerone_report(vulnerability_id)})
-
-
 class GetFileContents(APIView):
     required_permissions = {'GET': PERM_MODIFY_SCAN_CONFIGURATIONS}  # tool configs hold API keys
     def get(self, request, format=None):
@@ -1882,39 +1823,6 @@ class GfList(APIView):
         except Exception as e:
             logger.error(f"Error in GfList: {str(e)}")  # Log the exception for internal tracking
             return Response({'error': 'An unexpected error occurred. Please try again later.'}, status=500)
-
-class ListTodoNotes(APIView):
-    def get(self, request, format=None):
-        req = self.request
-        notes = authorized(self.request.user, TodoNote).all().order_by('-id')
-        scan_id = safe_int_cast(req.query_params.get('scan_id'))
-        project = req.query_params.get('project')
-        if project:
-            notes = notes.filter(project__slug=project)
-        target_id = safe_int_cast(req.query_params.get('target_id'))
-        todo_id = req.query_params.get('todo_id')
-        subdomain_id = safe_int_cast(req.query_params.get('subdomain_id'))
-        if target_id:
-            notes = notes.filter(scan_history__in=authorized(self.request.user, ScanHistory).filter(domain__id=target_id))
-        elif scan_id:
-            notes = notes.filter(scan_history__id=scan_id)
-        if todo_id:
-            notes = notes.filter(id=todo_id)
-        if subdomain_id:
-            notes = notes.filter(subdomain__id=subdomain_id)
-        
-        # Optimize queries with select_related to avoid N+1 queries
-        notes = notes.select_related(
-            'scan_history',
-            'scan_history__domain',
-            'subdomain',
-            'subdomain__target_domain',
-            'project'
-        )
-        
-        notes = ReconNoteSerializer(notes, many=True)
-        return Response({'notes': notes.data})
-
 
 class ListScanHistory(APIView):
     def get(self, request, format=None):
@@ -3342,17 +3250,15 @@ class VulnerabilityViewSet(viewsets.ReadOnlyModelViewSet):
         _order_col = self.request.GET.get(u'order[0][column]', None)
         _order_direction = self.request.GET.get(u'order[0][dir]', None)
         if search_value or _order_col or _order_direction:
-            order_col = 'severity'
-            if _order_col == '1':
-                order_col = 'source'
-            elif _order_col == '3':
-                order_col = 'name'
-            elif _order_col == '7':
-                order_col = 'severity'
-            elif _order_col == '11':
-                order_col = 'http_url'
-            elif _order_col == '15':
-                order_col = 'open_status'
+            # Column numbers of static/custom/vuln_datatables.js
+            order_col = {
+                '1': 'priority_tier',
+                '2': 'source',
+                '4': 'name',
+                '7': 'severity',
+                '11': 'http_url',
+                '15': 'open_status',
+            }.get(_order_col, 'severity')
 
             if _order_direction == 'desc':
                 order_col = f'-{order_col}'
@@ -3396,7 +3302,6 @@ class VulnerabilityViewSet(viewsets.ReadOnlyModelViewSet):
                     Q(cvss_score__icontains=search_value) |
                     Q(type__icontains=search_value) |
                     Q(open_status__icontains=search_value) |
-                    Q(hackerone_report_id__icontains=search_value) |
                     Q(tags__name__icontains=search_value))
         )
         return qs

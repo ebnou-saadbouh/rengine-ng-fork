@@ -149,18 +149,6 @@ class TestScanEngineViews(BaseTestCase):
         self.data_generator.proxy.refresh_from_db()
         self.assertEqual(self.data_generator.proxy.proxies, '192.168.1.1')
 
-    def test_hackerone_settings_view(self):
-        """
-        Tests the Hackerone settings view to ensure it updates settings successfully.
-        """
-        response = self.client.post(reverse('hackerone_settings'), {
-            'username': 'newuser',
-            'api_key': 'newapikey'
-        })
-        self.assertEqual(response.status_code, 302)
-        self.data_generator.hackerone.refresh_from_db()
-        self.assertEqual(self.data_generator.hackerone.username, 'newuser')
-
     def test_report_settings_view(self):
         """
         Tests the report settings view to ensure it updates settings successfully.

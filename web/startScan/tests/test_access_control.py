@@ -20,7 +20,6 @@ from rolepermissions.roles import assign_role
 import api.urls
 from dashboard.models import Project, SearchHistory
 from dashboard.views import on_user_logged_in
-from recon_note.models import TodoNote
 from reNgine import access
 from reNgine.asm import scope
 from reNgine.definitions import FAILED_TASK, RUNNING_TASK, SUCCESS_TASK
@@ -108,8 +107,6 @@ class TwoProjects(TestCase):
             type='vulnerability_scan', start_scan_date=now, status=SUCCESS_TASK, scan_history=scan,
             subdomain=sub, engine=self.engine)
         d['vuln'].vuln_subscan_ids.add(d['subscan'])
-        d['note'] = TodoNote.objects.create(
-            title=mark, description=mark, project=d['project'], scan_history=scan, subdomain=sub)
         scan.emails.add(Email.objects.create(address=f'{mark}@mail.example', password=mark))
         scan.employees.add(Employee.objects.create(name=mark, designation=mark))
         scan.dorks.add(Dork.objects.create(type=mark, url=f'https://{mark}.example/dork'))
@@ -158,7 +155,7 @@ class ApiReadTests(TwoProjects):
         yield {'format': 'json', 'scan_id': scan, 'scan_history': scan, 'activity_id': d['activity'].id, 'no_page': 1}
         yield {'format': 'json', 'target_id': d['domain'].id, 'domain_id': d['domain'].id}
         yield {'format': 'json', 'subdomain_id': sub.id, 'scan_history': '', 'check_only': 'true'}
-        yield {'format': 'json', 'subscan_id': d['subscan'].id, 'organization_id': d['org'].id, 'todo_id': d['note'].id}
+        yield {'format': 'json', 'subscan_id': d['subscan'].id, 'organization_id': d['org'].id}
         yield {'format': 'json', 'ip_address': d['ip'].address}
         yield {'format': 'json', 'ip_address': self.shared_ip.address}
         yield {'format': 'json', 'query': 'www', 'subdomain': sub.name}
@@ -169,7 +166,6 @@ class ApiReadTests(TwoProjects):
         client, seen = self.login(user), {}
         skipped = ('create_project', 'update_tool', 'uninstall_tool', 'ollama_manager', 'ollama_detail_manager')
         with mock.patch('api.views.requests.get', side_effect=OSError), \
-                mock.patch('api.views.send_hackerone_report', return_value=MARK), \
                 mock.patch('api.views.llm_vulnerability_report') as llm:
             llm.apply_async.return_value.wait.return_value = {'description': MARK}
             for name, view in self.routes().items():
@@ -257,8 +253,6 @@ class ApiWriteTests(TwoProjects):
             self.assertEqual(answer.status_code, 404)
             revoke.assert_not_called()
             subscan.assert_not_called()
-        note = {'title': 'x', 'project': 'proj-b', 'subdomain_id': b['sub'].id}
-        self.assertEqual(self.post_json(client, 'addReconNote', note).status_code, 400)
         for key in ('vuln', 'sub', 'subscan', 'scan2'):
             b[key].refresh_from_db()   # raises if it was deleted
         self.assertFalse(b['sub'].is_important)
@@ -346,16 +340,6 @@ class PageTests(TwoProjects):
         b['scan'].refresh_from_db()
         b['domain'].refresh_from_db()
         self.assertFalse(Organization.objects.filter(name='new').exists())
-
-    def test_notes(self):
-        client = self.login(self.pentester)
-        for name in ('flip_todo_status', 'flip_important_status', 'delete_note'):
-            answer = client.post(reverse(name), json.dumps({'id': self.b['note'].id}), content_type='application/json')
-            self.assertEqual(answer.status_code, 404)
-        answer = client.post(reverse('flip_todo_status'), json.dumps({'id': self.a['note'].id}), content_type='application/json')
-        self.assertTrue(answer.json()['is_done'])
-        self.b['note'].refresh_from_db()
-        self.assertFalse(self.b['note'].is_done)
 
     def test_scheduled_scans_list(self):
         content = self.login(self.pentester).get(reverse('scheduled_scan_view', args=['proj-a'])).content.decode()

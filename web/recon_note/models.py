@@ -3,6 +3,7 @@ from startScan.models import *
 from dashboard.models import Project
 
 
+# ASM fork: no longer used. The table stays so that existing notes are not lost.
 class TodoNote(models.Model):
     id = models.AutoField(primary_key=True)
     title = models.CharField(max_length=1000, null=True, blank=True)

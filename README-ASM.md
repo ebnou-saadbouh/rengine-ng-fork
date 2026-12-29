@@ -352,6 +352,13 @@ failles sans CVE par les tags nuclei, surveillance TLS / logs CT, prise de contr
 sous-domaine.
 
 ## 10. Décidé / fait au-delà des étapes 1→6
+- **HackerOne retiré** : page de réglage, bouton « Report to Hackerone » et envoi automatique
+  pendant un scan. L'outil n'envoie plus de faille à ce service.
+- **To-do / Recon Note retirés** : page, menu, boutons et API.
+- Pour ces deux retraits, les tables et colonnes restent en base : aucune donnée existante
+  n'est supprimée et il n'y a pas de migration.
+- **Tri du tableau des failles** : les numéros de colonnes de la page et du serveur sont
+  alignés, et un test le vérifie. Le tri par priorité fonctionne.
 - **Extraction CVE** (3.7), **cycle de vie / cahier** (3.8), **intégrations UI** (3.9).
 - Diff recalé sur le **même moteur** (3.2).
 - Déploiement visé sur **VPS externe** (vue attaquant, n'impacte pas l'interne).

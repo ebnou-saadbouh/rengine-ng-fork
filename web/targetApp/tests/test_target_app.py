@@ -215,15 +215,13 @@ class TestTargetAppViews(BaseTestCase):
                 'id': self.data_generator.domain.id
             }),
             {
-                'description': 'Updated description',
-                'h1_team_handle': 'Updated Handle'
+                'description': 'Updated description'
             }
         )
         self.assertEqual(response.status_code, 302)
         self.data_generator.domain.refresh_from_db()
         updated_domain = Domain.objects.get(id=self.data_generator.domain.id)
         self.assertEqual(updated_domain.description, 'Updated description')
-        self.assertEqual(updated_domain.h1_team_handle, 'Updated Handle')
 
     def test_update_organization_view_with_invalid_data(self):
         """

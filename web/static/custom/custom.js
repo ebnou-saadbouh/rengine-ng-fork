@@ -559,73 +559,6 @@ $("#bulk_delete_vulnerabilities").on('click', function () {
 	$('a[data-toggle="tooltip').tooltip("hide")
 });
 
-function report_hackerone(endpoint_url, vulnerability_id, severity) {
-	message = ""
-	if (severity == 'Info' || severity == 'Low' || severity == 'Medium') {
-		message = "We do not recommended sending this vulnerability report to hackerone due to the severity, do you still want to report this?"
-	} else {
-		message = "This vulnerability report will be sent to Hackerone.";
-	}
-	const vulnerability_report_api = endpoint_url+ '?vulnerability_id=' + vulnerability_id;
-	swal.queue([{
-		title: 'Reporting vulnerability to hackerone',
-		text: message,
-		icon: 'warning',
-		showCancelButton: true,
-		confirmButtonText: 'Report',
-		padding: '2em',
-		showLoaderOnConfirm: true,
-		preConfirm: function() {
-			return fetch(vulnerability_report_api, {
-				method: 'GET',
-				credentials: "same-origin",
-				headers: {
-					"X-CSRFToken": getCookie("csrftoken")
-				}
-			}).then(function(response) {
-				return response.json();
-			}).then(function(data) {
-				if (data.status == 111) {
-					swal.insertQueueStep({
-						icon: 'error',
-						title: 'Target does not has team_handle to send report to.'
-					})
-				} else if (data.status == 201) {
-					swal.insertQueueStep({
-						icon: 'success',
-						title: 'Vulnerability report successfully submitted to hackerone.'
-					})
-				} else if (data.status == 400) {
-					swal.insertQueueStep({
-						icon: 'error',
-						title: 'Invalid Report.'
-					})
-				} else if (data.status == 401) {
-					swal.insertQueueStep({
-						icon: 'error',
-						title: 'Hackerone authentication failed.'
-					})
-				} else if (data.status == 403) {
-					swal.insertQueueStep({
-						icon: 'error',
-						title: 'API Key forbidden by Hackerone.'
-					})
-				} else if (data.status == 423) {
-					swal.insertQueueStep({
-						icon: 'error',
-						title: 'Too many requests.'
-					})
-				}
-			}).catch(function() {
-				swal.insertQueueStep({
-					icon: 'error',
-					title: 'Oops! Unable to send vulnerability report to hackerone, check your target team_handle or hackerone configurarions!'
-				})
-			})
-		}
-	}])
-}
-
 function get_interesting_subdomains(endpoint_url, project, target_id, scan_history_id) {
 	if (target_id) {
 		url = `${endpoint_url}?project=${project}&target_id=${target_id}&format=datatables`;
@@ -1253,7 +1186,6 @@ function render_vulnerability_in_xl_modal(endpoint_url, vuln_count, subdomain_na
 		<th>CVSS Score</th>
 		<th>CVE/CWE</th>
 		<th>Vulnerable URL</th>
-		<th class="text-center dt-no-sorting">Action</th>
 		</tr>
 		</thead>
 		<tbody id="vuln_tbody">
@@ -1326,15 +1258,6 @@ function render_vulnerability_in_xl_modal(endpoint_url, vuln_count, subdomain_na
 		}
 		cve_cwe_badge += '</div>';
 		var http_url = vuln_obj['http_url'].includes('http') ? "<a href='" + htmlEncode(vuln_obj['http_url']) + "' target='_blank' class='text-danger'>" + htmlEncode(vuln_obj['http_url']) + "</a>" : vuln_obj['http_url'];
-		var action_icon = vuln_obj['hackerone_report_id'] ? '' : `
-		<div class="btn-group mb-2 dropstart">
-		<a href="#" class="text-dark dropdown-toggle float-end" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-		<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-more-horizontal"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
-		</a>
-		<div class="dropdown-menu" style="">
-		<a class="dropdown-item" href="javascript:report_hackerone('{% url 'api:vulnerability_report' %}', ${vuln_obj['id']}, '${vuln_obj['severity']}');">Report to Hackerone</a>
-		</div>
-		</div>`;
 		$('#vuln_tbody').append(`
 			<tr>
 			<td>${vuln_type}</td>
@@ -1343,7 +1266,6 @@ function render_vulnerability_in_xl_modal(endpoint_url, vuln_count, subdomain_na
 			<td class="text-center">${cvss_score}</td>
 			<td>${cve_cwe_badge}</td>
 			<td>${http_url}</td>
-			<td>${action_icon}</td>
 			</tr>
 		`);
 	}
@@ -2000,18 +1922,16 @@ $(document).on('click', '#add_target_modal', function(){
 	var current_slug = $(this).data('slug');
 	var domain_name = $('#target_name_modal').val();
 	var description = $('#target_description_modal').val();
-	var h1_handle = $('#h1_handle_modal').val();
 	var organization = $('#target_organization_modal').val();
-	add_target(endpoint_url, current_slug, domain_name, h1_handle = h1_handle, description = description, organization = organization);
+	add_target(endpoint_url, current_slug, domain_name, description = description, organization = organization);
 });
 
 
-function add_target(endpoint_url, current_slug, domain_name, h1_handle = null, description = null, organization = null) {
+function add_target(endpoint_url, current_slug, domain_name, description = null, organization = null) {
 	// this function will add domain_name as target
 	const add_api = endpoint_url + '?format=json';
 	const data = {
 		'domain_name': domain_name,
-		'h1_team_handle': h1_handle,
 		'description': description,
 		'organization': organization,
 		'slug': current_slug

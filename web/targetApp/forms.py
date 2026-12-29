@@ -25,15 +25,6 @@ class AddTargetForm(forms.Form):
                 "placeholder": "Target Description"
             }
         ))
-    h1_team_handle = forms.CharField(
-        required=False,
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control form-control-lg ",
-                "id": "h1_team_handle",
-                "placeholder": "team_handle"
-            }
-        ))
     organization_name = forms.CharField(
         required=False,
         widget=forms.TextInput(
@@ -94,7 +85,7 @@ class AddOrganizationForm(forms.ModelForm):
 class UpdateTargetForm(forms.ModelForm):
     class Meta:
         model = Domain
-        fields = ['name', 'description', 'h1_team_handle']
+        fields = ['name', 'description']
     name = forms.CharField(
         validators=[validate_domain],
         required=True,
@@ -114,19 +105,9 @@ class UpdateTargetForm(forms.ModelForm):
             }
         ))
 
-    h1_team_handle = forms.CharField(
-        required=False,
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control",
-                "id": "h1_team_handle",
-            }
-        ))
-
-    def set_value(self, domain_value, description_value, h1_team_handle):
+    def set_value(self, domain_value, description_value):
         self.initial['name'] = domain_value
         self.initial['description'] = description_value
-        self.initial['h1_team_handle'] = h1_team_handle
 
 
 class UpdateOrganizationForm(forms.ModelForm):

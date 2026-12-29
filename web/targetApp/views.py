@@ -97,7 +97,6 @@ def add_target(request, slug):
                 sanitized_targets = [target if isinstance(target, str) and validators.domain(target) else 'Invalid target' for target in bulk_targets]
                 logger.info('Adding multiple targets: %s', sanitized_targets)
                 description = request.POST.get('targetDescription', '')
-                h1_team_handle = request.POST.get('targetH1TeamHandle')
                 organization_name = request.POST.get('targetOrganization')
                 for target in bulk_targets:
                     target = target.rstrip('\n')
@@ -166,7 +165,6 @@ def add_target(request, slug):
                             domain, created = Domain.objects.get_or_create(
                                 name=domain_name,
                                 description=description,
-                                h1_team_handle=h1_team_handle,
                                 project=project,
                                 ip_address_cidr=domain_name if is_ip else None)
                             domain.insert_date = timezone.now()
@@ -305,12 +303,10 @@ def add_target(request, slug):
                         logger.warning('Invalid IP address/domain provided. Skipping.')
                         continue
                     description = request.POST.get('targetDescription', '')
-                    h1_team_handle = request.POST.get('targetH1TeamHandle')
                     if not Domain.objects.filter(name=ip).exists():
                         domain, created = Domain.objects.get_or_create(
                             name=ip,
                             description=description,
-                            h1_team_handle=h1_team_handle,
                             project=project,
                             ip_address_cidr=ip if is_ip else None)
                         domain.insert_date = timezone.now()
@@ -440,7 +436,7 @@ def update_target(request, slug, id):
                 f'Domain {domain.name} modified!')
             return http.HttpResponseRedirect(reverse('list_target', kwargs={'slug': slug}))
     else:
-        form.set_value(domain.name, domain.description, domain.h1_team_handle)
+        form.set_value(domain.name, domain.description)
     context = {
         'list_target_li': 'active',
         'target_data_active': 'active',

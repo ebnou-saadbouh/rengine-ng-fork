@@ -29,10 +29,6 @@ urlpatterns = [
         views.api_vault_delete,
         name='api_vault_delete'),
     path(
-        'hackerone_settings',
-        views.hackerone_settings,
-        name='hackerone_settings'),
-    path(
         'interesting/lookup',
         views.interesting_lookup,
         name='interesting_lookup'),
@@ -62,11 +58,6 @@ urlpatterns = [
         'report_settings',
         views.report_settings,
         name='report_settings'),
-    path(
-        'testHackerone',
-        views.test_hackerone,
-        name='testHackerone'
-    ),
     path(
         'tool_arsenal',
         views.tool_arsenal_section,

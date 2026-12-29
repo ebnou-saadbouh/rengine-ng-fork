@@ -7,7 +7,6 @@ from reNgine.tasks.http import http_crawl, pre_crawl, intermediate_crawl, post_c
 from reNgine.tasks.llm import llm_vulnerability_report
 from reNgine.tasks.notification import (
     send_file_to_discord,
-    send_hackerone_report,
     send_notif,
     send_scan_notif,
     send_task_notif,
@@ -88,7 +87,6 @@ __all__ = [
     's3scanner',
     'screenshot',
     'send_file_to_discord',
-    'send_hackerone_report',
     'send_notif',
     'send_scan_notif', 
     'send_task_notif',

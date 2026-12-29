@@ -95,6 +95,7 @@ class Proxy(models.Model):
     proxies = models.TextField(blank=True, null=True)
 
 
+# ASM fork: no longer used. The table stays so that existing data is not lost.
 class Hackerone(models.Model):
     id = models.AutoField(primary_key=True)
     username = models.CharField(max_length=100, null=True, blank=True)

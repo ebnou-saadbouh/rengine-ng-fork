@@ -47,11 +47,6 @@
             </a>
           </li>
           <!-- === end ASM fork === -->
-          <li class="nav-item dropdown {{recon_note_active}}">
-            <a class="nav-link arrow-none" href="{% url 'list_note' current_project.slug %}">
-              <i class="fe-check-square me-1"></i> To-do
-            </a>
-          </li>
           <li class="nav-item dropdown {{organization_active}}">
             <a class="nav-link arrow-none" href="{% url 'list_organization' current_project.slug %}">
               <i class="fe-briefcase me-1"></i> Organization
@@ -101,7 +96,6 @@
               <a href="{% url 'rengine_settings' %}" class="dropdown-item">reNgine-ng Settings</a>
               {% endif %}
               {% if user|can:'modify_scan_configurations' %}
-              <a href="{% url 'hackerone_settings' %}" class="dropdown-item">Hackerone Settings</a>
               <a href="{% url 'notification_settings' %}" class="dropdown-item">Notification Settings</a>
               {% endif %}
             </div>

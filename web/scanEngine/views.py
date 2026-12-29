@@ -2,7 +2,6 @@ import glob
 import json
 import os
 import re
-import requests
 import shutil
 
 from django import http
@@ -13,8 +12,8 @@ from rolepermissions.decorators import has_permission_decorator
 from reNgine.utilities.notification import send_discord_message, send_slack_message, send_lark_message, send_telegram_message
 from reNgine.tasks import run_command, run_gf_list
 
-from scanEngine.forms import AddEngineForm, UpdateEngineForm, AddWordlistForm, ExternalToolForm, InterestingLookupForm, NotificationForm, ProxyForm, HackeroneForm, ReportForm
-from scanEngine.models import EngineType, Wordlist, InstalledExternalTool, InterestingLookupModel, Notification, Hackerone, Proxy, VulnerabilityReportSetting
+from scanEngine.forms import AddEngineForm, UpdateEngineForm, AddWordlistForm, ExternalToolForm, InterestingLookupForm, NotificationForm, ProxyForm, ReportForm
+from scanEngine.models import EngineType, Wordlist, InstalledExternalTool, InterestingLookupModel, Notification, Proxy, VulnerabilityReportSetting
 from dashboard.models import OpenAiAPIKey, NetlasAPIKey
 from api.views import LLMModelsManager
 from reNgine.definitions import PERM_MODIFY_SCAN_CONFIGURATIONS, PERM_MODIFY_SCAN_REPORT, PERM_MODIFY_WORDLISTS, PERM_MODIFY_INTERESTING_LOOKUP, PERM_MODIFY_SYSTEM_CONFIGURATIONS, FOUR_OH_FOUR_URL
@@ -394,38 +393,6 @@ def proxy_settings(request):
         'settings_ul_show': 'show'
     }
     return render(request, 'scanEngine/settings/proxy.html', context)
-
-@has_permission_decorator(PERM_MODIFY_SYSTEM_CONFIGURATIONS, redirect_url=FOUR_OH_FOUR_URL)
-def test_hackerone(request):
-    if request.method == "POST":
-        body = json.loads(request.body)
-        response = requests.get(
-            'https://api.hackerone.com/v1/hackers/payments/balance',
-            auth=(body['username'], body['api_key']),
-            headers={'Accept': 'application/json'}
-        )
-        return http.JsonResponse({"status": response.status_code})
-    return http.JsonResponse({"status": 401})
-
-@has_permission_decorator(PERM_MODIFY_SCAN_CONFIGURATIONS, redirect_url=FOUR_OH_FOUR_URL)
-def hackerone_settings(request):
-    hackerone = Hackerone.objects.first()
-    form = HackeroneForm(instance=hackerone)
-
-    if request.method == "POST":
-        form = HackeroneForm(request.POST, instance=hackerone)
-        if form.is_valid():
-            form.save()
-            messages.info(request, 'Hackerone Settings updated.')
-            return http.HttpResponseRedirect(reverse('hackerone_settings'))
-
-    context = {
-        'form': form,
-        'settings_nav_active': 'active',
-        'hackerone_settings_li': 'active',
-        'settings_ul_show': 'show'
-    }
-    return render(request, 'scanEngine/settings/hackerone.html', context)
 
 @has_permission_decorator(PERM_MODIFY_SCAN_REPORT, redirect_url=FOUR_OH_FOUR_URL)
 def report_settings(request):

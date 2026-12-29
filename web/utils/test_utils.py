@@ -11,10 +11,8 @@ from django.template.loader import get_template
 from django.template import Template
 
 from dashboard.models import Project, SearchHistory
-from recon_note.models import TodoNote
 from scanEngine.models import (
     EngineType,
-    Hackerone,
     InstalledExternalTool,
     InterestingLookupModel,
     Proxy,
@@ -105,7 +103,6 @@ class TestDataGenerator:
         self.create_directory_file()
         self.create_interesting_lookup_model()
         self.create_search_history()
-        self.create_todo_note()
         self.create_organization()
         self.create_employee()
         self.create_email()
@@ -125,7 +122,6 @@ class TestDataGenerator:
         self.create_installed_external_tool()
         self.create_wordlist()
         self.create_proxy()
-        self.create_hackerone()
         self.create_report_setting()
         self.create_external_tool()
 
@@ -266,17 +262,6 @@ class TestDataGenerator:
             github_clone_path="/home/rengine/tools/.github/OneForAll"
         )
         return self.installed_external_tool
-
-    def create_todo_note(self):
-        """Create and return a test todo note."""
-        self.todo_note = TodoNote.objects.create(
-            title="Test Note",
-            description="Test Description",
-            project=self.project,
-            subdomain=self.subdomain,
-            scan_history=self.scan_history,
-        )
-        return self.todo_note
 
     def create_search_history(self):
         """Create and return a test search history."""
@@ -479,13 +464,6 @@ class TestDataGenerator:
         """
         self.proxy = Proxy.objects.create(use_proxy=True, proxies='127.0.0.1')
         return self.proxy
-
-    def create_hackerone(self):
-        """
-        Create a test hackerone.
-        """
-        self.hackerone = Hackerone.objects.create(username='test', api_key='testkey')
-        return self.hackerone
 
     def create_report_setting(self):
         """

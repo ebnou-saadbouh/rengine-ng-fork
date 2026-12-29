@@ -26,7 +26,6 @@ class TestAddTarget(BaseTestCase):
         api_url = reverse("api:addTarget")
         data = {
             "domain_name": "example.com",
-            "h1_team_handle": "team_handle",
             "description": "Test description",
             "organization": "Test Org",
             "slug": self.data_generator.project.slug,

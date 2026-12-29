@@ -1,5 +1,4 @@
 import os
-import requests
 from celery.utils.log import get_task_logger
 
 from reNgine.celery import app
@@ -8,9 +7,9 @@ from reNgine.utilities.notification import (
     send_telegram_message, enrich_notification, get_scan_url, get_scan_title,
     get_scan_fields, get_task_title
 )
-from reNgine.definitions import NUCLEI_SEVERITY_MAP, STATUS_TO_SEVERITIES
-from scanEngine.models import EngineType, Notification, Hackerone
-from startScan.models import ScanActivity, ScanHistory, SubScan, Vulnerability
+from reNgine.definitions import STATUS_TO_SEVERITIES
+from scanEngine.models import EngineType, Notification
+from startScan.models import ScanActivity, ScanHistory, SubScan
 from discord_webhook import DiscordWebhook
 
 logger = get_task_logger(__name__)
@@ -189,68 +188,3 @@ def send_file_to_discord(file_path, title=None):
         head, tail = os.path.split(file_path)
         webhook.add_file(file=f.read(), filename=tail)
     webhook.execute()
-
-
-@app.task(name='send_hackerone_report', bind=False, queue='send_notif_queue')
-def send_hackerone_report(vulnerability_id):
-    """Send HackerOne vulnerability report.
-
-    Args:
-        vulnerability_id (int): Vulnerability id.
-
-    Returns:
-        int: HTTP response status code.
-    """
-    vulnerability = Vulnerability.objects.get(id=vulnerability_id)
-    severities = {v: k for k,v in NUCLEI_SEVERITY_MAP.items()}
-    # can only send vulnerability report if team_handle exists
-    if len(vulnerability.target_domain.h1_team_handle) !=0:
-        hackerone_query = Hackerone.objects.all()
-        if hackerone_query.exists():
-            hackerone = Hackerone.objects.first()
-            severity_value = severities[vulnerability.severity]
-            tpl = hackerone.report_template
-
-            # Replace syntax of report template with actual content
-            tpl = tpl.replace('{vulnerability_name}', vulnerability.name)
-            tpl = tpl.replace('{vulnerable_url}', vulnerability.http_url)
-            tpl = tpl.replace('{vulnerability_severity}', severity_value)
-            tpl = tpl.replace('{vulnerability_description}', vulnerability.description or '')
-            tpl = tpl.replace('{vulnerability_extracted_results}', vulnerability.extracted_results or '')
-            tpl = tpl.replace('{vulnerability_reference}', vulnerability.reference or '')
-
-            data = {
-              "data": {
-                "type": "report",
-                "attributes": {
-                  "team_handle": vulnerability.target_domain.h1_team_handle,
-                  "title": f'{vulnerability.name} found in {vulnerability.http_url}',
-                  "vulnerability_information": tpl,
-                  "severity_rating": severity_value,
-                  "impact": "More information about the impact and vulnerability can be found here: \n" + vulnerability.reference if vulnerability.reference else "NA",
-                }
-              }
-            }
-
-            headers = {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-
-            r = requests.post(
-              'https://api.hackerone.com/v1/hackers/reports',
-              auth=(hackerone.username, hackerone.api_key),
-              json=data,
-              headers=headers
-            )
-            response = r.json()
-            status_code = r.status_code
-            if status_code == 201:
-                vulnerability.hackerone_report_id = response['data']["id"]
-                vulnerability.open_status = False
-                vulnerability.save()
-            return status_code
-
-    else:
-        logger.error('No team handle found.')
-        return 111 
