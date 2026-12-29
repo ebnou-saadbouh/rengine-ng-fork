@@ -5,6 +5,7 @@ import time
 
 from celery.utils.log import get_task_logger
 
+from reNgine.asm import tool_failures
 from reNgine.asm.stop import is_command_stopped, killed_with_scan
 from reNgine.celery import app
 from reNgine.utilities.command import (
@@ -44,7 +45,8 @@ def run_command(cmd, cwd=None, shell=False, history_file=None, scan_id=None, act
     command = prepare_command(cmd, shell)
     logger.debug(f"Prepared run command: {command}")
     
-    process = execute_command(command, shell, cwd)
+    with tool_failures.starting(cmd):  # ASM fork
+        process = execute_command(command, shell, cwd)
     with killed_with_scan(process, scan_id) as killed:
         output, error_output = process.communicate()
     if killed.is_set():
@@ -75,6 +77,7 @@ def run_command(cmd, cwd=None, shell=False, history_file=None, scan_id=None, act
         if error_output:
             error_msg += f"\nError output:\n{error_output}"
         logger.error(error_msg)
+        tool_failures.note(cmd, return_code, error_output, output)  # ASM fork
         
     command_obj.output = final_output or None
     command_obj.error_output = error_output or None
@@ -117,17 +120,18 @@ def stream_command(cmd, cwd=None, shell=False, history_file=None, encoding='utf-
     logger.debug(f"Prepared stream command: {command}")
 
     # Execute command with line buffering for better streaming
-    process = subprocess.Popen(
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        shell=shell,
-        cwd=cwd,
-        bufsize=1,  # Line buffered
-        universal_newlines=True,
-        encoding=encoding,
-        start_new_session=True,  # ASM fork: to kill the tool with what it started
-    )
+    with tool_failures.starting(cmd):  # ASM fork
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            shell=shell,
+            cwd=cwd,
+            bufsize=1,  # Line buffered
+            universal_newlines=True,
+            encoding=encoding,
+            start_new_session=True,  # ASM fork: to kill the tool with what it started
+        )
     with killed_with_scan(process, scan_id) as killed:
         yield from _stream_output(process, trunc_char, command_obj, killed, cmd, history_file)
 
@@ -213,6 +217,7 @@ def _stream_output(process, trunc_char, command_obj, killed, cmd, history_file):
         if full_error:
             error_msg += f"\nError output:\n{full_error}"
         logger.error(error_msg)
+        tool_failures.note(cmd, return_code, full_error, full_output)  # ASM fork
     else:
         logger.info(f"Command completed successfully with exit code {return_code}")
 

@@ -35,11 +35,17 @@ def report(ctx=None, description=None):
     if not scan:
         logger.error(f'ScanHistory with ID {scan_id} not found')
         return
+    if subscan_id and not subscan:  # ASM fork: deleted meanwhile, its end is not the end of the scan
+        logger.warning(f'SubScan with ID {subscan_id} not found')
+        return
 
     # Get failed tasks
     tasks = ScanActivity.objects.filter(scan_of=scan).all()
     if subscan:
         tasks = tasks.filter(celery_id__in=subscan.celery_ids)
+    else:  # ASM fork: a test of one address started meanwhile has its own result
+        tasks = tasks.exclude(celery_id__in=[i for ids in SubScan.objects.filter(
+            scan_history=scan).values_list('celery_ids', flat=True) for i in ids or []])
     failed_tasks = tasks.filter(status=FAILED_TASK)
 
     # Get task status - since report is a callback, all tasks are completed
@@ -62,23 +68,25 @@ def report(ctx=None, description=None):
         logger.info(f'Scan {scan_id}: Completed successfully')
 
     # Update scan / subscan status
+    # === ASM fork: a test of one address does not change the dates of the scan it
+    # belongs to. The reason of a failure is shown next to the state. ===
+    done = subscan or scan
+    done.stop_scan_date = timezone.now()
+    done.error_message = failed_tasks.order_by('time').values_list(
+        'error_message', flat=True).first() if status == FAILED_TASK else None
     if subscan:
-        subscan.stop_scan_date = timezone.now()
         subscan.status = status
-        subscan.save()
     else:
         scan.scan_status = status
-    
-    # Always set stop_scan_date since workflow is completed
-    scan.stop_scan_date = timezone.now()
-    scan.save()
+    done.save(update_fields=['stop_scan_date', 'error_message', 'status' if subscan else 'scan_status'])
 
     # === ASM fork: enrichment + scan-to-scan diff ===
-    # On a successful FULL scan (not a subscan): first enrich the scan's
-    # vulnerabilities (EPSS/KEV/priority), then compare with the previous
-    # successful scan of the same domain. Enrichment runs before the diff so the
-    # diff carries priority info. Each step fails soft: never breaks the report.
-    if not subscan and status == SUCCESS_TASK:
+    # First enrich the scan's vulnerabilities (EPSS/KEV/priority), then compare with
+    # the previous successful scan of the same domain. Enrichment runs before the diff
+    # so the diff carries priority info. Each step fails soft: never breaks the report.
+    # A stopped scan writes nothing. A scan during which a tool crashed, and a test of
+    # one address, only add what they found: they prove nothing about the rest.
+    if status != ABORTED_TASK:
         try:
             from reNgine.asm.enrichment import enrich_scan
             enrich_scan(scan_id)
@@ -86,9 +94,10 @@ def report(ctx=None, description=None):
             logger.error(f'ASM enrichment failed for scan {scan_id}: {e}')
         try:
             from reNgine.asm.lifecycle import update_lifecycle
-            update_lifecycle(scan_id)
+            update_lifecycle(scan_id, subscan_id if subscan else None)
         except Exception as e:
             logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
+    if not subscan and status == SUCCESS_TASK:
         try:
             # What this scan did not report is checked again before anything is
             # said about it: silence alone never closes a finding.
@@ -96,6 +105,7 @@ def report(ctx=None, description=None):
             recheck_after_scan(scan_id, skip_hosts=ctx.get('out_of_scope_subdomains'))
         except Exception as e:
             logger.error(f'ASM recheck failed for scan {scan_id}: {e}')
+    if not subscan and status != ABORTED_TASK:
         try:
             from reNgine.asm.diff import build_diff
             diff = build_diff(scan_id)

@@ -14,7 +14,8 @@ from easm.tests.base import EasmCase
 from reNgine.definitions import ABORTED_TASK, RUNNING_TASK
 from scanEngine.models import EngineType, InterestingLookupModel, Notification, Proxy
 from startScan.models import (
-    EndPoint, ScanHistory, ScopePolicy, ScopeRule, SubScan, Subdomain, Vulnerability, VulnerabilityLifecycle)
+    EndPoint, IpAddress, ScanHistory, ScopePolicy, ScopeRule, SubScan, Subdomain, Vulnerability, VulnerabilityEvent,
+    VulnerabilityLifecycle)
 from startScan.tests.test_access_control import MARK, User
 from targetApp.models import Domain, Organization
 
@@ -76,6 +77,55 @@ class FindingTests(EasmCase):
         # An exploited flaw always stays in the list, whatever its severity.
         VulnerabilityLifecycle.objects.filter(pk=self.row().pk).update(severity=0, priority_tier=1)
         self.assertEqual((data.todo(self.a['project']).count(), data.info(self.a['project']).count()), (1, 0))
+
+
+class NameAndIpTests(EasmCase):
+    """The same flaw, seen by the name of the site and by its IP."""
+    IP = '192.0.2.10'
+
+    def setUp(self):
+        super().setUp()
+        self.name, sub = self.a['lifecycle'], self.a['sub']
+        sub.ip_addresses.add(IpAddress.objects.create(address=self.IP))
+        self.name.vuln_key = f't|{sub.name}|443'
+        self.name.save()
+        self.ip = VulnerabilityLifecycle.objects.get(pk=self.name.pk)
+        self.ip.pk, self.ip.vuln_key, self.ip.subdomain_name = None, f't|{self.IP}|443', self.IP
+        self.ip.save()
+        VulnerabilityEvent.objects.create(lifecycle=self.ip, kind='seen', scan=self.a['scan'],
+                                          occurred_at=timezone.now() - timedelta(days=1))
+
+    def rows(self):
+        return VulnerabilityLifecycle.objects.filter(pk__in=(self.name.pk, self.ip.pk))
+
+    def ids(self, query=''):
+        return {lc.pk for lc in self.c.get(self.url('findings') + query).context['page']}
+
+    def test_one_line(self):
+        self.assertEqual((data.todo(self.a['project']).count(), self.ids()), (1, {self.name.pk}))
+        self.assertContains(self.c.get(self.url('findings')), self.IP)
+        self.assertEqual(self.ids(f'?q={self.IP}'), {self.ip.pk}, 'found by its address')
+        self.assertEqual(self.ids(f'?q={self.name.name}'), {self.name.pk})
+        self.assertContains(self.c.get(self.url('finding', self.name.pk)), self.IP)
+        self.assertContains(self.c.get(self.url('finding', self.ip.pk)), 'regroupée')
+        lines = self.c.get(self.url('findings_export')).content.decode().strip().splitlines()
+        self.assertEqual((len(lines), self.IP in lines[1]), (2, True))
+        self.assertEqual(data.weekly(self.a['project'])[-1]['other'] + data.weekly(self.a['project'])[-1]['urgent'], 1)
+
+    def test_what_is_done_on_the_line_is_done_on_both(self):
+        with self.tasks() as sent:
+            self.post('finding_recheck', self.name.pk)
+        self.assertEqual({args[0] for _n, args, _k in sent}, {self.name.pk, self.ip.pk})
+        self.post('findings', id=[self.name.pk], disposition='not_ours', reason='sold')
+        self.assertEqual(set(self.rows().values_list('disposition', flat=True)), {'not_ours'})
+        self.post('finding', self.ip.pk, disposition='remediate')
+        self.assertEqual(set(self.rows().values_list('disposition', flat=True)), {'not_ours', 'remediate'})
+        self.assertEqual(self.ids(), {self.ip.pk}, 'decided apart: shown apart')
+
+    def test_confirmation(self):
+        self.rows().update(recheck_data={'source': 'dalfox'})
+        self.post('finding_confirm', self.name.pk, note='patched')
+        self.assertEqual(set(self.rows().values_list('status', flat=True)), {'fixed'})
 
 
 class AssetTests(EasmCase):

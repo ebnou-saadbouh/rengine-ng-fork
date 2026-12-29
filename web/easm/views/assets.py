@@ -213,13 +213,13 @@ def asset(request, project, host_id):
                 found.setdefault(f.url, f)
         if found:
             break
-    lcs = data.findings(project).filter(subdomain_name=host.name, domain=host.target_domain).exclude(status='fixed').order_by('priority_tier', '-severity')
+    lcs = data.every(project).filter(subdomain_name=host.name, domain=host.target_domain).exclude(status='fixed').order_by('priority_tier', '-severity')
     return show(request, 'asset.html', {
         'h': host, 'ports': data.ports_of(host), 'ips': ips, 'states': STATE_CHOICES, 'label': dict(STATE_CHOICES)[host.review],
         'note': AssetNote.objects.filter(project=project, name=host.name).first(),
         'findings': [x for x in lcs if not (x.severity == 0 and (x.priority_tier or 3) >= 3)],
         'infos': [x for x in lcs if x.severity == 0 and (x.priority_tier or 3) >= 3],
-        'fixed': data.findings(project).filter(subdomain_name=host.name, domain=host.target_domain, status='fixed').count(),
+        'fixed': data.every(project).filter(subdomain_name=host.name, domain=host.target_domain, status='fixed').count(),
         'shot': pages.exclude(screenshot_path=None).exclude(screenshot_path='').order_by('-id').first(),
         'pages': pages.values('http_url').distinct().count(), 'files': sorted(found.values(), key=lambda f: (f.http_status, f.url or ''))[:60],
         'past': _past(host)[:30], 'tests': tests[:8], 'test_names': data.TEST,

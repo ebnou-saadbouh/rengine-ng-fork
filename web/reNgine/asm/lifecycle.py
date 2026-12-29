@@ -11,7 +11,8 @@ What each observation is allowed to say:
   - Seen by a scan or by a recheck: the finding is there (new / open /
     reappeared). True whatever the engine.
   - Not reported by a scan: proves nothing (other engine, service down, one-off
-    miss). It never closes a finding, it only triggers a recheck.
+    miss). It never closes a finding, it only triggers a recheck. It is not even
+    written when a tool crashed during the scan, or for a test of one address.
   - Recheck, the service answered and the same test finds nothing: fixed.
   - Recheck, nothing answers any more, several times over at least a day: no
     longer exposed. Before that, or if the recheck could not run: unchanged.
@@ -153,11 +154,11 @@ def compute_state(events):
         CHECK_ABSENT, CHECK_BLOCKED, CHECK_INCONCLUSIVE, CHECK_PRESENT, CHECK_UNREACHABLE,
         DISPOSITION_REMEDIATE,
         EVENT_CHECK, EVENT_CONFIRMED, EVENT_DECISION, EVENT_DECISION_EXPIRED, EVENT_IMPORTED,
-        EVENT_NOT_SEEN, EVENT_SEEN,
+        EVENT_NOT_SEEN, EVENT_SEEN, EVENT_SEEN_ALONE,
         VULN_STATUS_ACTIVE, VULN_STATUS_FIXED, VULN_STATUS_NEW,
         VULN_STATUS_NOT_EXPOSED, VULN_STATUS_OPEN, VULN_STATUS_REAPPEARED,
     )
-    s = State()
+    s, seen = State(), (EVENT_SEEN, EVENT_SEEN_ALONE)
 
     def move(event, status):
         if status != s.status:
@@ -179,7 +180,7 @@ def compute_state(events):
             if last and (s.last_seen is None or last > s.last_seen):
                 s.last_seen, s.last_seen_scan_id = last, details.get('last_seen_scan')
 
-        elif e.kind == EVENT_SEEN or (e.kind == EVENT_CHECK and e.result == CHECK_PRESENT):
+        elif e.kind in seen or (e.kind == EVENT_CHECK and e.result == CHECK_PRESENT):
             if s.status is None:
                 move(e, VULN_STATUS_NEW)
             elif s.status in (VULN_STATUS_FIXED, VULN_STATUS_NOT_EXPOSED):
@@ -189,7 +190,7 @@ def compute_state(events):
             if s.first_seen is None or e.occurred_at < s.first_seen:
                 s.first_seen, s.first_seen_scan_id = e.occurred_at, e.scan_id
             s.last_seen = e.occurred_at
-            if e.kind == EVENT_SEEN:
+            if e.kind in seen:
                 s.last_seen_scan_id = e.scan_id
             s.times_seen += 1
             s.missing, s.unreachable, s.fix_verified = 0, [], False
@@ -237,7 +238,7 @@ def compute_state(events):
 
         if e.kind == EVENT_CHECK:
             s.last_checked, s.last_result = e.occurred_at, e.result
-        if e.kind == EVENT_SEEN or (e.kind == EVENT_CHECK and details.get('answered')):
+        if e.kind in seen or (e.kind == EVENT_CHECK and details.get('answered')):
             s.answered_at, s.silent_since = e.occurred_at, None
         elif e.kind == EVENT_CHECK and details.get('silent') and s.silent_since is None:
             s.silent_since = e.occurred_at
@@ -301,15 +302,21 @@ def _summarize(lc):
     return s
 
 
-def update_lifecycle(scan_history_id):
+def update_lifecycle(scan_history_id, subscan_id=None):
     """Write what one scan saw, and did not see, into the register.
+
+    With `subscan_id`: what this test of one address saw. It says nothing about the
+    rest of the target, and neither does a scan during which a tool crashed: only what
+    was found is written then, never what was not.
 
     Returns {new, reappeared: [vuln_key], seen, missed: int, scan_history_id}.
     Can be called again for the same scan, or for an old one. Fail-soft: never raises.
     """
+    from django.db.models import F
+    from reNgine.definitions import SUCCESS_TASK
     from startScan.models import (
-        ScanHistory, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle,
-        EVENT_NOT_SEEN, EVENT_SEEN,
+        ScanHistory, SubScan, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle,
+        EVENT_NOT_SEEN, EVENT_SEEN, EVENT_SEEN_ALONE,
         VULN_STATUS_ACTIVE, VULN_STATUS_NEW, VULN_STATUS_REAPPEARED,
     )
     summary = {'new': [], 'reappeared': [], 'seen': 0, 'missed': 0,
@@ -319,24 +326,42 @@ def update_lifecycle(scan_history_id):
         if scan is None:
             logger.error('ASM lifecycle: scan %s not found', scan_history_id)
             return summary
-        details = {'engine_id': scan.scan_type_id,
-                   'engine': scan.scan_type.engine_name if scan.scan_type else None}
+        subscan = None
+        if subscan_id is not None:
+            subscan = SubScan.objects.select_related('engine').get(pk=subscan_id, scan_history=scan)
+        engine = subscan.engine if subscan else scan.scan_type
+        details = {'engine_id': engine.id if engine else None, 'engine': engine.engine_name if engine else None}
+        found_here = Vulnerability.objects.filter(scan_history=scan)
+        if subscan:
+            kind = EVENT_SEEN_ALONE
+            details['subscan_id'] = subscan.id
+            found_here = found_here.filter(vuln_subscan_ids=subscan)
+        else:
+            kind = EVENT_SEEN
+            # What a test of one address found later is stored with this scan, which did not see it.
+            found_here = found_here.exclude(pk__in=Vulnerability.objects.filter(
+                scan_history=scan, vuln_subscan_ids__start_scan_date__lte=F('discovered_date')).values('pk'))
 
         with _one_writer(scan.domain_id):
             expire_due_decisions(domain_id=scan.domain_id)
             found = {}
-            for v in (Vulnerability.objects.filter(scan_history=scan)
-                      .select_related('subdomain', 'target_domain').order_by('id')):
+            for v in found_here.select_related('subdomain', 'target_domain').order_by('id'):
                 found.setdefault(vuln_key(v), []).append(v)
             rows = {lc.vuln_key: lc
                     for lc in VulnerabilityLifecycle.objects.filter(domain_id=scan.domain_id)}
 
+            # The database refuses a scan twice, not a test of one address.
+            already = set(VulnerabilityEvent.objects.filter(
+                scan=scan, kind=EVENT_SEEN_ALONE, details__subscan_id=subscan.id)
+                .values_list('lifecycle', flat=True)) if subscan else set()
             events, touched = [], []
             for key, vulns in found.items():
                 # Several raw findings can share a key: keep the most urgent one.
                 v = min(vulns, key=lambda v: v.priority_tier or 99)
                 seen_at = max((x.discovered_date for x in vulns if x.discovered_date),
                               default=scan.start_scan_date)
+                if subscan:  # it may have found again what the scan had already recorded
+                    seen_at = max(seen_at, subscan.start_scan_date)
                 lc = rows.get(key)
                 # An old scan processed late must not overwrite a more recent description.
                 latest = lc is None or lc.last_seen_date is None or seen_at >= lc.last_seen_date
@@ -346,12 +371,14 @@ def update_lifecycle(scan_history_id):
                 if latest:
                     _describe(lc, key, v, vulns)
                 lc.save()
-                events.append(VulnerabilityEvent(
-                    lifecycle=lc, kind=EVENT_SEEN, occurred_at=seen_at, scan=scan, details=details))
+                if lc.pk not in already:
+                    events.append(VulnerabilityEvent(
+                        lifecycle=lc, kind=kind, occurred_at=seen_at, scan=scan, details=details))
                 touched.append(lc)
             summary['seen'] = len(touched)
 
-            for lc in rows.values():
+            complete = subscan is None and scan.scan_status == SUCCESS_TASK
+            for lc in rows.values() if complete else ():
                 if (lc.vuln_key not in found and lc.status in VULN_STATUS_ACTIVE
                         and lc.first_seen_date < scan.start_scan_date):
                     events.append(VulnerabilityEvent(
@@ -364,13 +391,15 @@ def update_lifecycle(scan_history_id):
             VulnerabilityEvent.objects.bulk_create(events, ignore_conflicts=True)
             for lc in touched:
                 for event, status in _summarize(lc).transitions:
-                    if event.scan_id == scan.id and status == VULN_STATUS_NEW:
+                    if event.scan_id != scan.id or (event.details or {}).get('subscan_id') != subscan_id:
+                        continue
+                    if status == VULN_STATUS_NEW:
                         summary['new'].append(lc.vuln_key)
-                    elif event.scan_id == scan.id and status == VULN_STATUS_REAPPEARED:
+                    elif status == VULN_STATUS_REAPPEARED:
                         summary['reappeared'].append(lc.vuln_key)
 
-        logger.info('ASM lifecycle scan %s: %d seen (%d new, %d reappeared), %d not reported',
-                    scan_history_id, summary['seen'], len(summary['new']),
+        logger.info('ASM lifecycle scan %s%s: %d seen (%d new, %d reappeared), %d not reported',
+                    scan_history_id, f' (test of one address {subscan_id})' if subscan else '', summary['seen'], len(summary['new']),
                     len(summary['reappeared']), summary['missed'])
     except Exception as e:
         logger.exception('ASM lifecycle failed for scan %s: %s', scan_history_id, e)
@@ -490,14 +519,19 @@ def expire_due_decisions(**row_filter):
 
 
 def rebuild_for_domain(domain_id):
-    """Replay a target's successful scans into its register, for instance after a
-    failed update. Nothing is deleted: decisions, rechecks and dates are kept."""
-    from startScan.models import ScanHistory
-    from reNgine.definitions import SUCCESS_TASK
+    """Replay a target's finished scans and tests of one address into its register, for
+    instance after a failed update. Nothing is deleted: decisions, rechecks and dates
+    are kept. Stopped scans are left out."""
+    from startScan.models import ScanHistory, SubScan
+    from reNgine.definitions import FAILED_TASK, SUCCESS_TASK
+    ended = (SUCCESS_TASK, FAILED_TASK)
+    runs = [(start, pk, None) for start, pk in ScanHistory.objects.filter(
+        domain_id=domain_id, scan_status__in=ended).values_list('start_scan_date', 'id')]
+    runs += SubScan.objects.filter(scan_history__domain_id=domain_id, status__in=ended).values_list(
+        'start_scan_date', 'scan_history_id', 'id')
     last, n = None, 0
-    for scan_id in (ScanHistory.objects.filter(domain_id=domain_id, scan_status=SUCCESS_TASK)
-                    .order_by('start_scan_date').values_list('id', flat=True)):
-        last, n = update_lifecycle(scan_id), n + 1
+    for _start, scan_id, subscan_id in sorted(runs, key=lambda run: run[0]):
+        last, n = update_lifecycle(scan_id, subscan_id), n + 1
     logger.info('ASM lifecycle: %d scans replayed for domain %s', n, domain_id)
     return {'scans_replayed': n, 'last': last, 'domain_id': domain_id}
 
@@ -514,7 +548,7 @@ def changes_for_scan(scan_id):
     reappeared findings on which a person has already decided are left out: they
     must not raise an alert. Fail-soft: empty lists on error."""
     from startScan.models import (
-        DISPOSITION_REMEDIATE, VULN_STATUS_FIXED, VULN_STATUS_NEW, VULN_STATUS_NOT_EXPOSED,
+        DISPOSITION_REMEDIATE, EVENT_SEEN_ALONE, VULN_STATUS_FIXED, VULN_STATUS_NEW, VULN_STATUS_NOT_EXPOSED,
         VULN_STATUS_REAPPEARED, VulnerabilityEvent, VulnerabilityLifecycle)
     names = {VULN_STATUS_NEW: 'new', VULN_STATUS_REAPPEARED: 'reappeared',
              VULN_STATUS_FIXED: 'fixed', VULN_STATUS_NOT_EXPOSED: 'not_exposed'}
@@ -527,7 +561,7 @@ def changes_for_scan(scan_id):
         changed = {}
         for pk, events in journals.items():
             for event, status in compute_state(events).transitions:
-                if event.scan_id == scan_id and status in names:
+                if event.scan_id == scan_id and event.kind != EVENT_SEEN_ALONE and status in names:
                     changed[pk] = names[status]
         for lc in (VulnerabilityLifecycle.objects.filter(pk__in=changed)
                    .select_related('last_vuln').order_by('priority_tier', 'name')):
@@ -535,6 +569,9 @@ def changes_for_scan(scan_id):
             if kind in ('new', 'reappeared') and lc.disposition != DISPOSITION_REMEDIATE:
                 continue
             out[kind].append(lc)
+        # The same flaw on a name and on its IP is one change (see twins.py).
+        from reNgine.asm.twins import without_twins
+        out = {kind: without_twins(rows) for kind, rows in out.items()}
     except Exception as e:
         logger.exception('ASM lifecycle changes_for_scan(%s) failed: %s', scan_id, e)
     return out

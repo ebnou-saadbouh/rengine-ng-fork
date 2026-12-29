@@ -27,6 +27,8 @@
           <code class="ms-1">{{ lc.subdomain_name|default:"—" }}{% if lc.port %}:{{ lc.port|stringformat:"d" }}{% endif %}</code>
         </p>
         <p class="font-13 mb-3">{{ state_sentence }}</p>
+        {% if also %}<p class="font-13 mb-3">Aussi visible par l'IP {% for x in also %}<a href="{% url 'asm_vuln_detail' project.slug x.id %}"><code>{{ x.subdomain_name }}{% if x.port %}:{{ x.port|stringformat:"d" }}{% endif %}</code></a>{% if not forloop.last %}, {% endif %}{% endfor %}. Une revérification, une confirmation ou une décision vaut pour les deux.</p>{% endif %}
+        {% if under %}<p class="font-13 mb-3">Dans le registre, cette ligne est regroupée avec {% for x in under %}<a href="{% url 'asm_vuln_detail' project.slug x.id %}"><code>{{ x.subdomain_name }}</code></a>{% if not forloop.last %}, {% endif %}{% endfor %} : même faille, même serveur. Ce que vous faites ici ne vaut que pour l'IP.</p>{% endif %}
         {% if checking %}
         <button type="button" class="btn btn-sm btn-primary" disabled><span class="spinner-border spinner-border-sm me-1"></span>Vérification en cours…</button>
         <script>

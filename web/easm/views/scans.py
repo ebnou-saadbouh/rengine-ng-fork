@@ -144,7 +144,7 @@ def history(request, project):
                .select_related('subdomain', 'engine', 'scan_history').order_by('-start_scan_date')[:30])
     return show(request, 'history.html', {
         'page': page, 'total': page.paginator.count, 'domains': Domain.objects.filter(project=project).order_by('name'),
-        'states': [(k, v[0]) for k, v in data.SCAN_STATE.items()], 'singles': singles, 'tests': data.TEST,
+        'states': [(k, v[0] if k else 'Échoué ou incomplet') for k, v in data.SCAN_STATE.items()], 'singles': singles, 'tests': data.TEST,
         'state': data_state(project),
     }, 'scans')
 
@@ -160,17 +160,18 @@ def data_state(project):
 @screen()
 def scan(request, project, scan_id):
     from startScan.models import Command, Subdomain, Vulnerability
-    from startScan.models import VulnerabilityEvent
+    from reNgine.asm.twins import without_twins
     row = get_object_or_404(data.scans(project).prefetch_related('scanactivity_set'), pk=scan_id)
     _live(row)
     stages = data.steps(row)
-    activities = list(row.scanactivity_set.order_by('time'))
-    for i, stage in enumerate(stages):
-        later = [a.time for a in activities if stage['time'] and a.time > stage['time']]
-        stage['end'] = min(later) if later else row.stop_scan_date
+    activities = sorted(data.own_activities(row), key=lambda a: a.time)
+    for stage in stages:  # the time of a step is the one of its end: it began when the one before ended
+        before = [x['time'] for x in stages if x['time'] and stage['time'] and x['time'] < stage['time']]
+        stage['begin'] = max(before, default=row.start_scan_date)
     failed = [a for a in activities if a.status == 0]
     for a in failed:
-        a.label = data.STEP.get(a.name) or data.DETAIL_STEP.get(a.name) or a.title
+        a.label = data.STEP.get(a.name) or data.DETAIL_STEP.get(a.name) or data.HIDDEN_STEP.get(a.name) or a.title
+    failed = list({(a.label, a.error_message): a for a in failed}.values())  # Nuclei runs once per severity
     commands = Command.objects.filter(scan_history=row).order_by('time')
     vulns = Vulnerability.objects.filter(scan_history=row)
     subs = Subdomain.objects.filter(scan_history=row)
@@ -197,7 +198,7 @@ def scan(request, project, scan_id):
         'new_hosts': sorted(names - old)[:30] if old else [], 'pages': row.endpoint_set.count(),
         'by_severity': [(data.SEVERITY[k], n) for k, n in
                         vulns.order_by('-severity').values_list('severity').annotate(n=Count('id'))],
-        'findings': vulns.count(), 'seen': VulnerabilityEvent.objects.filter(scan=row, kind='seen').count(),
+        'findings': vulns.count(), 'seen': len(without_twins(list(data.every(project).filter(events__scan=row, events__kind='seen').distinct()))),
         'before': before, 'busy': row.scan_status in data.IN_PROGRESS, 'state': data_state(project),
         'tests': [data.TEST[t] for t in (row.tasks or []) if t in data.TEST],
         'singles': row.subscan_set.select_related('subdomain', 'engine').order_by('-start_scan_date')[:20], 'test_names': data.TEST,

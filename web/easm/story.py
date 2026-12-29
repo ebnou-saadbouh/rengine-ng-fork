@@ -71,8 +71,8 @@ def history(lc, limit=100):
         details, status = e.details or {}, became.get(e.pk)
         line = {'kind': e.kind, 'first': e.occurred_at, 'last': e.occurred_at, 'count': 1, 'css': '', 'text': '',
                 'scan_id': e.scan_id, 'who': e.author_name, 'became': data.STATUS.get(status)}
-        if e.kind in ('seen', 'not_seen'):
-            line['title'] = _('Vue par un scan') if e.kind == 'seen' else _('Non vue par un scan')
+        if e.kind in ('seen', 'seen_alone', 'not_seen'):
+            line['title'] = _({'seen': 'Vue par un scan', 'not_seen': 'Non vue par un scan'}.get(e.kind, 'Vue par un test d’une seule adresse'))
             line['text'] = _(data.engine_label(details.get('engine') or ''))
             before = lines[-1] if lines else None
             if before and before['kind'] == e.kind and not status and before['text'] == line['text']:

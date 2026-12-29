@@ -5,6 +5,7 @@
 {% if can.scan %}<a class="btn main" href="{% go "scans" %}">{% t "Lancer un scan" %}</a>{% endif %}</header>
 <nav class="tabs" aria-label="{% t "Vues" %}"><a href="{% go "today" %}" aria-current="page">{% t "À faire" %}</a><a href="{% go "charts" %}">{% t "Graphiques" %}</a></nav>
 
+{% if broken %}<p class="note warn"><strong class="b">{% t "Le dernier scan n’a pas tout testé." %}</strong> {{ broken.error_message|why }} <a href="{% go "scan" broken.id %}">{% t "Détail" %}</a></p>{% endif %}
 {% if steps and not known %}<section class="panel"><div class="ph"><h2>{% t "Mise en route" %}</h2></div><ol class="list">{% for s in steps %}<li><span class="chip {% if s.done %}ok{% else %}off{% endif %}">{% if s.done %}{% t "Fait" %}{% else %}{{ forloop.counter }}{% endif %}</span><span class="g">{% if s.done %}<span class="mut">{{ s.label|tr }}</span>{% else %}<a href="{% go s.go %}">{{ s.label|tr }}</a>{% endif %}</span></li>{% endfor %}</ol></section>{% endif %}
 
 {% if first %}<section class="panel urg" style="display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center">

@@ -56,6 +56,13 @@ STORED = (
     'Le site répond mal, impossible de conclure.',
     'Le service répond et le même test ne trouve plus la faille.',
     'Erreur interne pendant la vérification.',
+    "{x} s'est arrêté en erreur (code {x}).",
+    "{x} s'est arrêté en erreur (code {x}) : {x}",
+    "{x} n'a pas pu démarrer : {x}",
+    '{x} a été arrêté par le système, souvent par manque de mémoire.',
+    "Naabu n'a trouvé l'adresse IP d'aucun nom : aucun port testé. Le nom n'existe pas, ou les serveurs DNS publics "
+    'ne répondent pas.',
+    "Nuclei n'a lancé aucun test. Vérifiez les tests choisis dans le moteur et leur installation.",
 )
 
 
@@ -68,7 +75,8 @@ def stored(text):
     """A sentence read from the database, in the language of the reader."""
     for pattern, sentence in _stored_patterns():
         if found := pattern.fullmatch(text or ''):
-            return translate(sentence).replace('{x}', ''.join(found.groups()))
+            pieces = translate(sentence).split('{x}')
+            return ''.join(a + b for a, b in zip(pieces, [*found.groups(), '']))
     return translate(text or '')
 
 

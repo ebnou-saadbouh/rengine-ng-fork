@@ -28,7 +28,7 @@ Objectif : maintenance facile, pas de conflit avec les mises à jour reNgine.
 
 ## 2. Le pipeline automatique
 
-À chaque **scan réussi** (hook dans `web/reNgine/tasks/reporting.py`) :
+À la fin de chaque **scan** (hook dans `web/reNgine/tasks/reporting.py`) :
 
 ```
 Scan terminé
@@ -42,6 +42,31 @@ Scan terminé
 
 « Changement notable » = nouvelle(s) vuln(s), nouveau(x) port(s) ouvert(s) ou
 nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
+
+Ce qui s'écrit dépend de la fin du scan :
+
+| Fin | Ce qu'il a vu | Ce qu'il n'a pas vu | Revérification | Diff, digest, alerte |
+|---|---|---|---|---|
+| Réussi | écrit | écrit | oui | oui |
+| **Incomplet** (une étape a échoué) | écrit | **rien** | non | oui, sans « retiré » et avec la mention « Scan incomplet » |
+| Arrêté par une personne | rien | rien | non | non |
+| Test d'une seule adresse | écrit | **rien** | non | non |
+
+**Un outil qui plante** (`reNgine/asm/tool_failures.py`) : il n'affiche rien, exactement comme
+un outil qui ne trouve rien. Le code de fin de chaque outil est donc lu, et l'étape passe en
+échec avec la raison, par exemple « Nuclei s'est arrêté en erreur (code 1) : … ». Ce qu'il avait
+déjà trouvé est gardé. Cela vaut aussi pour les étapes internes, jamais affichées quand tout va
+bien (visite des sites, Nmap). Fins normales, non signalées : un site éteint, un port fermé, un
+nom qui n'existe plus, une gravité sans aucun test Nuclei.
+
+Naabu cherche l'adresse IP des noms avec des **serveurs DNS publics**, pas ceux de la machine. S'il
+n'en trouve aucune, il ne teste aucun port. C'est signalé pour un test d'une seule adresse, ou si
+un site du scan répond ; sinon, c'est que ces noms n'existent plus.
+
+Limites : Dalfox finit avec le code 0 même en cas d'erreur. Pour lui, S3Scanner, Nmap, WAFW00F,
+EyeWitness et la recherche de sous-domaines, seul un programme absent ou tué est signalé. Les outils
+qui cherchent des pages (katana, gospider, gau…) ne le sont pas : une panne donne moins de
+découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles dans le journal du scan.
 
 ---
 
@@ -115,6 +140,13 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 ### 3.8 Cycle de vie des vulnérabilités (le « cahier »)
 - **Une ligne par vulnérabilité** : test (`template_id`) + hôte + **port**. Modèle
   `VulnerabilityLifecycle`, logique dans `reNgine/asm/lifecycle.py`.
+- **Nom et IP** (`reNgine/asm/twins.py`) : le scanner teste exprès un site par son nom et par
+  son IP. Même test, même port, même cible, et un nom qui mène à cette IP : c'est une seule
+  faille. Les écrans, les compteurs, l'export et les alertes montrent une ligne, sous le nom,
+  avec « aussi par l'IP ». Une décision, une confirmation ou une revérification vaut pour les
+  deux. Rien n'est fusionné dans la base : si la faille est corrigée derrière le nom mais encore
+  visible par l'IP, la ligne de l'IP revient seule dans la liste. Elle reste aussi à part si sa
+  priorité est plus urgente ou si sa décision est différente.
 - **Un journal** (`VulnerabilityEvent`) garde tout ce qui s'est passé : détections,
   absences, revérifications, décisions. La ligne n'est qu'un résumé recalculé depuis
   ce journal. On n'écrit donc jamais l'état ou la décision à la main.
@@ -123,7 +155,7 @@ nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
 
 | État | Ce qui le prouve |
 |---|---|
-| Nouvelle / Ouverte | la faille a été vue |
+| Nouvelle / Ouverte | la faille a été vue, par un scan ou par un test d'une seule adresse |
 | Corrigée | le **même test** a été refait, le service a répondu, la faille n'y est plus |
 | Plus exposée | plus rien ne répond : 3 contrôles de suite sur au moins 24 h (`GONE_MIN_CHECKS`, `GONE_MIN_SPAN`) |
 | Réapparue | elle était corrigée ou plus exposée, elle est revue |
@@ -174,7 +206,8 @@ Relire l'historique d'une cible (n'efface rien) :
 `from reNgine.asm.lifecycle import rebuild_for_domain; rebuild_for_domain(domain_id)`.
 
 Tests : `manage.py test startScan.tests.test_asm_register
-startScan.tests.test_asm_recheck startScan.tests.test_asm_stop startScan.tests.test_asm_ui_authz`, à lancer dans le
+startScan.tests.test_asm_recheck startScan.tests.test_asm_stop startScan.tests.test_asm_incomplete
+startScan.tests.test_asm_ui_authz`, à lancer dans le
 conteneur **celery**, où Nuclei est installé (ailleurs, ses tests sont ignorés).
 
 ### 3.9 Intégrations UI
@@ -335,6 +368,7 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0078_asm_journal_carry_over` | reprend l'ancien cahier : dates, états, décisions ; une ligne par port |
 | `0079_asm_lifecycle_drop_markers` | retire deux colonnes remplacées par le journal |
 | `0080_asm_blocked_checks` | libellés « Test bloqué » et « Correction confirmée » (aucune donnée modifiée) |
+| `0081_asm_seen_alone` | libellé « Vue par un test d'une seule adresse » (aucune donnée modifiée) |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`

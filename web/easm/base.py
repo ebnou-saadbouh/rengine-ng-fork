@@ -100,6 +100,7 @@ def screen(see=None, act=None):
             project = get_user_projects(request.user).filter(slug=slug).first()
             if project is None:
                 raise Http404
+            project.easm_memo = {}  # see data.findings
             request.easm_project = project
             with translation.override(language(request)):
                 if request.method not in ('GET', 'HEAD', 'POST'):

@@ -63,6 +63,7 @@ def today(request, project):
     known = hosts.count()
     waiting = hosts.filter(review=CANDIDATE)
     last = data.scans(project).filter(scan_status=2).first()
+    ended = data.scans(project).filter(scan_status__in=(0, 2)).first()
     first = todo.select_related('last_vuln').order_by('priority_tier', '-severity', 'first_seen_date').first()
     exposure = data.exposure(project)
     urgent = sum(n for tier, n in tiers.items() if tier and tier <= 2)
@@ -75,6 +76,7 @@ def today(request, project):
         'to_confirm': data.findings(project).filter(data.TO_CONFIRM & data.UNDECIDED).count(),
         'review_due': data.findings(project).filter(data.ACTIVE & data.UNDECIDED).exclude(review_note='').count(),
         'waiting': waiting.count(), 'newest': list({h.name: h for h in waiting.order_by('first')}.values())[:-5:-1],
+        'broken': ended if ended and ended.scan_status == 0 else None,
         'last': last, 'silent': bool(last and data.silent([last])), 'changes': data.scan_changes([last.id]).get(last.id) if last else None,
         'weeks': data.weekly(project), 'exposure': exposure, 'known': exposure['totals']['known'], 'up': exposure['totals']['up'],
         'steps': _first_steps(project, known) if may(request.user, SCAN) else [],

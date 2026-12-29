@@ -66,8 +66,9 @@ def state(lc):
 
 
 @register.simple_tag
-def scan_state(status):
-    label, css = data.SCAN_STATE.get(status, ('?', ''))
+def scan_state(status, some_done=False):
+    """`some_done`: other steps of this scan were done, its results are real but partial."""
+    label, css = data.INCOMPLETE if status == 0 and some_done else data.SCAN_STATE.get(status, ('?', ''))
     return format_html('<span class="chip {}">{}</span>', css, _(label))
 
 
@@ -92,7 +93,7 @@ def why(message):
     for start, words in WHY.items():
         if str(message or '').startswith(start):
             return _(words)
-    return message or ''
+    return i18n.stored(message)
 
 
 @register.simple_tag

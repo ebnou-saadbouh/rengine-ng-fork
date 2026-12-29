@@ -1508,6 +1508,7 @@ class VulnerabilityLifecycle(models.Model):
 
 EVENT_IMPORTED = 'imported'
 EVENT_SEEN = 'seen'
+EVENT_SEEN_ALONE = 'seen_alone'  # by a test of one address, started by a person
 EVENT_NOT_SEEN = 'not_seen'
 EVENT_CHECK = 'check'
 EVENT_CONFIRMED = 'confirmed'
@@ -1516,6 +1517,7 @@ EVENT_DECISION_EXPIRED = 'expired'
 EVENT_CHOICES = (
 	(EVENT_IMPORTED, 'Reprise de l\'ancien registre'),
 	(EVENT_SEEN, 'Vue par un scan'),
+	(EVENT_SEEN_ALONE, 'Vue par un test d\'une seule adresse'),
 	(EVENT_NOT_SEEN, 'Non vue par un scan'),
 	(EVENT_CHECK, 'Revérification'),
 	(EVENT_CONFIRMED, 'Correction confirmée'),

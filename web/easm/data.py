@@ -35,9 +35,19 @@ TO_CONFIRM = (Q(status__in=('new', 'open', 'reappeared'), last_check_result='blo
               & (Q(last_seen_date=None) | Q(last_seen_date__lt=F('last_checked_at'))))
 
 
-def findings(project):
+def every(project):
+    """Every row of the register. A flaw seen under a name and under its IP has two."""
     from startScan.models import VulnerabilityLifecycle
     return VulnerabilityLifecycle.objects.filter(domain__project=project)
+
+
+def findings(project):
+    """One row per flaw, for the lists and the counters (see reNgine/asm/twins.py)."""
+    from reNgine.asm.twins import hidden
+    memo = getattr(project, 'easm_memo', {})  # set for the time of one page
+    if 'hidden' not in memo:
+        memo['hidden'] = hidden(every(project))
+    return every(project).exclude(pk__in=memo['hidden'])
 
 
 def todo(project):
@@ -141,6 +151,8 @@ STEP = OrderedDict([
 DETAIL_STEP = {'nuclei_scan': 'Tests Nuclei', 'dalfox_xss_scan': 'Tests XSS (Dalfox)',
                'crlfuzz_scan': 'Tests CRLF (CRLFuzz)', 's3scanner': 'Stockages cloud',
                'nuclei_individual_severity_module': 'Tests Nuclei par gravité'}
+HIDDEN_STEP = {'http_crawl': 'Visite des sites', 'nmap': 'Détail des ports (Nmap)',
+               'run_nmap': 'Détail des ports (Nmap)'}  # shown only when they fail
 TEST = {'subdomain_discovery': 'Sous-domaines', 'osint': 'Traces publiques', 'port_scan': 'Ports',
         'waf_detection': 'Pare-feu', 'fetch_url': 'Pages', 'dir_file_fuzz': 'Fichiers oubliés',
         'screenshot': 'Captures', 'vulnerability_scan': 'Failles', 'http_crawl': 'Visite des sites'}
@@ -148,6 +160,7 @@ TEST = {'subdomain_discovery': 'Sous-domaines', 'osint': 'Traces publiques', 'po
 SCAN_STATE = {INITIATED_TASK: ('En attente', 'off'), RUNNING_TASK: ('En cours', 'new'),
               SUCCESS_TASK: ('Terminé', 'ok'), FAILED_TASK: ('Échoué', 'bad'),
               ABORTED_TASK: ('Arrêté', '')}
+INCOMPLETE = ('Incomplet', 'warn')  # a step failed, the others were done
 IN_PROGRESS = (INITIATED_TASK, RUNNING_TASK)
 
 
@@ -158,9 +171,16 @@ def engine_label(engine):
 
 
 def scans(project):
-    from startScan.models import ScanHistory
+    from startScan.models import ScanActivity, ScanHistory
     return (ScanHistory.objects.filter(domain__project=project)
+            .annotate(some_done=Exists(ScanActivity.objects.filter(scan_of=OuterRef('pk'), status=SUCCESS_TASK)))
             .select_related('domain', 'scan_type', 'initiated_by', 'aborted_by').order_by('-start_scan_date', '-id'))
+
+
+def own_activities(scan):
+    """Without those of the tests of one address, which are stored with the scan."""
+    alone = {i for ids in scan.subscan_set.values_list('celery_ids', flat=True) for i in ids or []}
+    return [a for a in scan.scanactivity_set.all() if a.celery_id not in alone]
 
 
 def steps(scan):
@@ -170,8 +190,9 @@ def steps(scan):
         planned |= {'pre_crawl', 'post_crawl'}
         if planned & {'port_scan', 'fetch_url'}:
             planned.add('intermediate_crawl')
-    seen = {}
-    for activity in scan.scanactivity_set.all():
+    seen, broken = {}, False
+    for activity in own_activities(scan):
+        broken |= activity.name in DETAIL_STEP and activity.status == FAILED_TASK
         old = seen.get(activity.name)
         if old is None or activity.time >= old.time:
             seen[activity.name] = activity
@@ -180,11 +201,13 @@ def steps(scan):
         activity = seen.get(name)
         if activity is None and name not in planned:
             continue
-        state = {SUCCESS_TASK: 'd', FAILED_TASK: 'e', ABORTED_TASK: 'e', RUNNING_TASK: 'r'}.get(
-            getattr(activity, 'status', None), '')
+        status = getattr(activity, 'status', None)
+        if name == 'vulnerability_scan' and broken and status == SUCCESS_TASK:
+            status = FAILED_TASK  # one of its tools
+        state = {SUCCESS_TASK: 'd', FAILED_TASK: 'e', ABORTED_TASK: 'e', RUNNING_TASK: 'r'}.get(status, '')
         out.append({'name': name, 'label': label, 'state': state, 'time': getattr(activity, 'time', None),
                     'error': getattr(activity, 'error_message', '') or '',
-                    'status': getattr(activity, 'status', None)})
+                    'status': status})
     return out
 
 
@@ -304,6 +327,7 @@ def weekly(project, weeks=12):
     """How many findings were waiting at the end of each week, replayed from the
     journal: [{'end', 'urgent', 'other'}], plus the new and fixed ones per week."""
     from reNgine.asm.lifecycle import compute_state
+    from reNgine.asm.twins import pairs
     from startScan.models import VulnerabilityEvent
     last = VulnerabilityEvent.objects.filter(lifecycle__domain__project=project).aggregate(x=Max('id'))['x']
     today = timezone.localdate()
@@ -313,10 +337,11 @@ def weekly(project, weeks=12):
         return out
     now = timezone.now()
     ends = [now - timedelta(weeks=i) for i in range(weeks - 1, -1, -1)]
-    out = [{'end': end, 'urgent': 0, 'other': 0, 'new': 0, 'fixed': 0} for end in ends]
-    rows = {lc['id']: lc for lc in findings(project).exclude(INFO).values('id', 'priority_tier')}
+    out = [{'end': end, 'todo': set(), 'new': set(), 'fixed': set()} for end in ends]
+    register = every(project).exclude(INFO)
+    tiers = {pk: tier or 9 for pk, tier in register.values_list('id', 'priority_tier')}
     journals = defaultdict(list)
-    for event in VulnerabilityEvent.objects.filter(lifecycle__in=rows).order_by('occurred_at', 'id'):
+    for event in VulnerabilityEvent.objects.filter(lifecycle__in=tiers).order_by('occurred_at', 'id'):
         journals[event.lifecycle_id].append(event)
     for pk, events in journals.items():
         moves = {event.pk: status for event, status in compute_state(events).transitions}
@@ -333,13 +358,21 @@ def weekly(project, weeks=12):
             for week in out:
                 if week['end'] - timedelta(weeks=1) < event.occurred_at <= week['end'] and event.pk in moves:
                     if moves[event.pk] in ('new', 'reappeared'):
-                        week['new'] += 1
+                        week['new'].add(pk)
                     elif moves[event.pk] in ('fixed', 'not_exposed'):
-                        week['fixed'] += 1
+                        week['fixed'].add(pk)
         for week in out:
             waiting = [state for when, state in timeline if when <= week['end']]
             if waiting and waiting[-1]:
-                week['urgent' if (rows[pk]['priority_tier'] or 3) <= 2 else 'other'] += 1
+                week['todo'].add(pk)
+    # A name and its IP in the same state count once, week after week.
+    twins = [(ip.pk, lc.pk) for ip, lc in pairs(register) if tiers[ip.pk] >= tiers[lc.pk]]
+    for week in out:
+        for name in ('todo', 'new', 'fixed'):
+            week[name] -= {ip for ip, lc in twins if lc in week[name]}
+        todo_then = week.pop('todo')
+        week['urgent'] = sum(1 for pk in todo_then if tiers[pk] <= 2)
+        week.update(other=len(todo_then) - week['urgent'], new=len(week['new']), fixed=len(week['fixed']))
     # Weeks before the first event say nothing: leave them out.
     first = next((i for i, w in enumerate(out) if w['urgent'] + w['other'] + w['new'] + w['fixed']), len(out) - 1)
     out = out[max(0, min(first, len(out) - 4)):]

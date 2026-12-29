@@ -22,6 +22,7 @@ def build_alert_message(diff):
     reappeared / fixed / no longer exposed), not the raw diff; ports/subdomains
     come from the diff.
     """
+    from reNgine.asm.diff import INCOMPLETE, is_incomplete
     from reNgine.asm.lifecycle import changes_for_scan
 
     domain = diff.domain.name if diff.domain_id else ''
@@ -44,6 +45,8 @@ def build_alert_message(diff):
         lines.append(
             f"Priorité max des nouvelles vulns : {TIER_LABEL.get(min(tiers), '?')}."
         )
+    if is_incomplete(diff):
+        lines.append(INCOMPLETE)
     return '\n'.join(lines)
 
 

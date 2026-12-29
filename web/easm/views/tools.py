@@ -26,6 +26,7 @@ CHECKS = (
 
 @screen(act=LOOKUP)
 def search(request, project):
+    from reNgine.asm.twins import one_line_each
     from startScan.models import EndPoint, IpAddress, Subdomain
     from targetApp.models import Domain
     if request.method == 'POST':
@@ -34,8 +35,8 @@ def search(request, project):
     context = {'q': q, 'checks': [c for c in CHECKS if not c[3] or may(request.user, SCAN)]}
     if len(q) >= 2:
         mine = Subdomain.objects.filter(target_domain__project=project)
-        lcs = (data.findings(project).filter(Q(name__icontains=q) | Q(subdomain_name__icontains=q) | Q(template_id__icontains=q)
-                                             | Q(last_vuln__cve_ids__name__icontains=q)).distinct()
+        lcs = (one_line_each(data.every(project).filter(Q(name__icontains=q) | Q(subdomain_name__icontains=q) | Q(template_id__icontains=q)
+                                             | Q(last_vuln__cve_ids__name__icontains=q)).distinct())
                .order_by('priority_tier', '-severity', 'subdomain_name'))
         hosts = data.hosts(project).filter(Q(name__icontains=q) | Q(page_title__icontains=q) | Q(cname__icontains=q)
                                            | Q(pk__in=mine.filter(ip_addresses__address__startswith=q).values('pk'))

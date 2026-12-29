@@ -9,6 +9,9 @@ against a Full/Fast scan whose coverage differs), and record the deltas
 The very first scan of a domain has no predecessor: we still create a
 ScanDiff (with previous_scan=None) as a baseline, but we do NOT flag every
 asset as "new" - the real diff starts at the second scan.
+
+A scan during which a tool crashed did not look at everything: what it adds is
+real, what it lacks means nothing and is not counted as removed.
 """
 
 import logging
@@ -20,6 +23,14 @@ logger = logging.getLogger(__name__)
 # Cap how many items we store in the JSON detail payloads, to keep rows small
 # on very large scans. Counters are always exact; only the drill-down lists cap.
 MAX_DETAIL_ITEMS = 500
+
+INCOMPLETE = ("Scan incomplet : une étape a échoué, une partie des tests n'a pas été faite. "
+              "Une absence ne veut rien dire.")
+
+
+def is_incomplete(diff):
+    from reNgine.definitions import FAILED_TASK
+    return diff.current_scan.scan_status == FAILED_TASK
 
 
 def _subdomain_names(scan):
@@ -129,6 +140,8 @@ def build_diff(scan_history_id):
     added_keys = cur_keys - prev_keys
     removed_keys = prev_keys - cur_keys
     unchanged_keys = cur_keys & prev_keys
+    if current.scan_status != SUCCESS_TASK:
+        subs_removed, ports_closed, removed_keys = [], [], set()
 
     added_detail = [cur_vulns[k] for k in added_keys]
     removed_detail = [prev_vulns[k] for k in removed_keys]

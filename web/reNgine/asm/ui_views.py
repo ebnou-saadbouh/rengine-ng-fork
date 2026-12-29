@@ -127,8 +127,8 @@ def _history(lc, limit=100):
                 'title': e.get_kind_display(), 'class': 'light text-dark', 'text': '',
                 'scan_id': e.scan_id, 'author': e.author_name,
                 'status': statuses.get(status), 'status_class': STATUS_CLASS.get(status)}
-        if e.kind in ('seen', 'not_seen'):
-            line['class'] = 'danger' if e.kind == 'seen' else 'light text-dark'
+        if e.kind in ('seen', 'seen_alone', 'not_seen'):
+            line['class'] = 'light text-dark' if e.kind == 'not_seen' else 'danger'
             line['text'] = details.get('engine') or ''
             previous = lines[-1] if lines else None
             if previous and previous['kind'] == e.kind and not status and previous['text'] == line['text']:
@@ -161,6 +161,7 @@ def asm_register(request, slug):
     from django.http import Http404
     from reNgine.asm.lifecycle import expire_due_decisions
     from reNgine.asm.recheck import unsigned_tests
+    from reNgine.asm.twins import also_by_ip, one_line_each
     from startScan.models import (VulnerabilityEvent, VulnerabilityLifecycle, VULN_STATUS_ACTIVE,
                                    VULN_STATUS_CHOICES, DISPOSITION_REMEDIATE)
 
@@ -168,7 +169,8 @@ def asm_register(request, slug):
     if project is None:
         raise Http404('Projet inconnu ou non autorisé.')
     expire_due_decisions(domain__project=project)
-    base = VulnerabilityLifecycle.objects.filter(domain__project=project)
+    every = VulnerabilityLifecycle.objects.filter(domain__project=project)
+    base = one_line_each(every)  # a flaw seen by the name and by the IP is one line
     todo = base.filter(status__in=VULN_STATUS_ACTIVE, disposition=DISPOSITION_REMEDIATE)
 
     status = request.GET.get('status', 'todo')
@@ -180,10 +182,10 @@ def asm_register(request, slug):
     tier = (request.GET.get('tier') or '').strip()
     q = (request.GET.get('q') or '').strip()
 
-    rows = base
+    rows = every if q else base  # an IP can be searched: its lines are put together below
     if status == 'todo':
         # Actionable: still there AND nobody decided otherwise.
-        rows = todo
+        rows = rows.filter(status__in=VULN_STATUS_ACTIVE, disposition=DISPOSITION_REMEDIATE)
     elif status == 'treated':
         rows = rows.exclude(disposition=DISPOSITION_REMEDIATE)
     elif status == 'review':
@@ -204,14 +206,17 @@ def asm_register(request, slug):
             | Q(subdomain_name__icontains=q)
             | Q(vuln_key__icontains=q)
         )
+        rows = one_line_each(rows)
 
     rows = rows.select_related('domain').order_by('priority_tier', '-last_seen_date')
 
     to_confirm = set(base.filter(TO_CONFIRM).values_list('pk', flat=True))
-    display = []
-    for r in rows[:500]:
+    display, rows = [], list(rows[:500])
+    also = also_by_ip(rows)
+    for r in rows:
         display.append({
             'obj': r,
+            'also': also.get(r.pk),
             'tier_label': TIER_LABEL.get(r.priority_tier, '—'),
             'tier_class': TIER_CLASS.get(r.priority_tier, 'secondary'),
             'status_label': r.get_status_display(),
@@ -265,6 +270,7 @@ def asm_vuln_detail(request, slug, lc_id):
     from django.utils import timezone
     from reNgine.asm.lifecycle import RISK_ACCEPTANCE_DAYS, expire_due_decisions
     from reNgine.asm.recheck import IN_PROGRESS_MINUTES, can_be_confirmed, why_not_recheckable
+    from reNgine.asm.twins import also_by_ip, shown_under
     from scanEngine.models import EngineType
     from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
                                    DISPOSITION_WONT_FIX)
@@ -291,6 +297,8 @@ def asm_vuln_detail(request, slug, lc_id):
     ctx = {
         'project': project,
         'lc': lc,
+        'also': also_by_ip([lc]).get(lc.pk),
+        'under': shown_under(lc),
         'v': v,
         'tier_label': TIER_LABEL.get(lc.priority_tier, '—'),
         'tier_class': TIER_CLASS.get(lc.priority_tier, 'secondary'),
@@ -331,6 +339,7 @@ def asm_set_disposition(request, slug, lc_id):
     from django.utils import timezone
     from django.utils.dateparse import parse_date
     from reNgine.asm.lifecycle import record_decision
+    from reNgine.asm.twins import with_their_ip
     from startScan.models import (VulnerabilityLifecycle, DISPOSITION_CHOICES,
                                    DISPOSITION_REMEDIATE, DISPOSITION_RISK_ACCEPTED,
                                    DISPOSITION_WONT_FIX)
@@ -364,8 +373,9 @@ def asm_set_disposition(request, slug, lc_id):
     elif disposition == DISPOSITION_RISK_ACCEPTED and not end_date:
         messages.error(request, 'Un risque accepté doit avoir une date de fin.')
     else:
-        record_decision(lc, request.user, disposition, reason,
-                        None if disposition == DISPOSITION_REMEDIATE else end_date)
+        for row in with_their_ip([lc]):
+            record_decision(row, request.user, disposition, reason,
+                            None if disposition == DISPOSITION_REMEDIATE else end_date)
         messages.info(request, 'Décision enregistrée.')
     return back
 
@@ -378,6 +388,7 @@ def asm_confirm_fix(request, slug, lc_id):
     from django.http import Http404
     from django.shortcuts import get_object_or_404, redirect
     from reNgine.asm.lifecycle import confirm_fix
+    from reNgine.asm.twins import with_their_ip
     from startScan.models import VulnerabilityLifecycle
 
     project = _authorized_project(request, slug)
@@ -389,7 +400,10 @@ def asm_confirm_fix(request, slug, lc_id):
         return back
     if not _can_decide_disposition(request.user):
         messages.error(request, "Vous n'êtes pas autorisé à confirmer une correction sur ce projet.")
-    elif confirm_fix(lc, request.user, (request.POST.get('note') or '').strip()[:1000]):
+        return back
+    note = (request.POST.get('note') or '').strip()[:1000]
+    both = with_their_ip([lc])
+    if [confirm_fix(row, request.user, note) for row in both][0]:
         messages.info(request, 'Correction confirmée.')
     else:
         messages.error(request, "L'outil peut conclure lui-même sur cette faille : cliquez sur « Revérifier ».")
@@ -405,6 +419,7 @@ def asm_recheck(request, slug, lc_id):
     from django.shortcuts import get_object_or_404, redirect
     from django.utils import timezone
     from reNgine.asm.recheck import IN_PROGRESS_MINUTES, refused_by_scope, why_not_recheckable
+    from reNgine.asm.twins import with_their_ip
     from reNgine.tasks import recheck_finding
     from startScan.models import VulnerabilityLifecycle
 
@@ -424,16 +439,20 @@ def asm_recheck(request, slug, lc_id):
         return back
 
     now = timezone.now()
-    row = VulnerabilityLifecycle.objects.filter(pk=lc.pk)
-    free = row.filter(Q(check_requested_at=None)
-                      | Q(check_requested_at__lt=now - timedelta(minutes=IN_PROGRESS_MINUTES)))
-    if not free.update(check_requested_at=now):
-        messages.info(request, 'Une vérification est déjà en cours.')
-        return back
-    try:
-        recheck_finding.delay(lc.pk, request.user.pk)
-    except Exception as e:
-        logger.error('ASM recheck of finding %s could not be queued: %s', lc.pk, e)
-        row.update(check_requested_at=None)
-        messages.error(request, "La vérification n'a pas pu être lancée.")
+    for one in with_their_ip([lc]):
+        if one.pk != lc.pk and (why_not_recheckable(one) or refused_by_scope(one)):
+            continue
+        row = VulnerabilityLifecycle.objects.filter(pk=one.pk)
+        free = row.filter(Q(check_requested_at=None)
+                          | Q(check_requested_at__lt=now - timedelta(minutes=IN_PROGRESS_MINUTES)))
+        if not free.update(check_requested_at=now):
+            if one.pk == lc.pk:
+                messages.info(request, 'Une vérification est déjà en cours.')
+            continue
+        try:
+            recheck_finding.delay(one.pk, request.user.pk)
+        except Exception as e:
+            logger.error('ASM recheck of finding %s could not be queued: %s', one.pk, e)
+            row.update(check_requested_at=None)
+            messages.error(request, "La vérification n'a pas pu être lancée.")
     return back

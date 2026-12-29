@@ -6,6 +6,7 @@ from celery import group
 from celery.result import allow_join_result
 from celery.utils.log import get_task_logger
 
+from reNgine.asm import tool_failures
 from reNgine.celery import app
 from reNgine.celery_custom_task import RengineTask
 from reNgine.definitions import (
@@ -40,7 +41,7 @@ from reNgine.utilities.data import return_iterable
 from reNgine.utilities.parser import parse_nmap_results, process_nmap_service_results
 from reNgine.utilities.database import save_endpoint, save_ip_address, save_vulnerability
 from scanEngine.models import Notification
-from startScan.models import Port, Subdomain, EndPoint
+from startScan.models import Command, Port, Subdomain, EndPoint
 
 logger = get_task_logger(__name__)
 
@@ -248,6 +249,15 @@ def port_scan(self, hosts=None, ctx=None, description=None):
             ports_data[host] = [port_number]
 
     if not ports_data:
+        # === ASM fork: Naabu tested nothing, it found no address behind any of these
+        # names. Expected for names that no longer exist, not when one of the sites
+        # answered, nor when a person asked for this test. ===
+        ended = Command.objects.filter(
+            activity_id=self.activity_id, command__startswith='naabu').order_by('id').last()
+        if ended and ended.return_code and (self.subscan or Subdomain.objects.filter(
+                scan_history=self.scan, http_status__gt=0).exists()):
+            tool_failures.add("Naabu n'a trouvé l'adresse IP d'aucun nom : aucun port testé. "
+                              "Le nom n'existe pas, ou les serveurs DNS publics ne répondent pas.")
         logger.info('Finished running naabu port scan - No open ports found.')
         if nmap_enabled:
             logger.info('Nmap scans skipped')

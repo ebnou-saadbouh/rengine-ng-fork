@@ -3,6 +3,7 @@ import re
 
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from dashboard.models import Project
 from easm import urls
@@ -151,6 +152,27 @@ class PageTests(EasmCase):
         self.assertContains(self.c.get(self.url('scan', scan.id)), warning)
         self.assertContains(self.c.get(self.url('history')), 'Aucun site n’a répondu')
         self.assertContains(self.c.get(self.url('today')), warning)
+
+    def test_an_incomplete_scan_is_said_and_explained(self):
+        from startScan.models import ScanActivity
+        scan, reason = self.a['scan'], "Nuclei s'est arrêté en erreur (code 1) : no space left"
+        scan.scanactivity_set.all().delete()
+        scan.scan_status, scan.error_message = 0, reason
+        scan.save()
+        step = {'scan_of': scan, 'title': 'x', 'time': timezone.now()}
+        self.assertNotContains(self.c.get(self.url('scan', scan.id)), 'Scan incomplet')
+        ScanActivity.objects.create(name='port_scan', status=2, **step)
+        ScanActivity.objects.create(name='vulnerability_scan', status=2, **step)
+        for n in range(3):
+            ScanActivity.objects.create(name='nuclei_individual_severity_module', status=0, error_message=reason, **step)
+        page = self.c.get(self.url('scan', scan.id))
+        self.assertContains(page, 'Scan incomplet')
+        self.assertContains(page, 'no space left', 2)  # the note, and one line for the three runs
+        self.assertContains(page, '(échec)', 1)
+        self.assertContains(self.c.get(self.url('history')), 'Incomplet')
+        self.assertContains(self.c.get(self.url('today')), 'n’a pas tout testé')
+        self.c.cookies['easm_lang'] = 'en'
+        self.assertContains(self.c.get(self.url('scan', scan.id)), 'Nuclei stopped with an error (code 1): no space left')
 
     def test_exports_are_not_formulas(self):
         VulnerabilityLifecycle.objects.filter(pk=self.a['lifecycle'].pk).update(name='=HYPERLINK("https://x.example")')

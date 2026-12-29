@@ -71,6 +71,7 @@ def build_facts(diff):
     RELIABLE changes of this scan (truly new / reappeared / fixed or no longer
     exposed after a recheck), so flapping never appears as a change. Ports and subdomains still come from the diff.
     """
+    from reNgine.asm.diff import INCOMPLETE, is_incomplete
     from reNgine.asm.lifecycle import changes_for_scan
 
     domain = diff.domain.name if diff.domain_id else '?'
@@ -90,6 +91,8 @@ def build_facts(diff):
         f"Sous-domaines: +{diff.subdomains_added} ajoutés, -{diff.subdomains_removed} retirés",
     ]
 
+    if is_incomplete(diff):
+        lines.append(INCOMPLETE)
     if new:
         lines.append("")
         lines.append("Nouvelles vulnérabilités (top 10 par priorité):")

@@ -16,7 +16,7 @@ class Command(BaseCommand):
     def handle(self, *args, start, end, target, apply, **options):
         from reNgine.asm.lifecycle import forget_events
         from startScan.models import (
-            EVENT_CHECK, EVENT_NOT_SEEN, EVENT_SEEN, VulnerabilityEvent)
+            EVENT_CHECK, EVENT_NOT_SEEN, EVENT_SEEN, EVENT_SEEN_ALONE, VulnerabilityEvent)
 
         try:
             period = [timezone.make_aware(parse_datetime(value)) for value in (start, end)]
@@ -24,7 +24,7 @@ class Command(BaseCommand):
             raise CommandError('Date attendue : "2026-01-31 21:15"')
         # No scan: it was deleted. No author: written by the tool, not asked by a person.
         events = VulnerabilityEvent.objects.filter(
-            scan=None, author=None, author_name='', kind__in=(EVENT_SEEN, EVENT_NOT_SEEN, EVENT_CHECK),
+            scan=None, author=None, author_name='', kind__in=(EVENT_SEEN, EVENT_SEEN_ALONE, EVENT_NOT_SEEN, EVENT_CHECK),
             occurred_at__range=period).select_related('lifecycle__domain')
         if target:
             events = events.filter(lifecycle__domain__name=target)

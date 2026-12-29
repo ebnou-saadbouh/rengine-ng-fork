@@ -1,16 +1,19 @@
 import json
 import os
 import threading
+from uuid import uuid4
 
 from celery import Task
 from celery.utils.log import get_task_logger
 from celery.worker.request import Request
+from django.db.models import F, Func, Value
 from django.utils import timezone
 from redis import Redis
 from reNgine.utilities.misc import fmt_traceback, get_traceback_path
 from reNgine.utilities.notification import get_output_file_name
 from reNgine.utilities.database import get_task_cache_key
 from reNgine.asm.stop import is_stopped, task_of
+from reNgine.asm.tool_failures import watched
 from reNgine.definitions import (
 	ABORTED_TASK,
 	CELERY_TASK_STATUS_MAP,
@@ -96,6 +99,15 @@ class TaskContext:
 	def status_str(self):
 		"""Get string representation of task status"""
 		return CELERY_TASK_STATUS_MAP.get(self.status)
+
+
+def remember_task(owner, celery_id):
+	"""ASM fork: add a task to its scan or subscan, in one statement. Several tasks start
+	together: reading the list then saving it lost some of them, so their failure was not
+	seen and "Stop" did not reach them."""
+	if celery_id:
+		type(owner).objects.filter(pk=owner.pk).update(
+			celery_ids=Func(F('celery_ids'), Value(str(celery_id)), function='array_append'))
 
 
 class RengineRequest(Request):
@@ -401,19 +413,23 @@ class RengineTask(Task):
 
 		# Execute task, catch exceptions and update ScanActivity object after
 		# task has finished running.
+		failures = []
 		try:
-			with task_of(context.subscan_id):
+			with task_of(context.subscan_id), watched() as failures:
 				context.result = self.run(*args, **kwargs)
 			context.status = SUCCESS_TASK
+			# === ASM fork: a tool crashed. What it found before is kept. ===
+			if failures:
+				context.status, context.error = FAILED_TASK, failures[0]
 			if stopped():
-				context.status, context.result = ABORTED_TASK, None
+				context.status, context.result, context.error = ABORTED_TASK, None, None
 
 		except Exception as exc:
 			if stopped():  # not a failure, and its folder may be deleted by now
 				context.status, context.result = ABORTED_TASK, None
 				return None
 			context.status = FAILED_TASK
-			context.error = repr(exc)
+			context.error = failures[0] if failures else repr(exc)
 			context.traceback = fmt_traceback(exc)
 			context.result = context.traceback
 			context.output_path = get_traceback_path(
@@ -445,6 +461,11 @@ class RengineTask(Task):
 				logger.warning(msg)
 				
 				self.update_scan_activity()
+
+			# === ASM fork: internal steps are not shown while they work ===
+			elif RENGINE_RECORD_ENABLED and context.status == FAILED_TASK and (
+					failures or context.task_name == 'http_crawl'):
+				self.show_hidden_failure()
 
 		# Set task result in cache if task was successful
 		if RENGINE_CACHE_ENABLED and record_key is not None and context.status == SUCCESS_TASK and context.result:
@@ -492,14 +513,33 @@ class RengineTask(Task):
 		if context.scan:
 			context.activity.scan_of = context.scan
 			context.activity.save()
-			context.scan.celery_ids.append(celery_id)
-			context.scan.save(update_fields=['celery_ids'])  # not the status: it may just have been stopped
+			remember_task(context.scan, celery_id)
 		if context.subscan:
-			context.subscan.celery_ids.append(celery_id)
-			context.subscan.save(update_fields=['celery_ids'])
+			remember_task(context.subscan, celery_id)
 
 		# Send notification
 		self.notify()
+
+	def show_hidden_failure(self):
+		"""ASM fork: a step that is not tracked failed, for instance the visit of the
+		sites that comes before the tests. Without it, the next steps have nothing to
+		test and succeed: it must be visible, once."""
+		context = self.context
+		owner = context.subscan or context.scan
+		if owner is None:
+			return
+		owner.refresh_from_db(fields=['celery_ids'])
+		if ScanActivity.objects.filter(
+				scan_of=context.scan, name=context.task_name, status=FAILED_TASK,
+				celery_id__in=owner.celery_ids).exists():
+			return
+		celery_id = context.request.id or str(uuid4())  # none when called without a queue
+		ScanActivity.objects.create(
+			name=context.task_name, title=context.description, time=timezone.now(), status=FAILED_TASK,
+			scan_of=context.scan, celery_id=celery_id, error_message=(context.error or '')[:300],
+			traceback=context.traceback)
+		for row in filter(None, (context.scan, context.subscan)):
+			remember_task(row, celery_id)
 
 	def update_scan_activity(self):
 		context = self.context

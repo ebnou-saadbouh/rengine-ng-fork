@@ -8,6 +8,7 @@ from celery.utils.log import get_task_logger
 from django.utils import timezone
 
 from reNgine.celery import app
+from reNgine.celery_custom_task import remember_task
 from reNgine.definitions import (
     ABORTED_TASK,
     GF_PATTERNS,
@@ -272,8 +273,7 @@ def initiate_scan(
         # Run Celery chord
         logger.info(f'Running Celery workflow with {len(workflow.tasks) + 1} tasks')
         task = chain(workflow, callback).on_error(callback).delay()
-        scan.celery_ids.append(task.id)
-        scan.save(update_fields=['celery_ids'])  # not the status: it may just have been stopped
+        remember_task(scan, task.id)  # its first steps have already started
 
         return {
             'success': True,
@@ -284,7 +284,7 @@ def initiate_scan(
         logger.exception(e)
         if scan:
             scan.scan_status = FAILED_TASK
-            scan.error_message = str(e)
+            scan.error_message = str(e)[:300]
             scan.save()
         return {
             'success': False,
@@ -363,8 +363,9 @@ def initiate_subscan(
             )
         except (ValueError, OSError) as e:
             logger.error(f"Failed to create results directory: {str(e)}")
-            subscan.scan_status = FAILED_TASK
+            subscan.status = FAILED_TASK
             subscan.error_message = "Failed to create results directory, scan failed"
+            subscan.stop_scan_date = timezone.now()
             subscan.save()
             return {
                 'success': False,
@@ -417,8 +418,7 @@ def initiate_subscan(
 
         # Run Celery tasks
         task = chain(workflow, callback).on_error(callback).delay()
-        subscan.celery_ids.append(task.id)
-        subscan.save(update_fields=['celery_ids'])
+        remember_task(subscan, task.id)
 
         return {
             'success': True,
@@ -427,8 +427,9 @@ def initiate_subscan(
     except Exception as e:
         logger.exception(e)
         if subscan:
-            subscan.scan_status = FAILED_TASK
-            subscan.error_message = str(e)
+            subscan.status = FAILED_TASK
+            subscan.error_message = str(e)[:300]
+            subscan.stop_scan_date = timezone.now()
             subscan.save()
         return {
             'success': False,

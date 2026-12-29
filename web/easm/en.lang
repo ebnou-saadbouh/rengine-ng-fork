@@ -1244,3 +1244,22 @@ Télécharger (CSV)|Download (CSV)
 Tester ces adresses|Test these addresses
 Les mêmes tests pour chaque adresse choisie, 50 adresses au plus.|The same tests for each selected address, 50 addresses at most.
 Voir les pages|See the pages
+{x} s'est arrêté en erreur (code {x}).|{x} stopped with an error (code {x}).
+{x} s'est arrêté en erreur (code {x}) : {x}|{x} stopped with an error (code {x}): {x}
+{x} a été arrêté par le système, souvent par manque de mémoire.|{x} was stopped by the system, often because memory ran out.
+Nuclei n'a lancé aucun test. Vérifiez les tests choisis dans le moteur et leur installation.|Nuclei did not run any test. Check the tests chosen in the engine and their installation.
+Incomplet|Incomplete
+Échoué ou incomplet|Failed or incomplete
+Détail des ports (Nmap)|Port details (Nmap)
+Vue par un test d’une seule adresse|Seen by a test of one address
+Le dernier scan n’a pas tout testé.|The last scan did not test everything.
+Scan incomplet : une partie des tests n’a pas été faite.|Incomplete scan: some of the tests were not done.
+Ce qui a été trouvé est gardé. Ce qui n’a pas été testé n’est jamais compté comme corrigé.|What was found is kept. What was not tested is never counted as fixed.
+aussi par l’IP|also through the IP
+Aussi par l’IP|Also through the IP
+Le même test trouve cette faille par le nom et par l’IP du serveur :|The same test finds this issue through the name and through the IP of the server:
+Une décision, une confirmation ou une revérification faite ici vaut pour les deux. Si la faille reste seulement par l’IP, elle revient dans la liste.|A decision, a confirmation or a new check made here applies to both. If the issue remains only through the IP, it comes back to the list.
+Dans les listes, cette ligne est regroupée avec :|In the lists, this line is grouped with:
+Ce que vous faites ici ne vaut que pour l’IP.|What you do here only applies to the IP.
+{x} n'a pas pu démarrer : {x}|{x} could not start: {x}
+Naabu n'a trouvé l'adresse IP d'aucun nom : aucun port testé. Le nom n'existe pas, ou les serveurs DNS publics ne répondent pas.|Naabu found no IP address behind any name: no port tested. The name does not exist, or the public DNS servers do not answer.

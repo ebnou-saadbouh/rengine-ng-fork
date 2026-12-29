@@ -112,7 +112,7 @@
                 <td><span class="badge bg-{{ row.tier_class }}">{{ row.tier_label }}</span></td>
                 <td><span class="badge bg-{{ row.status_class }}">{{ row.status_label }}</span>{% if row.is_treated %} <span class="badge bg-{{ row.disposition_class }}">{{ row.disposition_label }}</span>{% endif %}{% if row.obj.review_note %} <span class="badge bg-warning" title="{{ row.obj.review_note }}">À revoir</span>{% endif %}{% if row.is_unofficial %} <span class="badge bg-light text-dark" title="Trouvée par un test que l'équipe de Nuclei n'a pas validé">Test non officiel</span>{% endif %}{% if row.to_confirm %} <span class="badge bg-warning">À confirmer</span>{% endif %}{% if row.obj.status == 'fixed' and not row.obj.fix_verified %} <span class="text-muted font-12">non revérifiée</span>{% endif %}</td>
                 <td><a href="{% url 'asm_vuln_detail' project.slug row.obj.id %}">{{ row.obj.name|default:row.obj.vuln_key|truncatechars:70 }}</a></td>
-                <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}{% if row.obj.port %}:{{ row.obj.port|stringformat:"d" }}{% endif %}</code></td>
+                <td><code class="font-12">{{ row.obj.subdomain_name|default:"—" }}{% if row.obj.port %}:{{ row.obj.port|stringformat:"d" }}{% endif %}</code>{% if row.also %}<br><span class="text-muted font-12">aussi par l'IP {% for x in row.also %}{{ x.subdomain_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
                 <td>{{ row.severity_label }}</td>
                 <td class="text-center">{{ row.obj.times_seen }}×</td>
                 <td class="font-12">
