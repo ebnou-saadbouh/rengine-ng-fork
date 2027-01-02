@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from dashboard.utils import get_current_project
-from easm import data, story
+from easm import data, stats, story
 from easm.base import SCAN, as_json, frame, go, language, may, screen, show
 from easm.i18n import _, counted
 from easm.templatetags.easm import lasted
@@ -124,36 +124,84 @@ def threats(request, project):
     return back
 
 
+def _to(project):
+    return lambda name, query='': reverse(f'easm_{name}', args=[project.slug]) + query
+
+
 @screen()
 def charts(request, project):
+    """First group of charts: what has to be fixed, and how fast it is."""
+    from reNgine.asm.threats import state
     from startScan.models import CveId, CweId, Vulnerability, VulnerabilityTags
-    todo = data.todo(project)
+    todo, go_to = data.todo(project), _to(project)
     current = Vulnerability.objects.filter(pk__in=todo.values('last_vuln'))
-    exposure = data.exposure(project)
-    days, fixed = data.time_to_fix(project)
-    go = lambda name, query: reverse(f'easm_{name}', args=[project.slug]) + query  # noqa: E731
+    times = data.time_to_fix(project)
+    days, fixed = data.average(times)
 
     def common(model, field):
         rows = model.objects.filter(**{f'{field}__in': current}).annotate(n=Count(field, filter=Q(**{f'{field}__in': current})))
-        return [{'label': r.name, 'n': r.n, 'url': go('search', f'?q={r.name}')} for r in rows.order_by('-n', 'name')[:8]]
-    exposed = Counter({h['name']: h['waiting'] for h in data.hosts(project).values('name', 'waiting') if h['waiting']})
+        return [{'label': r.name, 'n': r.n, 'url': go_to('search', f'?q={r.name}')} for r in rows.order_by('-n', 'name')[:8]]
     severity = dict(todo.order_by().values('severity').annotate(n=Count('id')).values_list('severity', 'n'))
     names = todo.order_by().values('name').annotate(n=Count('id')).order_by('-n', 'name')[:8]
+    weeks, kev = data.weekly(project), stats.exploited(project)
+    mean = {tier: sum(days) / len(days) for tier, days in times.items()}
     return show(request, 'charts.html', {
-        'weeks': data.weekly(project), 'assets': data.assets_by_week(project),
-        'todo_total': todo.count(), 'days': days, 'fixed': fixed, 'exposure': exposure,
-        'totals': exposure['totals'],
-        'severity': [{'label': data._(data.SEVERITY[s]), 'n': severity[s], 'url': go('findings', f'?severity={s}')}
+        'weeks': weeks, 'todo_total': todo.count(), 'urgent': todo.filter(priority_tier__lte=2).count(),
+        'days': days, 'fixed': fixed, 'month': sum(w['fixed'] for w in weeks[-4:]),
+        'kev': kev, 'kev_date': state(project)['kev_date'], 'ages': stats.ages(project),
+        'speed': [{'label': f'P{tier} · {_(data.PRIORITY[tier])}', 'n': mean[tier], 'color': f'var(--c{1 if tier <= 2 else 2})',
+                   'text': _('{a} j ({b})', a=f'{mean[tier]:.0f}' if mean[tier] >= 1 else '< 1', b=len(times[tier]))} for tier in sorted(times)],
+        'severity': [{'label': _(data.SEVERITY[s]), 'n': severity[s], 'url': go_to('findings', f'?severity={s}')}
                      for s in (4, 3, 2, 1, 0, -1) if severity.get(s)],
-        'names': [{'label': r['name'], 'n': r['n'], 'url': go('findings', f'?q={r["name"]}')} for r in names],
-        'ports': [{**r, 'url': go('assets', f'?port={str(r["label"]).split(",")[0]}')} for r in data.top(exposure['ports'])],
-        'tech': [{**r, 'url': go('assets', f'?tech={r["label"]}')} for r in data.top(exposure['tech'])],
-        'http': [{**r, 'url': go('assets', f'?http={r["label"]}')} for r in data.top(exposure['http'])],
-        'ips': [{**r, 'url': go('assets', f'?q={r["label"]}')} for r in data.top(exposure['ips'])],
-        'countries': [{**r, 'iso': r['label']} for r in data.top(exposure['country'])],
-        'exposed': [{**r, 'url': go('assets', f'?q={r["label"]}')} for r in data.top(exposed)],
+        'names': [{'label': r['name'], 'n': r['n'], 'url': go_to('findings', f'?q={r["name"]}')} for r in names],
         'cves': common(CveId, 'cve_ids'), 'cwes': common(CweId, 'cwe_ids'), 'tags': common(VulnerabilityTags, 'vuln_tags'),
     }, 'today')
+
+
+@screen()
+def exposure(request, project):
+    """Second group: what anyone can see of us from the Internet."""
+    found, go_to = data.exposure(project), _to(project)
+    days = 30 if request.GET.get('days') == '30' else 7
+    services, touched = stats.sensitive(data.hosts(project).prefetch_related('ip_addresses__ports'))
+    exposed = Counter({h['name']: h['waiting'] for h in data.hosts(project).values('name', 'waiting') if h['waiting']})
+    links = {'ports': lambda x: f'?port={x.split(",")[0]}', 'tech': lambda x: f'?tech={x}', 'http': lambda x: f'?http={x}', 'ips': lambda x: f'?q={x}'}
+    return show(request, 'exposure.html', {
+        'assets': data.assets_by_week(project), 'totals': found['totals'], 'exposure': found, 'different': {k: len(v) for k, v in found.items()},
+        'days': days, 'moves': stats.moves(project, days), 'ends': stats.expirations(project), 'touched': touched,
+        'services': [{'label': f'{s["name"]}, {s["port"]}', 'sub': _(s['family']), 'n': s['n'], 'url': go_to('assets', f'?port={s["port"]}')} for s in services],
+        'countries': [{**r, 'iso': r['label']} for r in data.top(found['country'])],
+        'exposed': [{**r, 'url': go_to('assets', f'?q={r["label"]}')} for r in data.top(exposed)],
+        **{kind: [{**r, 'url': go_to('assets', link(str(r['label'])))} for r in data.top(found[kind])] for kind, link in links.items()},
+    }, 'today')
+
+
+@screen()
+def watch(request, project):
+    """Third group: is the watch itself working?"""
+    from startScan.models import EndPoint, SubScan
+    from targetApp.models import Domain
+    tested, go_to, month = stats.coverage(project), _to(project), timezone.now() - timedelta(days=30)
+    scans = data.scans(project)
+    week, total = len(tested['7']), sum(map(len, tested.values()))
+    color = {'7': 'var(--c2)', '30': 'var(--c4)', 'old': 'var(--c1)', 'never': 'var(--c1)'}
+    planned = [t for t in data.planned(project) if t.enabled]
+    for task in planned:
+        task.when = data.next_run(task)
+    planned.sort(key=lambda t: (t.when is None, t.when))
+    return show(request, 'watch.html', {
+        'domains': Domain.objects.filter(project=project).count(), 'week': week, 'total': total,
+        'percent': round(100 * week / total) if total else 0, 'ports_only': data.hosts(project).filter(data.UP).exclude(http_status__gt=0).count(), 'weeks': stats.scans_by_week(project),
+        'scans': scans.filter(start_scan_date__gt=month).count(),
+        'singles': SubScan.objects.filter(scan_history__domain__project=project, start_scan_date__gt=month).count(),
+        'pages': EndPoint.objects.filter(target_domain__project=project).order_by().values('http_url').distinct().count(),
+        'tested': [{'label': _(TESTED[k]), 'n': len(tested[k]), 'color': color[k]} for k in stats.TESTED if tested[k]],
+        'late': tested['never'] + tested['old'] + tested['30'], 'all_url': go_to('assets', '?only=untested'),
+        'planned': planned,
+    }, 'today')
+
+
+TESTED = {'7': 'Moins de 7 jours', '30': '7 à 30 jours', 'old': 'Plus de 30 jours', 'never': 'Jamais'}
 
 
 @screen()

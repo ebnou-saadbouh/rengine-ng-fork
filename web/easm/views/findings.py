@@ -8,9 +8,10 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from easm import data, story
+from easm import data, stats, story
 from easm.base import DECIDE, RESULTS, SCAN, go, may, number, paginate, screen, show
 from easm.i18n import _, counted, stored
+from easm.templatetags.easm import AGE
 
 TABS = (('todo', 'À traiter'), ('new', 'Nouvelles'), ('reappeared', 'Réapparues'), ('to_confirm', 'À confirmer'),
         ('review', 'Décisions à revoir'), ('unofficial', 'Tests non officiels'), ('info', 'Pour information'),
@@ -62,6 +63,8 @@ def _filtered(request, project):
         rows = rows.filter(Q(priority_tier=tier) | (Q(priority_tier=None) if tier == 3 else Q(pk=None)))
     if request.GET.get('severity') in map(str, data.SEVERITY):
         rows = rows.filter(severity=int(request.GET['severity']))
+    if request.GET.get('age') in stats.AGES:
+        rows = rows.filter(stats.age_filter(request.GET['age']))
     if domain := number(request.GET.get('domain')):
         rows = rows.filter(domain_id=domain)
     if host:
@@ -89,7 +92,7 @@ def register(request, project):
         'tabs': [{'key': key, 'label': label, 'n': _tab(key, unsigned, lines).count()} for key, label in TABS],
         'domains': Domain.objects.filter(project=project).order_by('name'),
         'severities': [(4, 'Critique'), (3, 'Élevée'), (2, 'Moyenne'), (1, 'Faible'), (0, 'Information'), (-1, 'Inconnue')],
-        'choices': [(c, data.DECISION[c]) for c in CHOICES],
+        'choices': [(c, data.DECISION[c]) for c in CHOICES], 'ages': AGE.items(),
         'default_end': timezone.localdate() + timedelta(days=_acceptance_days()),
         'total': rows.count(),
     }

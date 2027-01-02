@@ -324,7 +324,19 @@ n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
 | Nouvelle interface | `https://<serveur>/easm/`, ou « New EASM interface » dans le menu du compte |
 | Ancienne interface | `https://<serveur>/`, ou « Ancienne interface » dans le menu du compte |
 
-- **Aujourd'hui** : ce qui est nouveau, ce qui est urgent, la tendance, les graphiques.
+- **Aujourd'hui** : ce qui est nouveau, ce qui est urgent, et trois pages de graphiques
+  (`easm/stats.py`) :
+  - **Correction** : failles à traiter, arrivées et réglées par semaine, âge, failles KEV,
+    délai de correction par priorité, gravité, CVE, CWE ;
+  - **Exposition** : adresses apparues et disparues (7 ou 30 jours), services sensibles
+    ouverts, certificats et domaines qui expirent, pays, ports, technologies ;
+  - **Surveillance** : sites testés depuis 7 jours, scans réussis ou non, prochains scans.
+
+  Les services sensibles, les apparitions et disparitions, les fins de certificat et les
+  failles KEV suivent les tableaux de bord de Microsoft Defender EASM. Un service sensible est
+  reconnu au **numéro du port**. Les certificats sont ceux des **sites web** seulement, lus par
+  httpx (`-tls-grab`) pendant la visite des sites ; la date de fin d'un domaine vient du WHOIS,
+  lu à la demande dans la fiche du domaine.
 - **Vulnérabilités** : le registre, une ligne par faille. Les résultats de niveau
   « information » sont dans leur propre onglet « Pour information ». C'est un choix
   d'affichage : rien n'est effacé, et une faille P1 ou P2 reste toujours dans « À traiter ».
@@ -378,6 +390,7 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0080_asm_blocked_checks` | libellés « Test bloqué » et « Correction confirmée » (aucune donnée modifiée) |
 | `0081_asm_seen_alone` | libellé « Vue par un test d'une seule adresse » (aucune donnée modifiée) |
 | `0082_asm_epss_scores` | `EpssScore` (dernier score EPSS connu de chaque CVE), libellé « Priorité changée » |
+| `0083_asm_certificates` | `Certificate` (certificat de chaque site web) et un index qui accélère les pages de la nouvelle interface |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`
@@ -402,7 +415,7 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 ---
 
 ## 9. Suite
-**En cours** : retours sur la nouvelle interface, les statistiques, puis la fin du lot
+**En cours** : retours sur la nouvelle interface et ses graphiques, puis la fin du lot
 « priorités » : étude de la directive CISA
 **BOD 26-04** (10 juin 2026). Elle remplace BOD 19-02 et BOD 22-01 et classe les corrections
 selon quatre critères : exposition publique, présence dans KEV, exploitation automatisable,

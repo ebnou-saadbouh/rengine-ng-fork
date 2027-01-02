@@ -196,7 +196,7 @@ def report_file(request, project):
 def summary(request, project):
     """One printable page on where the project stands today: the register, not one scan."""
     todo = data.todo(project).order_by('priority_tier', '-severity', 'first_seen_date')
-    days, fixed = data.time_to_fix(project)
+    days, fixed = data.average(data.time_to_fix(project))
     hosts = data.hosts(project)
     return show(request, 'summary.html', {
         'todo': todo[:200], 'total': todo.count(), 'urgent': todo.filter(priority_tier__lte=2).count(),

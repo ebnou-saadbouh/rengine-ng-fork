@@ -312,6 +312,10 @@ class Subdomain(models.Model):
 	attack_surface = models.TextField(null=True, blank=True)
 
 
+	class Meta:
+		# === ASM fork: the screens group the rows of all the scans by address ===
+		indexes = [models.Index(fields=['target_domain', 'name'], name='asm_subdomain_name')]
+
 	def __str__(self):
 		return str(self.name)
 
@@ -1317,6 +1321,32 @@ class KevCatalog(models.Model):
 
 	def __str__(self):
 		return self.cve_id
+
+
+class Certificate(models.Model):
+	"""TLS certificate given by a website during a scan. Goes away with the scan."""
+	id = models.AutoField(primary_key=True)
+	subdomain = models.ForeignKey(Subdomain, on_delete=models.CASCADE, related_name='certificates')
+	port = models.IntegerField(default=443)
+	not_before = models.DateTimeField(null=True, blank=True)
+	not_after = models.DateTimeField()
+	subject = models.CharField(max_length=300, blank=True, default='')
+	names = models.JSONField(default=list, blank=True)
+	issuer = models.CharField(max_length=300, blank=True, default='')
+	fingerprint = models.CharField(max_length=64, blank=True, default='')
+	self_signed = models.BooleanField(default=False)
+	mismatched = models.BooleanField(default=False)
+	seen_at = models.DateTimeField(default=timezone.now)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['subdomain', 'port'], name='asm_certificate_once')]
+
+	@property
+	def expired(self):
+		return self.not_after < timezone.now()
+
+	def __str__(self):
+		return f'{self.subdomain} :{self.port} {self.not_after:%Y-%m-%d}'
 
 
 class EpssScore(models.Model):

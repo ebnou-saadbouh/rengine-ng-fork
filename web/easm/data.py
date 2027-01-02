@@ -393,14 +393,22 @@ def assets_by_week(project, weeks=12):
 
 
 def time_to_fix(project):
-    """Average days between the first sighting and the verified fix."""
+    """Days between the first sighting and the verified fix: {priority: [days]}"""
     from startScan.models import VulnerabilityEvent
     rows = findings(project).filter(status='fixed', fix_verified=True).exclude(INFO)
     fixed = dict(VulnerabilityEvent.objects.filter(lifecycle__in=rows).filter(
         Q(kind='confirmed') | Q(kind='check', result='absent')).order_by().values('lifecycle')
         .annotate(x=Max('occurred_at')).values_list('lifecycle', 'x'))
-    days = [(fixed[pk] - first).total_seconds() / 86400
-            for pk, first in rows.values_list('id', 'first_seen_date') if pk in fixed and first]
+    out = defaultdict(list)
+    for pk, first, tier in rows.values_list('id', 'first_seen_date', 'priority_tier'):
+        if pk in fixed and first:
+            out[tier or 3].append((fixed[pk] - first).total_seconds() / 86400)
+    return out
+
+
+def average(times):
+    """(average, number) of the days given by time_to_fix, all priorities together."""
+    days = [d for some in times.values() for d in some]
     return (round(sum(days) / len(days), 1), len(days)) if days else (None, 0)
 
 
@@ -408,10 +416,11 @@ def top(counter, n=8):
     return [{'label': k, 'n': v} for k, v in counter.most_common(n)]
 
 
-SERVICE = {21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 143: 'IMAP', 389: 'LDAP',
-           443: 'HTTPS', 445: 'SMB', 465: 'SMTPS', 587: 'SMTP', 993: 'IMAPS', 995: 'POP3S', 1433: 'SQL Server', 1521: 'Oracle',
-           3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 8080: 'HTTP', 8443: 'HTTPS',
-           9200: 'Elasticsearch', 11211: 'Memcached', 27017: 'MongoDB'}
+SERVICE = {21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 111: 'RPC', 135: 'RPC Windows',
+           143: 'IMAP', 161: 'SNMP', 389: 'LDAP', 443: 'HTTPS', 445: 'SMB', 465: 'SMTPS', 587: 'SMTP', 873: 'rsync', 993: 'IMAPS',
+           995: 'POP3S', 1433: 'SQL Server', 1521: 'Oracle', 2049: 'NFS', 2375: 'Docker', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL',
+           5900: 'VNC', 5984: 'CouchDB', 5985: 'WinRM', 5986: 'WinRM', 6379: 'Redis', 6443: 'Kubernetes', 8080: 'HTTP', 8443: 'HTTPS',
+           9042: 'Cassandra', 9200: 'Elasticsearch', 10250: 'Kubelet', 11211: 'Memcached', 27017: 'MongoDB'}
 
 
 def service(port):

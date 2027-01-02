@@ -3,6 +3,7 @@ from datetime import datetime
 
 from celery.utils.log import get_task_logger
 
+from reNgine.asm.certificates import save_certificate
 from reNgine.celery import app
 from reNgine.celery_custom_task import RengineTask
 from reNgine.definitions import (
@@ -146,7 +147,7 @@ def http_crawl(
 
     # Run command
     cmd = 'httpx'
-    cmd += ' -cl -ct -rt -location -td -websocket -cname -asn -cdn -probe -random-agent -nfs'
+    cmd += ' -cl -ct -rt -location -td -websocket -cname -asn -cdn -probe -random-agent -nfs -tls-grab'
     cmd += f' -t {threads}' if threads > 0 else ''
     cmd += f' --http-proxy {proxy}' if proxy else ''
     cmd += f' {custom_header}' if custom_header else ''
@@ -207,6 +208,9 @@ def http_crawl(
         if not isinstance(subdomain, Subdomain):
             logger.error(f"Invalid subdomain encountered: {subdomain}")
             continue
+
+        # === ASM fork: expiry date of the certificate ===
+        save_certificate(subdomain, line.get('tls'))
 
         # Save default HTTP URL to endpoint object in DB
         endpoint, created = save_endpoint(

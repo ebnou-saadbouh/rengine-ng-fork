@@ -701,7 +701,7 @@ Voir toutes les adresses|View all addresses
 Autres failles sur cette adresse|Other findings on this address
 gravité|severity
 Présente depuis|Present for
-Correction|Fix
+Correction|Remediation
 Après la correction, prévenir l’équipe sécurité pour refaire le test.|After the fix, tell the security team so the test can be repeated.
 États|Statuses
 Ces lignes décrivent un produit ou une version vue par l’outil. Elles ne demandent pas de correction, elles aident à connaître vos actifs.|These lines describe a product or version seen by the tool. They need no fix, they help you know your assets.
@@ -1297,3 +1297,114 @@ Ajoutée à la liste KEV de la CISA : des attaquants l’exploitent déjà.|Adde
 Retirée de la liste KEV de la CISA.|Removed from the CISA KEV list.
 Son score EPSS a augmenté.|Its EPSS score went up.
 Son score EPSS a baissé.|Its EPSS score went down.
+RPC Windows|Windows RPC
+Docker|Docker
+CouchDB|CouchDB
+WinRM|WinRM
+Kubernetes|Kubernetes
+Cassandra|Cassandra
+Kubelet|Kubelet
+Administration à distance|Remote administration
+Base de données|Database
+Partage de fichiers|File sharing
+Réseau interne|Internal network
+Service sensible ouvert|Sensitive service open
+Certificat expiré ou à renouveler|Certificate expired or to renew
+Apparues depuis 7 jours|Appeared in the last 7 days
+Apparues depuis 30 jours|Appeared in the last 30 days
+Ne répondent plus depuis 7 jours|Stopped answering in the last 7 days
+Ne répondent plus depuis 30 jours|Stopped answering in the last 30 days
+Sites à tester (plus de 7 jours)|Websites to test (more than 7 days)
+Moins de 7 jours|Less than 7 days
+7 à 30 jours|7 to 30 days
+30 à 90 jours|30 to 90 days
+Plus de 90 jours|More than 90 days
+expiré depuis {n} jour|expired {n} day ago
+expiré depuis {n} jours|expired {n} days ago
+dans {n} jour|in {n} day
+dans {n} jours|in {n} days
+se termine aujourd’hui|ends today
+Arrivées|Arrived
+Réglées|Settled
+Échoués|Failed
+Incomplets|Incomplete
+Arrêtés|Stopped
+Terminés|Completed
+{a} terminés, {b} incomplets, {c} échoués, {d} arrêtés|{a} completed, {b} incomplete, {c} failed, {d} stopped
+Plus de 30 jours|More than 30 days
+{a} j ({b})|{a} d ({b})
+Certificat|Certificate
+Pas à ce nom|Not for this name
+Signé par lui-même|Self-signed
+Exposition|Exposure
+Ce qu’il reste à corriger, et à quelle vitesse|What is left to fix, and how fast
+Déjà exploitées (KEV)|Already exploited (KEV)
+Liste du {day}|List of {day}
+Liste vide, à mettre à jour|List empty, to be updated
+Réglées depuis 4 semaines|Settled in the last 4 weeks
+Corrigées ou plus exposées|Fixed or no longer exposed
+Arrivées et réglées, par semaine|Arrived and settled, per week
+Depuis quand sont-elles là ?|How long have they been there?
+Failles déjà exploitées (KEV)|Already exploited findings (KEV)
+ajoutée à la liste le {day}|added to the list on {day}
+Rançongiciel|Ransomware
+Aucune faille à traiter ne figure dans la liste de la CISA.|No finding to handle is in the CISA list.
+La liste est vide : mettez-la à jour depuis la page « À faire ».|The list is empty: update it from the “To do” page.
+Délai moyen de correction, par priorité|Average time to fix, by priority
+En jours, entre la première vue et la correction revérifiée. Entre parenthèses : le nombre de failles.|In days, from the first sighting to the rechecked fix. In brackets: the number of findings.
+Ce que l’on voit de vous depuis Internet|What can be seen of you from the Internet
+Avec un service sensible ouvert|With a sensitive service open
+Adresses IP différentes|Different IP addresses
+Apparues et disparues|Appeared and gone
+7 jours|7 days
+30 jours|30 days
+apparue|appeared
+apparues|appeared
+Aucune nouvelle adresse.|No new address.
+ne répond plus|no longer answers
+ne répondent plus|no longer answer
+Toutes celles qui répondaient répondent encore.|All those that answered still do.
+Services sensibles ouverts|Open sensitive services
+D’après le numéro du port. Ces services sont faits pour l’intérieur du réseau : leur ouverture à Internet est-elle voulue ?|From the port number. These services are made for the inside of a network: are they open to the Internet on purpose?
+Aucun port d’administration, de base de données ou de partage de fichiers n’est ouvert.|No administration, database or file sharing port is open.
+Aucun port connu pour le moment. Lancez un scan qui cherche les ports.|No known port yet. Start a scan that looks for ports.
+Ce qui expire bientôt|What expires soon
+Certificats|Certificates
+Noms de domaine|Domain names
+aussi sur {n} autre adresse|also on {n} other address
+aussi sur {n} autres adresses|also on {n} other addresses
+Nom de domaine|Domain name
+Les dates des certificats seront lues au prochain scan qui visite les sites.|Certificate dates will be read by the next scan that visits the sites.
+Date inconnue, à lire dans la fiche du domaine :|Date unknown, to be read from the page of the domain:
+{n} port différent|{n} different port
+{n} ports différents|{n} different ports
+{n} technologie|{n} technology
+{n} technologies|{n} technologies
+Là depuis|There for
+Toujours|Any time
+L’outil a-t-il bien tout regardé ?|Has the tool looked at everything?
+Sites testés depuis 7 jours|Websites tested in the last 7 days
+Parmi ceux qui répondent|Among those that answer
+Scans depuis 30 jours|Scans in the last 30 days
+et {n} test d’une seule adresse|and {n} test of a single address
+et {n} tests d’une seule adresse|and {n} tests of a single address
+Domaines surveillés|Monitored domains
+{n} surveillance programmée|{n} scheduled scan
+{n} surveillances programmées|{n} scheduled scans
+Dernier test de chaque site|Last test of each website
+Part des sites qui répondent et dont les failles ont été cherchées jusqu’au bout depuis 7 jours.|Share of the websites that answer and were fully checked for flaws in the last 7 days.
+{n} adresse répond sans site web : l’outil relève ses ports, mais n’y cherche pas de failles.|{n} address answers without a website: the tool lists its ports, but does not look for flaws there.
+{n} adresses répondent sans site web : l’outil relève leurs ports, mais n’y cherche pas de failles.|{n} addresses answer without a website: the tool lists their ports, but does not look for flaws there.
+Scans par semaine|Scans per week
+À tester|To test
+Les 10 premières sur {n}.|The first 10 of {n}.
+Tous les sites qui répondent ont été testés cette semaine.|All the websites that answer were tested this week.
+Aucun site ne répond pour le moment.|No website answers at the moment.
+Prochains scans|Next scans
+Programmation|Schedule
+Aucun scan programmé : l’outil ne regarde que quand quelqu’un le lance.|No scheduled scan: the tool only looks when someone starts it.
+< 30 j|< 30 d
+30 à 60 j|30 to 60 d
+60 à 90 j|60 to 90 d
+> 90 j|> 90 d
+Rien n’expire dans les 90 prochains jours.|Nothing expires in the next 90 days.

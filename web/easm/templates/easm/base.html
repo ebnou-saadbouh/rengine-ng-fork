@@ -15,7 +15,7 @@
 <div class="top" data-poll="{% go "live" %}">
 <form class="find" role="search" method="get" action="{% go "search" %}"><label class="sr" for="find">{% t "Rechercher partout" %}</label><input id="find" type="search" name="q" value="{% if section == "search" %}{{ q }}{% endif %}" placeholder="{% t "Adresse, IP, faille ou CVE" %}" autocomplete="off"><kbd aria-hidden="true">/</kbd><button aria-label="{% t "Rechercher" %}">{% icon "find" %}</button></form>
 <div class="right">
-<a class="live" href="{% go "history" %}" data-live{% if not live.running %} hidden{% endif %}><span class="dot" aria-hidden="true"></span><span data-live-text>{{ live.text }}</span></a>
+<a class="live" href="{% go "history" %}" title="{{ live.text }}" data-live{% if not live.running %} hidden{% endif %}><span class="dot" aria-hidden="true"></span><span data-live-text>{{ live.text }}</span></a>
 {% include "easm/quick.html" %}
 <details class="menu"><summary><span class="ava" aria-hidden="true">{{ user.username|first }}</span><span>{{ user.username }}</span>{% icon "down" 16 %}</summary>
 <div class="pop"><div class="who"><strong>{{ user.username }}</strong><span class="sm mut">{% t "Rôle" %}{% colon %} {{ role|tr }}</span></div>

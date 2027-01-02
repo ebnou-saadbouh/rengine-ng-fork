@@ -3,7 +3,7 @@
 <header class="head"><div><span class="mut">{% if last %}{% t "Dernier scan terminé : {scan}, {when}" scan=last.scan_type|engine when=last.stop_scan_date|default:last.start_scan_date|moment %}{% else %}{% t "Aucun scan terminé pour le moment" %}{% endif %}</span>
 <h1>{% if not known %}{% t "Commençons par vos domaines" %}{% elif urgent %}{% tn urgent "{n} faille à corriger en premier" "{n} failles à corriger en premier" %}{% elif fresh %}{% tn fresh "{n} faille nouvelle cette semaine, aucune urgente" "{n} failles nouvelles cette semaine, aucune urgente" %}{% elif todo_count %}{% tn todo_count "Rien de nouveau cette semaine, {n} faille à traiter" "Rien de nouveau cette semaine, {n} failles à traiter" %}{% else %}{% t "Rien à traiter aujourd’hui" %}{% endif %}</h1></div>
 {% if can.scan %}<a class="btn main" href="{% go "scans" %}">{% t "Lancer un scan" %}</a>{% endif %}</header>
-<nav class="tabs" aria-label="{% t "Vues" %}"><a href="{% go "today" %}" aria-current="page">{% t "À faire" %}</a><a href="{% go "charts" %}">{% t "Graphiques" %}</a></nav>
+{% include "easm/chart_tabs.html" with on="today" %}
 
 {% if broken %}<p class="note warn"><strong class="b">{% t "Le dernier scan n’a pas tout testé." %}</strong> {{ broken.error_message|why }} <a href="{% go "scan" broken.id %}">{% t "Détail" %}</a></p>{% endif %}
 {% if known and threats.old %}{% include "easm/threats.html" %}{% endif %}

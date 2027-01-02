@@ -8,7 +8,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from easm import actions, data
+from easm import actions, data, stats
 from easm.base import RESULTS, SCAN, TARGETS, go, may, number, paginate, screen, show
 from easm.i18n import _, counted
 from easm.models import CANDIDATE, STATE_CHOICES, AssetNote
@@ -46,6 +46,8 @@ def _filtered(request, project):
         rows = rows.filter(data.interesting() | Q(is_important=True))
     elif get.get('only') == 'risk':
         rows = rows.filter(waiting__gt=0)
+    elif get.get('only') in stats.ONLY:
+        rows = stats.only(project, rows, get['only'])
     from django.db.models import F
     order = SORTS.get(get.get('sort'), SORTS['risk'])
     return rows.order_by(*(F('worst').asc(nulls_last=True) if o == 'worst' else o for o in order))
@@ -117,7 +119,7 @@ def assets(request, project):
     everything = data.hosts(project)
     return show(request, 'assets.html', {
         'page': page, 'total': page.paginator.count, 'known': everything.count(),
-        'domains': Domain.objects.filter(project=project).order_by('name'), 'states': STATE_CHOICES,
+        'domains': Domain.objects.filter(project=project).order_by('name'), 'states': STATE_CHOICES, 'only': stats.ONLY.items(),
         'offer': [(k, label) for k, label, _name in actions.ONE_ADDRESS],
         'teams': AssetNote.objects.filter(project=project).exclude(team='').order_by('team').values_list('team', flat=True).distinct(),
         'waiting': everything.filter(review=CANDIDATE).count(),
@@ -224,6 +226,7 @@ def asset(request, project, host_id):
         'pages': pages.values('http_url').distinct().count(), 'files': sorted(found.values(), key=lambda f: (f.http_status, f.url or ''))[:60],
         'past': _past(host)[:30], 'tests': tests[:8], 'test_names': data.TEST,
         'offer': [(k, label) for k, label, _e in actions.ONE_ADDRESS], 'neighbours': neighbours[:20],
+        'certificates': [c for c in stats.certificates(project) if c.subdomain.target_domain_id == host.target_domain_id and host.name in c.hosts],
         'busy': tests.filter(status__in=data.IN_PROGRESS).exists(), 'can_important': True,
         'poll_state': _state(project),
     }, 'assets')

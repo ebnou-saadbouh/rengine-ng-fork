@@ -12,7 +12,7 @@ from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from easm import data, i18n
-from easm.i18n import _, html, is_english, plural, translate
+from easm.i18n import _, counted, html, is_english, plural, translate
 
 register = template.Library()
 
@@ -125,7 +125,7 @@ def http_class(code):
 
 
 @register.filter
-def day(value):
+def day(value, year=True):
     """28 déc., with the year when it is not this one."""
     from django.utils.formats import date_format
     from django.utils.translation import get_language
@@ -134,7 +134,7 @@ def day(value):
     if hasattr(value, 'hour'):
         value = timezone.localtime(value)
     english = (get_language() or 'fr').startswith('en')
-    pattern = ('M j' if english else 'j b') + ('' if value.year == timezone.localdate().year else (', Y' if english else ' Y'))
+    pattern = ('M j' if english else 'j b') + ('' if not year or value.year == timezone.localdate().year else (', Y' if english else ' Y'))
     return date_format(value, pattern) if english else date_format(value, pattern.replace('b', 'N'))
 
 
@@ -247,7 +247,7 @@ def top(counter, n=8):
 
 @register.simple_tag
 def bars(rows, link='', color='var(--c2)', limit=8):
-    """Horizontal bars. rows: [{'label', 'n', 'url'?, 'iso'?}]"""
+    """Horizontal bars. rows: [{'label', 'n', 'sub'?, 'url'?, 'iso'?, 'text'?, 'color'?}]"""
     rows = list(rows)[:limit]
     if not rows:
         return format_html('<p class="mut">{}</p>', _('Rien à montrer pour le moment.'))
@@ -261,8 +261,8 @@ def bars(rows, link='', color='var(--c2)', limit=8):
             return format_html('<a href="{}">{}</a>', row['url'], label)
         return label
     return format_html('<ul class="bars">{}</ul>', format_html_join('', (
-        '<li><span class="n" title="{}">{}</span><i style="width:{}%;background:{}"></i><span class="v num">{}</span></li>'),
-        ((r['label'], name(r), f"{100 * r['n'] / top:.1f}", mark_safe(color), r['n']) for r in rows)))
+        '<li><span class="n" title="{}">{}{}</span><i style="width:{}%;background:{}"></i><span class="v num">{}</span></li>'),
+        ((r['label'], name(r), format_html('<small>{}</small>', r['sub']) if r.get('sub') else '', f"{100 * r['n'] / top:.1f}", mark_safe(r.get('color', color)), r.get('text', r['n'])) for r in rows)))
 
 
 def _scale(top):
@@ -272,26 +272,83 @@ def _scale(top):
     return top, top
 
 
+def _columns(cols, series, height=170, grouped=False):
+    """One column per row of `cols`: {'name', 'tip', 'values'}, stacked from the bottom or
+    side by side. series: [(label, color)], in the order of the values."""
+    step, top = _scale(max([(max if grouped else sum)(c['values']) for c in cols] or [1]) or 1)
+    k = height / top
+    out = [f'<span class="gl" style="top:{height - v * k:.0f}px"></span><span class="gt num" style="top:{height - v * k:.0f}px">{v}</span>'
+           for v in range(0, top + 1, step)]
+    for c in cols:
+        drawn = [(v, color) for v, (_label, color) in zip(c['values'], series) if v or grouped]
+        blocks = ''.join(f'<i style="height:{max(round(v * k), 3) if v else 0}px;background:{color};border-radius:{"4px 4px 0 0" if grouped or not i else "0"}"></i>'
+                         for i, (v, color) in enumerate(drawn))
+        tip, tag = escape(c['tip']), f'a href="{escape(c["url"])}"' if c.get('url') else 'span tabindex="0" role="img"'
+        out.append(f'<{tag} class="co{" two" if grouped else ""}" style="height:{height}px" data-tip="{tip}" aria-label="{tip}">{blocks}</{tag.split(" ")[0]}>')
+    legend = ''.join(f'<span><i style="background:{color}"></i>{escape(_(label))}</span>' for label, color in series)
+    names = ''.join(f'<span>{escape(c["name"])}</span>' for c in cols)
+    wrap = ' w' if len(cols) < 6 else ''
+    return mark_safe(f'<div class="leg">{legend}</div><div class="trend" style="margin-top:18px">{"".join(out)}</div><div class="xl{wrap}" aria-hidden="true">{names}</div>')
+
+
+def _by_week(weeks, values, tip):
+    every = 1 if len(weeks) <= 8 else 2
+    return [{'name': day(w['end'], False) if (len(weeks) - 1 - i) % every == 0 else '', 'values': values(w),
+             'tip': _('Semaine finie le {day}', day=day(w['end'])) + '\n' + tip(w)} for i, w in enumerate(weeks)]
+
+
+URGENT, OTHERS = ('Urgentes (P1, P2)', 'var(--c1)'), ('Autres (P3, P4)', 'var(--c2)')
+
+
 @register.simple_tag
 def trend(weeks, height=170):
-    """Stacked columns: urgent findings below the others, one column per week."""
-    step, top = _scale(max([w['urgent'] + w['other'] for w in weeks] or [1]) or 1)
-    k = height / top
-    grid = ''.join(f'<span class="gl" style="top:{height - v * k:.0f}px"></span><span class="gt num" style="top:{height - v * k:.0f}px">{v}</span>'
-                   for v in range(0, top + 1, step))
-    cols, labels = [], []
-    every = 1 if len(weeks) <= 8 else 2
-    for i, w in enumerate(weeks):
-        tip = _('Semaine finie le {day}', day=day(w['end'])) + '\n' + _('{a} urgentes, {b} autres', a=w['urgent'], b=w['other'])
-        tip += '\n' + _('{a} arrivées, {b} réglées', a=w['new'], b=w['fixed'])
-        a, b = round(w['urgent'] * k), round(w['other'] * k)
-        cols.append(f'<span class="co" tabindex="0" role="img" style="height:{height}px" data-tip="{escape(tip)}" aria-label="{escape(tip)}">'
-                    + (f'<i style="height:{max(a, 3)}px;background:var(--c1);border-radius:4px 4px 0 0"></i>' if a else '')
-                    + (f'<i style="height:{max(b, 3)}px;background:var(--c2);border-radius:{"0" if a else "4px 4px 0 0"}"></i>' if b else '') + '</span>')
-        labels.append(f'<span>{day(w["end"]) if (len(weeks) - 1 - i) % every == 0 else ""}</span>')
-    legend = (f'<div class="leg"><span><i style="background:var(--c1)"></i>{_("Urgentes (P1, P2)")}</span>'
-              f'<span><i style="background:var(--c2)"></i>{_("Autres (P3, P4)")}</span></div>')
-    return mark_safe(f'{legend}<div class="trend" style="margin-top:18px">{grid}{"".join(cols)}</div><div class="xl" aria-hidden="true">{"".join(labels)}</div>')
+    """Findings to fix at the end of each week, the urgent ones on top."""
+    return _columns(_by_week(weeks, lambda w: (w['urgent'], w['other']), lambda w: (
+        _('{a} urgentes, {b} autres', a=w['urgent'], b=w['other']) + '\n' + _('{a} arrivées, {b} réglées', a=w['new'], b=w['fixed']))),
+        [URGENT, OTHERS], height)
+
+
+@register.simple_tag
+def flow(weeks, height=170):
+    """Findings that arrived and findings settled, week after week."""
+    return _columns(_by_week(weeks, lambda w: (w['new'], w['fixed']), lambda w: _('{a} arrivées, {b} réglées', a=w['new'], b=w['fixed'])),
+                    [('Arrivées', 'var(--c3)'), ('Réglées', 'var(--c2)')], height, grouped=True)
+
+
+AGE = {'7': 'Moins de 7 jours', '30': '7 à 30 jours', '90': '30 à 90 jours', 'old': 'Plus de 90 jours'}
+
+
+@register.simple_tag(takes_context=True)
+def ages(context, rows, height=170):
+    """Findings to fix, by time since their first sighting."""
+    return _columns([{'name': _(AGE[r['key']]), 'values': (r['urgent'], r['other']), 'url': go(context, 'findings') + f'?age={r["key"]}',
+                      'tip': _(AGE[r['key']]) + '\n' + _('{a} urgentes, {b} autres', a=r['urgent'], b=r['other'])} for r in rows],
+                    [URGENT, OTHERS], height)
+
+
+@register.simple_tag
+def scan_weeks(weeks, height=170):
+    """Finished scans per week and how they ended."""
+    kinds = ('failed', 'partial', 'stopped', 'done')  # from the top of the column
+    return _columns(_by_week(weeks, lambda w: [w[k] for k in kinds], lambda w: _(
+        '{a} terminés, {b} incomplets, {c} échoués, {d} arrêtés', a=w['done'], b=w['partial'], c=w['failed'], d=w['stopped'])),
+        [('Échoués', 'var(--c1)'), ('Incomplets', 'var(--c4)'), ('Arrêtés', 'var(--bd)'), ('Terminés', 'var(--c2)')], height)
+
+
+LEFT = {'past': 'Expiré', '30': '< 30 j', '60': '30 à 60 j', '90': '60 à 90 j', 'later': '> 90 j'}
+
+
+@register.filter
+def left(key):
+    return _(LEFT.get(key, key))
+
+
+@register.filter
+def remaining(days):
+    """« expiré depuis 3 jours », « dans 12 jours »"""
+    if days < 0:
+        return counted(-days, 'expiré depuis {n} jour', 'expiré depuis {n} jours')
+    return counted(days, 'dans {n} jour', 'dans {n} jours') if days else _('se termine aujourd’hui')
 
 
 @register.simple_tag
@@ -313,7 +370,7 @@ def line(weeks):
                    f'<circle cx="{x(i):.0f}" cy="{y(w["n"]):.0f}" r="16" fill="transparent"/><circle cx="{x(i):.0f}" cy="{y(w["n"]):.0f}" r="4.5" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/></g>'
                    for i, w in enumerate(weeks))
     every = 1 if len(weeks) <= 6 else 2
-    names = ''.join(f'<text x="{x(i):.0f}" y="224" font-size="13" text-anchor="middle" fill="var(--mut)">{day(w["end"])}</text>'
+    names = ''.join(f'<text x="{x(i):.0f}" y="224" font-size="13" text-anchor="middle" fill="var(--mut)">{day(w["end"], False)}</text>'
                     for i, w in enumerate(weeks) if (len(weeks) - 1 - i) % every == 0)
     return mark_safe(f'<svg viewBox="0 0 600 232" style="display:block;width:100%;height:auto;overflow:visible">{grid}'
                      f'<path d="{path}" fill="none" stroke="var(--c2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{dots}{names}</svg>')
