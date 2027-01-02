@@ -25,7 +25,7 @@ from reNgine.asm import scope
 from reNgine.definitions import FAILED_TASK, RUNNING_TASK, SUCCESS_TASK
 from scanEngine.models import EngineType, InterestingLookupModel
 from startScan.models import (
-    Command, DirectoryFile, DirectoryScan, Dork, Email, Employee, EndPoint, IpAddress,
+    Command, DirectoryFile, DirectoryScan, Dork, Email, Employee, EndPoint, Exposure, IpAddress,
     MetaFinderDocument, Port, ScanActivity, ScanHistory, ScopePolicy, ScopeRule, Subdomain,
     SubScan, Technology, Vulnerability, VulnerabilityLifecycle,
 )
@@ -297,6 +297,7 @@ class PageTests(TwoProjects):
         'startScan.ScanHistory': 'scan', 'startScan.Vulnerability': 'vuln', 'targetApp.Domain': 'domain',
         'targetApp.Organization': 'org', 'django_celery_beat.PeriodicTask': 'task',
         'startScan.VulnerabilityLifecycle': 'lifecycle', 'startScan.Subdomain': 'sub', 'startScan.SubScan': 'subscan',
+        'startScan.Exposure': 'exposure',
     }
 
     def test_every_page_with_an_id_is_declared(self):
@@ -310,6 +311,9 @@ class PageTests(TwoProjects):
                         self.assertEqual({p for p in params if p != 'slug'}, {access._PAGE_OBJECTS[name][0]}, name)
 
     def test_pages_refuse_the_id_of_another_project(self):
+        now = timezone.now()
+        self.b['exposure'] = Exposure.objects.create(domain=self.b['domain'], kind='service', key='x', host='b.example', port=22,
+                                                     problem='22', first_seen=now, last_seen=now)
         client = self.login(self.pentester)
         with mock.patch('startScan.views.run_command') as run, mock.patch('targetApp.views.run_command') as run2:
             for name, (argument, label) in access._PAGE_OBJECTS.items():

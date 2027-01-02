@@ -130,6 +130,7 @@ def port_scan(self, hosts=None, ctx=None, description=None):
     results = []
     urls = []
     ports_data = {}
+    from reNgine.asm.leads import unanswered_ip
     web_services = []
     seen_open = defaultdict(set)  # ASM fork: {(name, ip): {ports}}, for the inventory
     
@@ -177,9 +178,11 @@ def port_scan(self, hosts=None, ctx=None, description=None):
         endpoints_created = []
         
         if is_web_port:
+            # === ASM fork: by its name, until a person says that this IP is ours ===
+            target = host if unanswered_ip(ip_address, self.domain.id, chosen=ctx.get('subdomain_id')) else ip_address
             if port_number == 80:
                 # Port 80: Only HTTP (default port)
-                http_url = f'http://{ip_address}'
+                http_url = f'http://{target}'
                 endpoint, created = save_endpoint(
                     http_url,
                     ctx=ctx,
@@ -193,7 +196,7 @@ def port_scan(self, hosts=None, ctx=None, description=None):
                     
             elif port_number == 443:
                 # Port 443: Only HTTPS (default port) 
-                http_url = f'https://{ip_address}'
+                http_url = f'https://{target}'
                 endpoint, created = save_endpoint(
                     http_url,
                     ctx=ctx,
@@ -208,7 +211,7 @@ def port_scan(self, hosts=None, ctx=None, description=None):
             else:
                 # For other web ports: Create both HTTP and HTTPS endpoints
                 for scheme in ['http', 'https']:
-                    http_url = f'{scheme}://{ip_address}:{port_number}'
+                    http_url = f'{scheme}://{target}:{port_number}'
                     endpoint, created = save_endpoint(
                         http_url,
                         ctx=ctx,

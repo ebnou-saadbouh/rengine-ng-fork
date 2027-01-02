@@ -45,6 +45,7 @@ from reNgine.tasks.asm_enrichment import (
     refresh_kev_catalog,
     enrich_vulnerabilities,
     build_scan_diff,
+    recheck_exposure,
     recheck_finding,
 )
 
@@ -75,6 +76,7 @@ __all__ = [
     'query_ip_history',
     'query_reverse_whois', 
     'query_whois',
+    'recheck_exposure',
     'recheck_finding',
     'refresh_kev_catalog',
     'remove_duplicate_endpoints',

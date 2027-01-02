@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
-from startScan.models import VulnerabilityEvent
+from startScan.models import Asset, AssetPort, Certificate, Exposure, Lead, VulnerabilityEvent
 from startScan.tests.test_access_control import TwoProjects
 
 
@@ -29,6 +29,21 @@ class EasmCase(TwoProjects):
             lc.template_id = 't'
             lc.save()
             VulnerabilityEvent.objects.create(lifecycle=lc, kind='seen', scan=d['scan'], occurred_at=timezone.now() - timedelta(days=1))
+
+    def discovered(self):
+        """One sensitive service and one unknown domain for each project, as a scan leaves them."""
+        from reNgine.asm import exposures, leads
+        now = timezone.now()
+        for d in (self.a, self.b):
+            name = d['sub'].name
+            asset, _new = Asset.objects.get_or_create(domain=d['domain'], name=name, defaults={'first_seen': now - timedelta(days=9), 'last_answered': now})
+            AssetPort.objects.create(asset=asset, ip='203.0.113.77', number=22, first_seen=now - timedelta(days=3), last_seen=now)
+            Certificate.objects.create(subdomain=d['sub'], not_after=now + timedelta(days=90), fingerprint=d['project'].slug.ljust(64, 'x'),
+                                       names=[name, f"filiale-{d['project'].slug}.example"])
+            exposures.sync(d['project'])
+            leads.sync(d['project'])
+            d['exposure'] = Exposure.objects.get(domain=d['domain'], kind='service')
+            d['lead'] = Lead.objects.get(project=d['project'], kind='domain')
 
     @contextmanager
     def tasks(self, answer=None):

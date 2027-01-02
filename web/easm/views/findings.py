@@ -5,15 +5,16 @@ from django.contrib import messages
 from django.db.models import Case, Count, IntegerField, Max, Min, Q, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 from easm import data, stats, story
-from easm.base import DECIDE, RESULTS, SCAN, go, may, number, paginate, screen, show
+from easm.base import DECIDE, RESULTS, SCAN, done, go, may, number, paginate, screen, show
 from easm.i18n import _, counted, stored
 from easm.templatetags.easm import AGE
 
-TABS = (('todo', 'À traiter'), ('new', 'Nouvelles'), ('reappeared', 'Réapparues'), ('to_confirm', 'À confirmer'),
+TABS = (('todo', 'À traiter'), ('urgent', 'Urgentes'), ('kev', 'Liste KEV'), ('new', 'Nouvelles'), ('reappeared', 'Réapparues'), ('to_confirm', 'À confirmer'),
         ('review', 'Décisions à revoir'), ('unofficial', 'Tests non officiels'), ('info', 'Pour information'),
         ('fixed', 'Corrigées'), ('not_exposed', 'Plus exposées'), ('decided', 'Décidées'), ('all', 'Toutes'))
 SORTS = {'priority': ('priority_tier', '-severity', '-last_seen_date'), 'recent': ('-first_seen_date',),
@@ -31,6 +32,8 @@ def _tab(name, unsigned, rows):
     active = data.ACTIVE & data.UNDECIDED
     return {
         'todo': lambda: rows.filter(active).exclude(data.INFO),
+        'urgent': lambda: rows.filter(active, priority_tier__lte=2),
+        'kev': lambda: rows.filter(active, last_vuln__is_kev=True),
         'info': lambda: rows.filter(active & data.INFO),
         'new': lambda: rows.filter(status='new').exclude(data.INFO),
         'reappeared': lambda: rows.filter(status='reappeared').exclude(data.INFO),
@@ -157,9 +160,11 @@ def _decide(request, project, lc_id=None):
     elif decision == 'risk_accepted' and not until:
         messages.error(request, _('Un risque accepté doit avoir une date de fin.'))
     else:
+        fresh = decision != 'remediate' and all(lc.disposition == 'remediate' for lc in rows)
         for lc in with_their_ip(rows):
             record_decision(lc, request.user, decision, reason, until)
-        messages.success(request, counted(len(rows), 'Décision enregistrée pour {n} faille.', 'Décision enregistrée pour {n} failles.'))
+        done(request, counted(len(rows), 'Décision enregistrée pour {n} faille.', 'Décision enregistrée pour {n} failles.'),
+             reverse('easm_findings', args=[project.slug]) if fresh else None, id=[lc.pk for lc in rows], disposition='remediate')
     return back
 
 

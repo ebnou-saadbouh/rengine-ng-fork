@@ -1,4 +1,4 @@
-{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Réglages" %} · EASM{% endblock %}
+{% extends base|default:"easm/base.html" %}{% load easm %}{% block title %}{% t "Réglages" %} · EASM{% endblock %}
 {% block main %}
 <header class="head"><div><h1>{% t "Réglages" %}</h1><span class="sub">{% t "Projet" %} {{ project.name }}</span></div></header>
 {% if not strict %}<p class="note warn">{% t "Le périmètre n’est pas imposé sur ce projet : l’outil accepte n’importe quel domaine." %} <a href="{% go "scope" %}">{% t "Imposer le périmètre" %}</a></p>{% endif %}

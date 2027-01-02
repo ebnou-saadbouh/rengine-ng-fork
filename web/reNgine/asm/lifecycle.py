@@ -313,6 +313,7 @@ def update_lifecycle(scan_history_id, subscan_id=None):
     Can be called again for the same scan, or for an old one. Fail-soft: never raises.
     """
     from django.db.models import F
+    from reNgine.asm.leads import unanswered_ip
     from reNgine.definitions import SUCCESS_TASK, VULNERABILITY_SCAN
     from startScan.models import (
         ScanHistory, SubScan, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle,
@@ -381,7 +382,9 @@ def update_lifecycle(scan_history_id, subscan_id=None):
                         and (scan.tasks is None or VULNERABILITY_SCAN in scan.tasks))
             for lc in rows.values() if complete else ():
                 if (lc.vuln_key not in found and lc.status in VULN_STATUS_ACTIVE
-                        and lc.first_seen_date < scan.start_scan_date):
+                        and lc.first_seen_date < scan.start_scan_date
+                        # not tested by this scan: nothing to say about it
+                        and not unanswered_ip(lc.subdomain_name, scan.domain_id)):
                     events.append(VulnerabilityEvent(
                         lifecycle=lc, kind=EVENT_NOT_SEEN, scan=scan, details=details,
                         occurred_at=scan.start_scan_date))

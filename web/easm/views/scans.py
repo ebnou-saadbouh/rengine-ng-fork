@@ -11,11 +11,10 @@ from django.utils import timezone
 from easm import actions, data
 from easm.base import RESULTS, SCAN, go, number, paginate, screen, show
 from easm.i18n import _, counted
+from easm.templatetags.easm import lasted
 
 NAME = r'(\*\.)?[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)+'
-HOW = (('now', 'Tout de suite'), ('day', 'Chaque jour'), ('week', 'Chaque semaine'), ('month', 'Chaque mois'),
-       ('hours', 'Toutes les quelques heures'), ('once', 'Une seule fois, plus tard'))
-
+HOW = (('now', 'Tout de suite'), ('week', 'Chaque semaine'), ('month', 'Chaque mois'), ('once', 'Une seule fois, plus tard'))
 
 def _lines(text):
     return list(dict.fromkeys(x.strip() for x in (text or '').replace(',', '\n').splitlines() if x.strip()))
@@ -35,37 +34,48 @@ def _with_changes(rows):
     return rows
 
 
+def _usual(project, engine):
+    """How long this kind of scan took lately on this project, in words."""
+    ends = [x for x in data.scans(project).filter(scan_type=engine, scan_status=2).values_list('start_scan_date', 'stop_scan_date')[:5] if all(x)] if engine else []
+    return lasted(timezone.now() - sum((stop - start for start, stop in ends), timedelta()) / len(ends)) if ends else ''
+
+
 @screen(act=SCAN)
 def launch(request, project):
+    from reNgine.asm.monitoring import get_known_subdomains
     from scanEngine.models import EngineType
     from startScan.models import ScopePolicy
     from targetApp.models import Domain, Organization
     engines = list(EngineType.objects.order_by('engine_name'))
-    by_name = {e.engine_name.strip().lower(): e for e in engines}
-    monitor, discover = by_name.get(data.MONITOR.lower()), by_name.get(data.DISCOVER.lower())
+    known = next((e for e in engines if e.engine_name.strip().lower() == data.MONITOR.lower()), None)
+    complete = actions.complete_engine()
     domains = list(Domain.objects.filter(project=project).order_by('name'))
     if request.method == 'POST':
-        return _start(request, project, engines, domains)
+        return _start(request, project, engines, domains, {'all': complete, 'known': known})
     picked = {number(x) for x in request.GET.getlist('domain')}
     if group := number(request.GET.get('group')):
         picked |= set(Organization.objects.filter(project=project, id=group).values_list('domains', flat=True))
-    from reNgine.asm.monitoring import get_known_subdomains
     for d in domains:
         d.known = len(get_known_subdomains(d.id))
         d.on = d.id in picked or len(domains) == 1
-    tomorrow = timezone.localdate() + timedelta(days=1)
+    kinds = [{'key': key, 'label': label, 'text': text, 'usual': _usual(project, engine)} for key, label, text, engine in (
+        ('all', 'Tout regarder', 'Cherche ce qui est nouveau, revérifie ce qui est connu et teste les failles.', complete),
+        ('known', 'Vérifier le connu', 'Revérifie les adresses déjà connues et leurs failles. Ne cherche rien de nouveau.', known)) if engine]
+    kinds.append({'key': 'one', 'label': 'Une seule adresse', 'text': 'Pour contrôler une correction, ou regarder une adresse de plus près.', 'usual': ''})
+    kind = request.GET.get('kind') or ('other' if number(request.GET.get('engine')) else kinds[0]['key'])
     return show(request, 'scans.html', {
-        'monitor': monitor, 'discover': discover, 'domains': domains, 'hows': HOW, 'tomorrow': tomorrow,
+        'kinds': kinds, 'kind': kind, 'domains': domains, 'hows': HOW, 'tomorrow': timezone.localdate() + timedelta(days=1),
         'engines': [{'id': e.id, 'label': _(data.engine_label(e)), 'name': e.engine_name,
                      'tests': [data.TEST[t] for t in e.tasks if t in data.TEST]} for e in engines
-                    if e not in (monitor, discover) and not e.engine_name.lower().startswith('subscan')],
+                    if e not in (complete, known) and not e.engine_name.lower().startswith('subscan')],
         'groups': [{'name': g.name, 'ids': ' '.join(str(i) for i in g.domains.values_list('id', flat=True))}
                    for g in Organization.objects.filter(project=project).order_by('name')],
         'recent': _with_changes(list(data.scans(project)[:5])),
         'running': [_live(s) for s in data.scans(project).filter(scan_status__in=data.IN_PROGRESS).prefetch_related('scanactivity_set')],
         'strict': ScopePolicy.objects.filter(project=project, strict_mode=True).exists(),
-        'chosen': request.GET.get('engine') or (str(monitor.id) if monitor else ''),
-        'how': request.GET.get('how') or 'now',
+        'chosen': request.GET.get('engine') or '', 'how': request.GET.get('how') if request.GET.get('how') in dict(HOW) else 'now',
+        'names': data.hosts(project).filter(data.UP).order_by('name').values_list('name', flat=True)[:1500],
+        'tests': [(k, label) for k, label, _name in actions.ONE_ADDRESS],
     }, 'scans')
 
 
@@ -74,10 +84,27 @@ def _live(scan):
     return scan
 
 
-def _start(request, project, engines, domains):
+def _one_address(request, project):
+    """The third choice: tests on one address of the inventory."""
+    name = (request.POST.get('address') or '').strip().lower()
+    host = data.hosts(project).filter(name=name).select_related('target_domain').first()
+    if host is None:
+        messages.error(request, _('Cette adresse n’est pas dans l’inventaire. Choisissez-en une dans la liste.'))
+        return go(project, 'scans', query='?kind=one')
+    started, why = actions.test_address(host, request.POST.getlist('test'))
+    if started:
+        messages.success(request, counted(started, '{n} test lancé sur cette adresse.', '{n} tests lancés sur cette adresse.'))
+        return go(project, 'asset', host.id, query='#tests')
+    messages.error(request, _(why or 'Choisissez au moins un test.'))
+    return go(project, 'scans', query='?kind=one')
+
+
+def _start(request, project, engines, domains, usual):
     from reNgine.asm.scope import is_scan_allowed
-    back = go(project, 'scans')
-    engine = next((e for e in engines if e.id == number(request.POST.get('engine'))), None)
+    back, kind = go(project, 'scans'), request.POST.get('kind', 'other')
+    if kind == 'one':
+        return _one_address(request, project)
+    engine = usual.get(kind) or next((e for e in engines if e.id == number(request.POST.get('engine'))), None)
     ids = {number(x) for x in request.POST.getlist('domain')}
     chosen = [d for d in domains if d.id in ids]
     how = request.POST.get('how', 'now')
@@ -108,12 +135,11 @@ def _start(request, project, engines, domains):
         messages.success(request, _('{n} scans lancés.', n=len(chosen)))
         return go(project, 'history')
     at = actions.parse_moment(request.POST.get('date'), request.POST.get('time'))
-    every = number(request.POST.get('every')) or 6
-    if how not in dict(HOW) or at is None or (how == 'once' and at <= timezone.now()) or every > 720:
+    if how not in dict(HOW) or at is None or (how == 'once' and at <= timezone.now()):
         messages.error(request, _('La date ou l’heure n’est pas valide.'))
         return back
     for domain in chosen:
-        actions.plan_scan(domain, engine, request.user, how, at, every, imported, excluded)
+        actions.plan_scan(domain, engine, request.user, how, at, imported, excluded)
     messages.success(request, counted(len(chosen), '{n} scan programmé.', '{n} scans programmés.'))
     return go(project, 'planned')
 

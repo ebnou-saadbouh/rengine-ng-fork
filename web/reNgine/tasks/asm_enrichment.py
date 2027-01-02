@@ -4,6 +4,7 @@
 - enrich_vulnerabilities: re-run enrichment/triage for a scan on demand
   (the vulnerability scan already calls the enrichment logic inline at the end).
 - recheck_finding: run the same test again for one finding of the register.
+- recheck_exposure: look again at one exposure (port, certificate, domain).
 """
 
 from celery.utils.log import get_task_logger
@@ -45,3 +46,13 @@ def recheck_finding(lifecycle_id, user_id=None):
     rows = (VulnerabilityLifecycle.objects.filter(pk=lifecycle_id)
             .select_related('domain__project', 'last_seen_scan__scan_type'))
     return recheck(rows, author=get_user_model().objects.filter(pk=user_id).first())
+
+
+@app.task(name='recheck_exposure', queue='io_queue')
+def recheck_exposure(exposure_id, user_id=None):
+    """Look again at one exposure of the register, asked by a user (button)."""
+    from django.contrib.auth import get_user_model
+    from reNgine.asm.exposures import recheck
+    from startScan.models import Exposure
+    row = Exposure.objects.select_related('domain__project', 'domain__domain_info').filter(pk=exposure_id).first()
+    return recheck(row, author=get_user_model().objects.filter(pk=user_id).first()) if row else None

@@ -1,0 +1,10 @@
+{% extends base|default:"easm/base.html" %}{% load easm %}{% block title %}{% t "Réglées et acceptées" %} · EASM{% endblock %}
+{% block main %}
+<header class="head"><div><h1>{% t "Réglées et acceptées" %}</h1><span class="sub">{% t "Ce qui n’attend plus personne, avec la raison." %}</span></div></header>
+<div class="picks">{% for k, l, n in outcomes %}<a class="pick" href="{% qs outcome=k %}"{% if k == wanted %} aria-current="page"{% endif %}>{{ l|tr }} <b>{{ n }}</b></a>{% endfor %}</div>
+<form class="filters" method="get" data-auto><input type="hidden" name="outcome" value="{{ wanted }}"><div class="fld big"><label for="q">{% t "Rechercher" %}</label><input id="q" name="q" type="search" value="{{ params.q }}" placeholder="{% t "Nom, adresse ou raison" %}"></div></form>
+{% if total %}<section class="tbl"><div class="sc"><table><thead><tr><th scope="col">{% t "Quoi" %}</th><th scope="col" class="h3c">{% t "Adresse" %}</th><th scope="col">{% t "Issue" %}</th><th scope="col" class="h2">{% t "Raison" %}</th><th scope="col" class="h3c">{% t "Date" %}</th></tr></thead><tbody>
+{% for r in page %}<tr><td><a class="ttl" data-side href="{% go r.kind r.id %}">{{ r.what }}</a></td><td class="h3c mono">{{ r.host }}{% if r.port %}:{{ r.port }}{% endif %}</td><td><span class="chip {{ r.css }}">{{ r.label|tr }}</span></td><td class="h2">{{ r.reason|default:""|truncatechars:90 }}{% if r.until %}<span class="under">{% t "jusqu’au {day}" day=r.until|day %}</span>{% endif %}</td><td class="h3c nw">{{ r.when|day }}{% if r.who %}<span class="under">{{ r.who }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div><div class="foot"><span>{% tn total "{n} ligne" "{n} lignes" %}</span>{% include "easm/pager.html" %}</div></section>
+{% else %}<section class="panel empty"><h2>{% t "Rien ici pour le moment" %}</h2><p class="mut">{% t "Une ligne arrive ici quand une correction est vérifiée, ou quand une personne décide de l’accepter ou de l’écarter." %}</p></section>{% endif %}
+{% endblock %}

@@ -1,25 +1,26 @@
 {% extends "easm/shell.html" %}{% load easm %}
 {% block body %}<a class="skip" href="#main">{% t "Aller au contenu" %}</a>
-<div class="app">
-<nav class="nav" aria-label="{% t "Menu principal" %}">
-<div class="brand"><strong class="lbl">EASM</strong><button type="button" class="icb" data-fold aria-label="{% t "Replier ou ouvrir le menu" %}">{% icon "fold" %}</button></div>
+<div class="app" data-app>
+<nav class="nav" id="nav" aria-label="{% t "Menu principal" %}">
+<div class="brand"><strong class="lbl">EASM</strong><button type="button" class="ib" data-fold aria-label="{% t "Replier ou ouvrir le menu" %}">{% icon "fold" %}</button></div>
 <label class="proj lbl"><span>{% t "Projet" %}</span><select data-project>{% for p in projects %}<option value="{% url "easm_today" p.slug %}"{% if p.id == project.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
-<a href="{% go "today" %}"{% if section == "today" %} aria-current="page"{% endif %}>{% icon "today" %}<span class="lbl">{% t "Aujourd’hui" %}</span></a>
-<a href="{% go "findings" %}"{% if section == "findings" %} aria-current="page"{% endif %}>{% icon "findings" %}<span class="lbl">{% t "Vulnérabilités" %}</span>{% if todo_count %}<span class="n lbl num">{{ todo_count }}</span>{% endif %}</a>
-<a href="{% go "assets" %}"{% if section == "assets" %} aria-current="page"{% endif %}>{% icon "assets" %}<span class="lbl">{% t "Actifs" %}</span></a>
-<a href="{% go "scans" %}"{% if section == "scans" %} aria-current="page"{% endif %}>{% icon "scans" %}<span class="lbl">{% t "Scans" %}</span></a>
-<a href="{% go "reports" %}"{% if section == "reports" %} aria-current="page"{% endif %}>{% icon "reports" %}<span class="lbl">{% t "Rapports" %}</span></a>
-<a href="{% go "settings" %}"{% if section == "settings" %} aria-current="page"{% endif %}>{% icon "settings" %}<span class="lbl">{% t "Réglages" %}</span></a>
+{% for m in menu %}{% if m.kids %}<div class="grp{% if m.here %} here{% endif %}"><button type="button" data-grp="{{ m.name }}" aria-expanded="{% if m.open %}true{% else %}false{% endif %}" aria-controls="kids-{{ m.name }}">{% icon m.icon %}<span class="lbl">{{ m.label|tr }}</span>{% icon "down" 16 %}</button>
+<div class="kids" id="kids-{{ m.name }}"><b>{{ m.label|tr }}</b>{% for k in m.kids %}<a href="{{ k.url }}"{% if k.here %} aria-current="page"{% endif %}><span>{{ k.label|tr }}</span>{% if k.n %}<i class="num">{{ k.n|nb }}</i>{% endif %}</a>{% endfor %}</div></div>
+{% else %}<a href="{{ m.url }}"{% if m.here %} aria-current="page"{% endif %} title="{{ m.label|tr }}">{% icon m.icon %}<span class="lbl">{{ m.label|tr }}</span></a>{% endif %}{% endfor %}
 </nav>
-<div style="min-width:0">
+<div class="body">
 <div class="top" data-poll="{% go "live" %}">
-<form class="find" role="search" method="get" action="{% go "search" %}"><label class="sr" for="find">{% t "Rechercher partout" %}</label><input id="find" type="search" name="q" value="{% if section == "search" %}{{ q }}{% endif %}" placeholder="{% t "Adresse, IP, faille ou CVE" %}" autocomplete="off"><kbd aria-hidden="true">/</kbd><button aria-label="{% t "Rechercher" %}">{% icon "find" %}</button></form>
+<button type="button" class="ib only-s" data-drawer aria-label="{% t "Ouvrir le menu" %}" aria-controls="nav" aria-expanded="false">{% icon "menu" %}</button>
+<a class="find" href="{% go "search" %}" data-palette="{% go "jump" %}">{% icon "find" %}<span class="ft">{% t "Aller à une page, une adresse, une faille…" %}</span><kbd aria-hidden="true">Ctrl K</kbd></a>
 <div class="right">
 <a class="live" href="{% go "history" %}" title="{{ live.text }}" data-live{% if not live.running %} hidden{% endif %}><span class="dot" aria-hidden="true"></span><span data-live-text>{{ live.text }}</span></a>
 {% include "easm/quick.html" %}
-<details class="menu"><summary><span class="ava" aria-hidden="true">{{ user.username|first }}</span><span>{{ user.username }}</span>{% icon "down" 16 %}</summary>
+<details class="menu"><summary><span class="ava" aria-hidden="true">{{ user.username|first }}</span><span class="un">{{ user.username }}</span>{% icon "down" 16 %}</summary>
 <div class="pop"><div class="who"><strong>{{ user.username }}</strong><span class="sm mut">{% t "Rôle" %}{% colon %} {{ role|tr }}</span></div>
-<a href="{% go "account" %}">{% t "Mon compte" %}</a><a href="{% go "search" %}">{% t "Outils de vérification" %}</a><a href="{% go "about" %}">{% t "À propos et licences" %}</a><a href="{% url "dashboardIndex" project.slug %}">{% t "Ancienne interface" %}</a><a href="{% url "logout" %}?next=/easm/">{% t "Se déconnecter" %}</a></div></details>
+<a href="{% go "account" %}">{% t "Mon compte" %}</a><a href="{% go "search" %}">{% t "Recherche et outils de vérification" %}</a><a href="{% go "about" %}">{% t "À propos et licences" %}</a><a href="{% url "dashboardIndex" project.slug %}">{% t "Ancienne interface" %}</a><a href="{% url "logout" %}?next=/easm/">{% t "Se déconnecter" %}</a></div></details>
 </div></div>
-<main id="main">{% include "easm/messages.html" %}
-{% block main %}{% endblock %}</main></div></div>{% endblock %}
+<main id="main" tabindex="-1">{% include "easm/messages.html" %}
+{% block main %}{% endblock %}</main></div>
+<aside class="side" data-side-panel hidden aria-label="{% t "Fiche" %}"><div class="sh"><button type="button" class="ib" data-side-back aria-label="{% t "Revenir à la fiche précédente" %}" title="{% t "Revenir à la fiche précédente" %}" hidden>{% icon "back" %}</button><button type="button" class="ib" data-side-go="-1" aria-label="{% t "Ligne précédente" %}" title="{% t "Ligne précédente" %}">{% icon "up" %}</button><button type="button" class="ib" data-side-go="1" aria-label="{% t "Ligne suivante" %}" title="{% t "Ligne suivante" %}">{% icon "down" %}</button><span data-side-count data-of="{% t "{a} sur {b}" a="#a" b="#b" %}"></span><a class="ib end" data-side-full aria-label="{% t "Ouvrir en pleine page" %}" title="{% t "Ouvrir en pleine page" %}">{% icon "out" %}</a><button type="button" class="ib" data-side-wide aria-label="{% t "Élargir ou réduire" %}" title="{% t "Élargir ou réduire" %}">{% icon "wide" %}</button><button type="button" class="ib" data-side-close aria-label="{% t "Fermer la fiche" %}" title="{% t "Fermer la fiche" %}">{% icon "x" %}</button></div><div class="sb" data-side-body tabindex="-1"></div></aside></div>
+<dialog id="palette" class="pal" aria-label="{% t "Aller à" %}"><input type="search" placeholder="{% t "Page, adresse, faille ou CVE" %}" aria-label="{% t "Page, adresse, faille ou CVE" %}" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="pal-list"><ul id="pal-list" role="listbox"></ul><p data-none="{% t "Rien de ce nom. Entrée : chercher partout." %}">{% t "↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer" %}</p><script type="application/json" data-pages>{{ menu|jump_list }}</script></dialog>
+<div class="toasts" data-toasts role="status" data-undo="{% t "Annuler" %}"></div>{% endblock %}

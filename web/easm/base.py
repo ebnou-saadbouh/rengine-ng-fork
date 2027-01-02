@@ -69,20 +69,30 @@ def show(request, template, context=None, section='', status=200):
     """Render without Django's context processors: one of them calls an outside
     website, which would slow every page down when the network is closed."""
     from easm import data
+    from easm.menu import SIDE, menu, page_of
+    page, side = page_of(request), request.headers.get('X-Side') == '1'
+    if side and page not in SIDE and status == 200:
+        # A form sent from a record leads to another page: the browser goes there, and
+        # the messages wait for it.
+        return HttpResponse(status=204, headers={'X-Go': request.get_full_path()})
     ctx = frame(request)
+    ctx.update(base='easm/side.html' if side else 'easm/base.html', page=page)
     project = getattr(request, 'easm_project', None)
-    if project is not None:
+    if side:
+        ctx.update(project=project, can={name: may(request.user, permission) for name, permission in _CAN.items()})
+    elif project is not None:
+        can = {name: may(request.user, permission) for name, permission in _CAN.items()}
         ctx.update(
             project=project,
             projects=get_user_projects(request.user).order_by('name'),
             role=ROLES.get(get_user_groups(request.user), ROLES['unknown']),
-            can={name: may(request.user, permission) for name, permission in _CAN.items()},
-            todo_count=data.todo(project).count(),
-            live=data.live_summary(project),
+            can=can, menu=menu(request, project, can), live=data.live_summary(project),
         )
     ctx['section'] = section
     ctx.update(context or {})
-    return HttpResponse(loader.get_template(f'easm/{template}').render(ctx), status=status)
+    response = HttpResponse(loader.get_template(f'easm/{template}').render(ctx), status=status)
+    response['Vary'] = 'X-Side, Cookie'  # the same address gives a page or a record alone
+    return response
 
 
 def screen(see=None, act=None):
@@ -121,6 +131,13 @@ def screen(see=None, act=None):
             return response
         return wrapper
     return decorate
+
+
+def done(request, text, back=None, **fields):
+    """Say that a decision is recorded. `back`: address that takes it back, with the
+    fields to send there. The browser then shows « Annuler » beside the message."""
+    undo = json.dumps({'url': back, 'fields': fields}) if back else ''
+    messages.success(request, text, extra_tags=undo)
 
 
 def go(project, name, *args, query=''):

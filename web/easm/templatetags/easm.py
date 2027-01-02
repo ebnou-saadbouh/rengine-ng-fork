@@ -239,6 +239,19 @@ def md(text):
 
 
 @register.filter
+def nb(n):
+    """1 284, or 1,284 in English"""
+    return f'{n:,}' if is_english() else f'{n:,}'.replace(',', '\u202f')
+
+
+@register.filter
+def jump_list(items):
+    """Pages of the menu for the quick search, as JSON inside the page."""
+    from easm.menu import titles
+    return mark_safe(json.dumps(titles(items), ensure_ascii=False).replace('<', '\\u003c'))
+
+
+@register.filter
 def top(counter, n=8):
     return data.top(counter, n)
 
@@ -419,6 +432,13 @@ _ICONS = {
     'down': '<path d="m6 9 6 6 6-6"/>',
     'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
     'moon': '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+    'stats': '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+    'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    'x': '<path d="m6 6 12 12M18 6 6 18"/>',
+    'up': '<path d="m6 15 6-6 6 6"/>',
+    'back': '<path d="m15 6-6 6 6 6"/>',
+    'wide': '<path d="M8 7 3 12l5 5M16 7l5 5-5 5M3 12h18"/>',
+    'out': '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
     'fold': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
 }
 

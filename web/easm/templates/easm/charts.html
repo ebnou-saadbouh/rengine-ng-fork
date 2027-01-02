@@ -1,7 +1,6 @@
-{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Correction" %} · EASM{% endblock %}
+{% extends base|default:"easm/base.html" %}{% load easm %}{% block title %}{% t "Correction" %} · EASM{% endblock %}
 {% block main %}
 <header class="head"><div><h1>{% t "Correction" %}</h1><span class="sub">{% t "Ce qu’il reste à corriger, et à quelle vitesse" %}</span></div></header>
-{% include "easm/chart_tabs.html" with on="charts" %}
 <div class="tiles"><a class="tile" href="{% go "findings" %}"><span>{% t "Failles à traiter" %}</span><strong class="num">{{ todo_total }}</strong><span>{% tn urgent "dont {n} urgente" "dont {n} urgentes" %}</span></a>
 <a class="tile" href="{% go "findings" %}?tier=1"><span>{% t "Déjà exploitées (KEV)" %}</span><strong class="num">{{ kev|length }}</strong><span>{% if kev_date %}{% t "Liste du {day}" day=kev_date|day %}{% else %}{% t "Liste vide, à mettre à jour" %}{% endif %}</span></a>
 <div class="tile"><span>{% t "Délai moyen de correction" %}</span><strong class="num">{% if days != None %}{{ days|floatformat:"-1" }} {% t "jours" %}{% else %}–{% endif %}</strong><span>{% if fixed %}{% tn fixed "Sur {n} faille corrigée et revérifiée" "Sur {n} failles corrigées et revérifiées" %}{% else %}{% t "Aucune correction revérifiée" %}{% endif %}</span></div>

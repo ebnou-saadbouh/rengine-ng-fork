@@ -37,11 +37,11 @@ def start_scan(domain, engine, user, imported=(), excluded=(), path=''):
     return ScanHistory.objects.get(pk=scan_id)
 
 
-def plan_scan(domain, engine, user, how, at, every=6, imported=(), excluded=()):
-    """`how`: once (at that moment), hours (every N hours from then on), or day, week,
-    month (at that hour). The last three are crontabs: after a night with the computer
-    switched off, the next run comes back to the chosen hour."""
-    from django_celery_beat.models import ClockedSchedule, CrontabSchedule, IntervalSchedule, PeriodicTask
+def plan_scan(domain, engine, user, how, at, imported=(), excluded=()):
+    """`how`: once (at that moment), or week, month (at that hour). These two are
+    crontabs: after a night with the computer switched off, the next run comes back to
+    the chosen hour."""
+    from django_celery_beat.models import ClockedSchedule, CrontabSchedule, PeriodicTask
     kwargs = json.dumps({
         'domain_id': domain.id, 'engine_id': engine.id, 'scan_history_id': 0, 'scan_type': SCHEDULED_SCAN,
         'imported_subdomains': list(imported), 'out_of_scope_subdomains': list(excluded), 'initiated_by_id': user.id})
@@ -50,9 +50,6 @@ def plan_scan(domain, engine, user, how, at, every=6, imported=(), excluded=()):
     if how == 'once':
         task.clocked, _x = ClockedSchedule.objects.get_or_create(clocked_time=at)
         task.one_off = True
-    elif how == 'hours':
-        task.interval, _x = IntervalSchedule.objects.get_or_create(every=every, period=IntervalSchedule.HOURS)
-        task.start_time = at
     else:
         local = timezone.localtime(at)
         when = {'minute': str(local.minute), 'hour': str(local.hour), 'timezone': timezone.get_default_timezone_name(),
@@ -63,6 +60,60 @@ def plan_scan(domain, engine, user, how, at, every=6, imported=(), excluded=()):
         task.start_time = at
     task.save()
     return task
+
+
+RHYTHM = 'easm-rhythm'  # written in the description of the scans made by the page « Rythme »
+EVERY_MINUTES = 30  # between two domains, so that the scans do not all start together
+
+
+def complete_engine():
+    """The engine that discovers, then checks and tests: « Tout regarder »."""
+    from reNgine.asm.monitoring import COMPLETE_ENGINE
+    from scanEngine.models import EngineType
+    return EngineType.objects.filter(engine_name__iexact=COMPLETE_ENGINE).first()
+
+
+def _rhythm_tasks(project):
+    from easm.data import planned
+    return [t for t in planned(project) if t.description == RHYTHM]
+
+
+def rhythm_of(tasks):
+    """(pace, day of the week, hour) of the scans of this page, as they are now."""
+    first = next((t for t in tasks if t.enabled and t.crontab), None)
+    if first is None:
+        return 'hand', 1, 2
+    c = first.crontab
+    return 'week' if c.day_of_month == '*' else 'month', int(c.day_of_week), int(c.hour)
+
+
+def set_rhythm(project, user, pace, day, hour):
+    """One scheduled scan per domain: every week, or the first week of every month."""
+    from django_celery_beat.models import CrontabSchedule, PeriodicTask
+    from targetApp.models import Domain
+    for task in _rhythm_tasks(project):
+        task.delete()
+    engine = complete_engine()
+    if pace == 'hand' or engine is None:
+        return 0
+    domains = list(Domain.objects.filter(project=project).order_by('name'))
+    for i, domain in enumerate(domains):
+        minutes = hour * 60 + i * EVERY_MINUTES
+        when = {'minute': str(minutes % 60), 'hour': str(minutes // 60 % 24), 'day_of_week': str((day + minutes // 1440) % 7),
+                'day_of_month': '1-7' if pace == 'month' else '*', 'month_of_year': '*', 'timezone': timezone.get_default_timezone_name()}
+        crontab = CrontabSchedule.objects.filter(**when).first() or CrontabSchedule.objects.create(**when)
+        PeriodicTask.objects.create(
+            name=f'{engine.engine_name} for {domain.name}: {RHYTHM} {domain.id}', task='initiate_scan', crontab=crontab, description=RHYTHM, kwargs=json.dumps({
+                'domain_id': domain.id, 'engine_id': engine.id, 'scan_history_id': 0, 'scan_type': SCHEDULED_SCAN, 'imported_subdomains': [],
+                'out_of_scope_subdomains': [], 'initiated_by_id': user.id}))
+    return len(domains)
+
+
+def extend_rhythm(project, user):
+    """A new domain follows the rhythm already chosen for the others."""
+    pace, day, hour = rhythm_of(sorted(_rhythm_tasks(project), key=lambda t: t.domain.name))
+    if pace != 'hand':
+        set_rhythm(project, user, pace, day, hour)
 
 
 def _revoke(ids):

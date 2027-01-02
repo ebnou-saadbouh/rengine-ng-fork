@@ -1,1 +1,1 @@
-{% load easm %}{% for m in messages %}<div class="msg {{ m.level_tag }}" role="status"><span>{{ m|tr }}</span><button type="button" data-close aria-label="{% t "Fermer" %}">×</button></div>{% endfor %}
+{% load easm %}{% for m in messages %}<div class="msg {{ m.level_tag }}" role="status"{% if m.extra_tags %} data-undo="{{ m.extra_tags }}"{% endif %}><span>{{ m|tr }}</span><button type="button" data-close aria-label="{% t "Fermer" %}">×</button></div>{% endfor %}

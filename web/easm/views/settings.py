@@ -102,7 +102,7 @@ def engine(request, project, engine_id=None):
         if not error:
             row = row or EngineType()
             if row.pk and row.engine_name != name and row.engine_name.strip().lower() in data.ENGINE:
-                messages.warning(request, _('Ce moteur a changé de nom : les raccourcis « Surveiller » et « Découvrir » cherchent l’ancien.'))
+                messages.warning(request, _('Ce moteur a changé de nom : les choix « Tout regarder » et « Vérifier le connu » cherchent l’ancien.'))
             row.engine_name, row.yaml_configuration = name, text
             row.save()
             messages.success(request, _('Moteur enregistré.'))

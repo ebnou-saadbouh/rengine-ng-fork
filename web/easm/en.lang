@@ -14,7 +14,6 @@ Plus exposée|No longer exposed
 À traiter|To handle
 Risque accepté|Risk accepted
 Faux positif|False positive
-Surveiller|Monitor
 Découvrir|Discover
 Scan complet|Full scan
 Scan complet, ports étendus|Full scan, extended ports
@@ -62,7 +61,6 @@ Mon compte|My account
 Mot de passe actuel|Current password
 Nouveau mot de passe|New password
 Changer le mot de passe|Change the password
-Retour aux actifs|Back to assets
 Port|Port
 Service|Service
 Vue pour la première fois|Seen for the first time
@@ -93,12 +91,9 @@ Vulnérabilités|Vulnerabilities
 Scans|Scans
 Rapports|Reports
 Réglages|Settings
-Rechercher partout|Search everywhere
-Adresse, IP, faille ou CVE|Address, IP, finding or CVE
 Rôle|Role
 Outils de vérification|Lookup tools
 Se déconnecter|Sign out
-Graphiques|Charts
 À faire|To do
 Failles à traiter|Findings to handle
 Délai moyen de correction|Average time to fix
@@ -107,12 +102,10 @@ Pays d’hébergement|Hosting countries
 Ports les plus ouverts|Most common open ports
 Technologies vues|Technologies seen
 Réponses des sites web|Website responses
-Actifs les plus exposés|Most exposed assets
 Adresses IP les plus partagées|Most shared IP addresses
 Familles de failles|Types of findings
 CVE présentes|CVEs present
 Types de faiblesse (CWE)|Weakness types (CWE)
-Retour aux réglages|Back to settings
 Décision|Decision
 Valable jusqu’au|Valid until
 Raison|Reason
@@ -133,11 +126,9 @@ Supprimer|Delete
 Groupes|Groups
 Créer un groupe|Create a group
 Moteur|Engine
-Retour aux moteurs|Back to engines
 Moteurs|Engines
 Créer un moteur|Create an engine
 Tests|Tests
-Retour aux vulnérabilités|Back to vulnerabilities
 Déjà exploitée|Already exploited
 Oui.|Yes.
 Elle figure dans la liste CISA (KEV).|It is in the CISA list (KEV).
@@ -157,7 +148,6 @@ Confirmer la correction|Confirm the fix
 Enregistrer la décision|Save the decision
 Faille|Finding
 Priorité|Priority
-Une ligne par faille, suivie d’un scan à l’autre|One line per finding, tracked from scan to scan
 Regrouper|Group
 Ne pas regrouper|Do not group
 Par faille|By finding
@@ -195,19 +185,12 @@ Présentation du PDF|PDF layout
 E-mail|Email
 Couleur principale|Main colour
 Couleur secondaire|Second colour
-Retour à l’historique|Back to history
 Arrêter le scan|Stop the scan
 Étapes|Steps
 Supprimer ce scan|Delete this scan
 Rien de nouveau|Nothing new
 Lancer|Start
 Programmés|Scheduled
-Deux choix suffisent au quotidien|Two choices cover everyday work
-Ne cherche pas de nouveau sous-domaine.|Does not look for new subdomains.
-À lancer chaque jour|Run every day
-Cherche de nouveaux sous-domaines, puis les teste.|Looks for new subdomains, then tests them.
-Plus long, car la recherche recommence depuis le début.|Takes longer, because the search starts from scratch.
-À lancer chaque semaine|Run every week
 Groupe|Group
 Tout l’historique|Full history
 Périmètre autorisé|Allowed scope
@@ -215,10 +198,6 @@ Règles|Rules
 Recherche|Search
 Services externes|External services
 Notifications|Notifications
-Confirmée par revérification|Confirmed by recheck
-Ouvrir la fiche|Open the finding
-Tout le registre|Full register
-Tous les graphiques|All charts
 Adresses e-mail|Email addresses
 Documents|Documents
 Document|Document
@@ -257,7 +236,6 @@ Partage entre sites|Sharing between sites
 Clé cloud|Cloud key
 Stockage cloud|Cloud storage
 Nom à l’abandon|Abandoned name
-Surveiller et chercher de nouvelles adresses|Monitor and look for new addresses
 Scan complet sur une liste d’adresses|Full scan of a list of addresses
 Reconnaissance sur une liste d’adresses|Reconnaissance of a list of addresses
 Reconnaissance avec captures|Reconnaissance with screenshots
@@ -377,7 +355,6 @@ Décision enregistrée pour {n} failles.|Decision saved for {n} findings.
 {n} étapes sur {b}|{n} steps out of {b}
 Tout de suite|Right now
 Chaque jour|Every day
-Toutes les quelques heures|Every few hours
 Une seule fois, plus tard|Once, later
 {n} scan programmé.|{n} scan scheduled.
 {n} scans programmés.|{n} scans scheduled.
@@ -439,7 +416,6 @@ Projet supprimé.|Project deleted.
 Ce nom de projet est vide ou déjà pris.|This project name is empty or already taken.
 Le texte a une erreur à la ligne {n}.|The text has an error on line {n}.
 Le texte n’est pas valide.|The text is not valid.
-Ce moteur a changé de nom : les raccourcis « Surveiller » et « Découvrir » cherchent l’ancien.|This engine was renamed: the “Monitor” and “Discover” shortcuts look for the old name.
 Périmètre imposé.|Scope enforced.
 Périmètre non imposé.|Scope not enforced.
 Ce nom court est déjà pris.|This short name is already taken.
@@ -547,7 +523,8 @@ Capture de|Screenshot of
 Capture du|Screenshot taken
 Fiche|Details
 Serveur|Server
-Découverte|Discovered
+Découverte|Discovery
+Découverte le|Discovered on
 Dernière réponse|Last response
 Pages connues|Known pages
 Sur la même IP|On the same IP
@@ -555,7 +532,6 @@ Lancer les tests choisis|Start the chosen tests
 Retirer cette adresse de l’inventaire ? Elle reviendra si un scan la voit de nouveau.|Remove this address from the inventory? It comes back if a scan sees it again.
 Retirer de l’inventaire|Remove from the inventory
 Carte|Map
-Tout ce que l’on voit de vous depuis Internet|Everything the Internet can see of you
 Exporter (CSV)|Export (CSV)
 Ajouter un domaine|Add a domain
 {n} adresse attend une réponse : est-elle à vous ?|{n} address needs an answer: is it yours?
@@ -586,11 +562,9 @@ Que sont ces adresses ?|What are these addresses?
 Équipe responsable (facultatif)|Owner team (optional)
 Annuler|Cancel
 Aucune adresse connue|No known address
-Ajoutez un domaine puis lancez « Découvrir » : l’outil cherche ses sous-domaines et les range ici.|Add a domain, then start “Discover”: the tool looks for its subdomains and lists them here.
 Aller au contenu|Skip to content
 Replier ou ouvrir le menu|Collapse or open the menu
 Ancienne interface|Old interface
-L’évolution de votre exposition|How your exposure changes over time
 Vues|Views
 jours|days
 Sur {n} faille corrigée et revérifiée|Over {n} finding fixed and rechecked
@@ -605,7 +579,6 @@ Réglages des programmes|Program settings
 Le fichier de réglage de chaque programme de scan|The settings file of each scanning program
 Ce fichier peut contenir des clés d’accès. Un moteur ne le lit que si son option « use_…_config » est à « true ».|This file may contain access keys. An engine only reads it if its “use_…_config” option is “true”.
 À cette date, la faille revient dans « À traiter ».|On that date, the finding returns to “To handle”.
-Retour aux domaines|Back to domains
 Dans le périmètre|In scope
 Hors périmètre|Out of scope
 L’enregistrement de ce domaine a expiré le {day}.|This domain’s registration expired on {day}.
@@ -631,7 +604,6 @@ Propriétaire|Owner
 Description|Description
 Aucun scan programmé.|No scheduled scan.
 Aucun scan.|No scan.
-Les domaines que vous surveillez et leurs groupes|The domains you monitor and their groups
 Domaines, adresses IP, plages ou adresses web|Domains, IP addresses, ranges or web addresses
 Un par ligne. Chacun devient un domaine surveillé séparément.|One per line. Each becomes a separately monitored domain.
 Ou un fichier texte ou CSV|Or a text or CSV file
@@ -641,7 +613,6 @@ Seuls les noms du périmètre autorisé sont acceptés.|Only names within the al
 Voir le périmètre|View the scope
 Fin d’enregistrement|Registration end
 Actions|Actions
-Programmée|Scheduled
 À la main|Manual
 Expiré|Expired
 sélectionné|selected
@@ -703,7 +674,6 @@ gravité|severity
 Présente depuis|Present for
 Correction|Remediation
 Après la correction, prévenir l’équipe sécurité pour refaire le test.|After the fix, tell the security team so the test can be repeated.
-États|Statuses
 Ces lignes décrivent un produit ou une version vue par l’outil. Elles ne demandent pas de correction, elles aident à connaître vos actifs.|These lines describe a product or version seen by the tool. They need no fix, they help you know your assets.
 Un pare-feu a bloqué la revérification. Regardez sur le serveur, puis confirmez la correction ou laissez la faille à traiter.|A firewall blocked the recheck. Look on the server, then confirm the fix or leave the finding to handle.
 Ces failles viennent de tests que l’équipe de Nuclei n’a pas signés. Elles n’existent peut-être pas.|These findings come from tests the Nuclei team has not signed. They may not be real.
@@ -726,7 +696,6 @@ Enregistrer le groupe|Save the group
 Supprimer ce groupe ? Ses domaines restent.|Delete this group? Its domains remain.
 Supprimer le groupe|Delete the group
 Historique des scans|Scan history
-Ce que chaque scan a changé|What each scan changed
 Aucun scan|No scan
 Les scans apparaissent ici dès leur lancement.|Scans appear here as soon as they start.
 Supprimer les scans choisis ? Leurs détails techniques seront perdus. Le registre des failles, lui, reste.|Delete the chosen scans? Their technical details will be lost. The findings register remains.
@@ -737,7 +706,6 @@ Action|Action
 Arrêter ce test ?|Stop this test?
 Supprimer ce test de l’historique ?|Delete this test from the history?
 Journal du scan {n}|Log of scan {n}
-Retour au scan|Back to the scan
 Chaque commande lancée par l’outil et ce qu’elle a répondu|Every command run by the tool and what it answered
 Seulement les erreurs|Errors only
 Réussie|Succeeded
@@ -802,7 +770,6 @@ Aucune page ne correspond|No page matches
 Un scan complet lit les pages des sites et cherche les fichiers oubliés.|A full scan reads the website pages and looks for forgotten files.
 Scans programmés|Scheduled scans
 Ce qui se lance tout seul|What starts by itself
-Sans surveillance automatique :|Without automatic monitoring:
 Rythme|Frequency
 Dernier départ|Last run
 Moteur supprimé|Deleted engine
@@ -812,7 +779,6 @@ Mettre en pause|Pause
 Lancer maintenant|Start now
 Supprimer ce scan programmé ?|Delete this scheduled scan?
 Aucun scan programmé|No scheduled scan
-Conseil : « Surveiller » chaque nuit et « Découvrir » chaque semaine.|Tip: “Monitor” every night and “Discover” every week.
 État de santé, espace disque et nettoyage|Health, disk space and cleanup
 Le service qui lance les scans ne répond pas. Un scan lancé maintenant resterait « En attente ».|The service that starts scans is not responding. A scan started now would stay “Waiting”.
 Service de scan|Scan service
@@ -954,11 +920,8 @@ Gérer les domaines|Manage domains
 {n} adresse connue|{n} known address
 {n} adresses connues|{n} known addresses
 Quand ?|When?
-Nombre d’heures entre deux scans|Hours between two scans
 Première fois le|First time on
 À (heure du serveur, UTC)|At (server time, UTC)
-L’ordinateur ou le serveur doit être allumé à cette heure. Sinon le scan part au prochain démarrage.|The computer or server must be on at that time. Otherwise the scan starts at the next boot.
-Options (facultatif)|Options (optional)
 Sous-domaines à ajouter|Subdomains to add
 Un par ligne.|One per line.
 Adresses à ne pas tester|Addresses not to test
@@ -1085,37 +1048,17 @@ Dernières corrections|Latest fixes
 Preuve|Evidence
 Revérifiée|Rechecked
 Jamais revérifiée|Never rechecked
-Dernier scan terminé : {scan}, {when}|Last finished scan: {scan}, {when}
 Aucun scan terminé pour le moment|No finished scan yet
 Commençons par vos domaines|Let’s start with your domains
-{n} faille à corriger en premier|{n} finding to fix first
-{n} failles à corriger en premier|{n} findings to fix first
-{n} faille nouvelle cette semaine, aucune urgente|{n} new finding this week, none urgent
-{n} failles nouvelles cette semaine, aucune urgente|{n} new findings this week, none urgent
-Rien de nouveau cette semaine, {n} faille à traiter|Nothing new this week, {n} finding to handle
-Rien de nouveau cette semaine, {n} failles à traiter|Nothing new this week, {n} findings to handle
-Rien à traiter aujourd’hui|Nothing to handle today
-Mise en route|Getting started
 Fait|Done
-Cette faille figure dans la liste CISA des failles déjà exploitées (KEV).|This finding is in the CISA list of already exploited vulnerabilities (KEV).
-Une exploitation est probable et l’adresse est visible depuis Internet.|Exploitation is likely and the address is visible from the Internet.
-Présente depuis {since}.|Present for {since}.
-Voir l’autre faille urgente|View the other urgent finding
-Voir les {n} autres urgentes|View the {n} other urgent ones
 Il reste à faire :|Still to do:
-Quoi de neuf depuis 7 jours ?|What’s new in the last 7 days?
-{host} et {n} autre adresse|{host} and {n} other address
-{host} et {n} autres adresses|{host} and {n} other addresses
-Aucun changement sur les failles depuis sept jours.|No change in findings for seven days.
 Voir les adresses|View the addresses
 {n} faille à confirmer par une personne|{n} finding to be confirmed by a person
 {n} failles à confirmer par une personne|{n} findings to be confirmed by a person
 {n} décision à revoir|{n} decision to review
 {n} décisions à revoir|{n} decisions to review
 Voir la liste|View the list
-Dernières arrivées|Latest arrivals
 Détail|Detail
-Aucun scan depuis plus de deux jours.|No scan for more than two days.
 Ce que n’importe qui peut lire sur vous|What anyone can read about you
 Ces informations sont publiques. Elles servent à préparer des messages piégés : prévenez les personnes citées et retirez ce qui n’a pas à être en ligne.|This information is public. It is used to prepare phishing messages: warn the people named and remove what should not be online.
 Noms d’employés|Employee names
@@ -1151,7 +1094,6 @@ Créer le projet|Create the project
 Écrire ce que l’outil a le droit de tester|Write what the tool is allowed to test
 Ajouter vos domaines|Add your domains
 Lancer une première découverte|Start a first discovery
-Programmer une surveillance chaque jour|Schedule daily monitoring
 Lire les résultats de ses projets|Read the results of their projects
 Lancer et arrêter des scans|Start and stop scans
 Ajouter ou retirer des domaines|Add or remove domains
@@ -1408,3 +1350,252 @@ Aucun scan programmé : l’outil ne regarde que quand quelqu’un le lance.|No 
 60 à 90 j|60 to 90 d
 > 90 j|> 90 d
 Rien n’expire dans les 90 prochains jours.|Nothing expires in the next 90 days.
+Vérifier le connu|Check what is known
+Tout regarder|Look at everything
+Le premier {day} du mois à {hour}|The first {day} of the month at {hour}
+Service sensible|Sensitive service
+C’est voulu|This is intended
+À laisser expirer|Let it expire
+Certificat expiré|Expired certificate
+Certificat à renouveler|Certificate to renew
+Certificat signé par lui-même|Self-signed certificate
+Certificat fait pour un autre nom|Certificate made for another name
+Nom de domaine expiré|Expired domain name
+Nom de domaine à renouveler|Domain name to renew
+Ce service permet de prendre la main sur un serveur. Ouvert à tout Internet, n’importe qui peut y essayer des mots de passe.|This service gives control of a server. Open to the whole Internet, anyone can try passwords on it.
+Une base de données ne devrait répondre qu’aux serveurs qui l’utilisent. Ouverte à tout Internet, une erreur de réglage suffit pour que ses données soient lues.|A database should only answer the servers that use it. Open to the whole Internet, one wrong setting is enough for its data to be read.
+Ce service sert à échanger des fichiers, souvent sans chiffrement. Il est fait pour l’intérieur d’un réseau.|This service exchanges files, often without encryption. It is made for the inside of a network.
+Ce service est fait pour l’intérieur d’un réseau. Il peut donner des informations sur vos machines.|This service is made for the inside of a network. It can give away information about your machines.
+Les navigateurs affichent une alerte à chaque visiteur, et les applications qui appellent ce site peuvent refuser la connexion.|Browsers show a warning to every visitor, and applications that call this site may refuse to connect.
+Après cette date, les navigateurs afficheront une alerte à chaque visiteur.|After this date, browsers will show a warning to every visitor.
+Aucune autorité ne garantit que ce site est bien le vôtre. Les navigateurs affichent une alerte, et vos visiteurs s’habituent à l’ignorer.|No authority vouches that this site is really yours. Browsers show a warning, and your visitors get used to ignoring it.
+Le certificat est fait pour un autre nom que cette adresse. Les navigateurs affichent une alerte.|The certificate is made for another name than this address. Browsers show a warning.
+Une autre personne peut acheter ce nom, puis recevoir vos e-mails et imiter votre site.|Someone else can buy this name, then receive your emails and imitate your site.
+Si ce nom n’est pas renouvelé, une autre personne peut l’acheter, recevoir vos e-mails et imiter votre site.|If this name is not renewed, someone else can buy it, receive your emails and imitate your site.
+Fermer ce port sur Internet et passer par un VPN. Si ce n’est pas possible, le limiter à quelques adresses IP connues.|Close this port on the Internet and use a VPN. If that is not possible, limit it to a few known IP addresses.
+Fermer ce port sur Internet et n’autoriser que les serveurs qui en ont besoin.|Close this port on the Internet and only allow the servers that need it.
+Fermer ce port sur Internet. Pour échanger avec l’extérieur, utiliser SFTP ou HTTPS.|Close this port on the Internet. To exchange with the outside, use SFTP or HTTPS.
+Fermer ce port sur Internet.|Close this port on the Internet.
+Installer un certificat renouvelé sur ce serveur, ou éteindre le site s’il ne sert plus.|Install a renewed certificate on this server, or shut the site down if it is no longer used.
+Renouveler le certificat et l’installer avant cette date.|Renew the certificate and install it before this date.
+Installer un certificat signé par une autorité reconnue, ou retirer ce site d’Internet.|Install a certificate signed by a recognised authority, or take this site off the Internet.
+Demander un certificat qui contient ce nom, ou retirer cette adresse.|Request a certificate that contains this name, or remove this address.
+Le renouveler tout de suite chez votre bureau d’enregistrement.|Renew it right away with your registrar.
+Le renouveler chez votre bureau d’enregistrement, et activer le renouvellement automatique.|Renew it with your registrar, and turn on automatic renewal.
+Réglée|Settled
+Plus visible|No longer visible
+Toujours là|Still there
+Plus là|Gone
+Pas de réponse|No answer
+Notre propre connexion est coupée|Our own connection is down
+Hors du périmètre autorisé|Outside the authorised scope
+Constatée le {first}, toujours là le {last}.|Seen on {first}, still there on {last}.
+Réglée : {name}|Settled: {name}
+{n} exposition|{n} exposure
+{n} expositions|{n} exposures
+{name} ouvert à Internet|{name} open to the Internet
+Le site ne montre plus ce certificat depuis le {day}. Personne n’a vu de certificat de remplacement.|The site has not shown this certificate since {day}. No replacement certificate has been seen.
+Elle était réglée, elle est de nouveau là depuis le {day}.|It was settled, it has been back since {day}.
+Réglée, d’après {name}, le {day}.|Settled, according to {name}, on {day}.
+Réglée le {day}.|Settled on {day}.
+Exposition : {name}|Exposure: {name}
+Réapparue : {name}|Reappeared: {name}
+Port {n}|Port {n}
+Le port a été regardé de nouveau le {day} : il est fermé.|The port was looked at again on {day}: it is closed.
+Un autre certificat est en place depuis le {day}.|Another certificate has been in place since {day}.
+Le nom est renouvelé, constaté le {day}.|The name is renewed, seen on {day}.
+Une personne confirme que c’est réglé|A person confirms that it is settled
+De nouveau là|Back again
+Avant : {what}.|Before: {what}.
+Inventaire|Inventory
+Statistiques|Statistics
+Expositions|Exposures
+Réglées et acceptées|Settled and accepted
+Ports et services|Ports and services
+À examiner|To review
+Périmètre|Scope
+Vue d’ensemble|Overview
+à traiter|to handle
+rien à traiter|nothing to handle
+ne répond pas|does not respond
+Urgentes|Urgent
+Scan|Scan
+{n} nouvelle faille|{n} new finding
+{n} nouvelles failles|{n} new findings
+Nommé dans le même certificat que {via}.|Named in the same certificate as {via}.
+Nommé dans un certificat partagé avec beaucoup d’autres domaines, dont {via}.|Named in a certificate shared with many other domains, including {via}.
+Même nom que {via}, avec une autre extension.|Same name as {via}, with another extension.
+Enregistré par le même titulaire que {via}, d’après le registre des domaines.|Registered by the same holder as {via}, according to the domain registry.
+Le serveur de {via} répond à cette adresse.|The server of {via} answers at this address.
+Lien fort|Strong link
+Lien moyen|Medium link
+Lien faible|Weak link
+Prestataire|Provider
+Le rythme conseillé par Microsoft pour la découverte.|The pace Microsoft recommends for discovery.
+Pour une surface qui change peu.|For a surface that changes little.
+Seulement quand je lance|Only when I start one
+Rien d’automatique. La vue d’ensemble rappelle la date du dernier scan.|Nothing automatic. The overview shows the date of the last scan.
+Ajouté aux domaines : {names}. Le prochain scan les regardera.|Added to the domains: {names}. The next scan will look at them.
+À nous, mais hors du périmètre autorisé : {names}. Retrouvez-les dans « Déjà répondues » pour les ajouter.|Ours, but outside the authorised scope: {names}. Find them in “Already answered” to add them.
+Aucune ligne sélectionnée.|No line selected.
+Le moteur « Tout regarder » n’existe plus. Recréez-le dans Réglages, Moteurs.|The “Look at everything” engine no longer exists. Create it again in Settings, Engines.
+Rythme enregistré.|Schedule saved.
+Confirmé à nous par {name} le {day}|Confirmed as ours by {name} on {day}
+La question est posée de nouveau.|The question is asked again.
+{n} élément|{n} item
+{n} éléments|{n} items
+Services sensibles|Sensitive services
+Acceptées|Accepted
+Écartées|Dismissed
+Aussi sur|Also on
+Date de fin|End date
+Expirés|Expired
+Moins de 30 jours|Less than 30 days
+Autre défaut|Other defect
+{n} exposition remise à traiter.|{n} exposure put back to handle.
+{n} expositions remises à traiter.|{n} exposures put back to handle.
+Décision enregistrée. À retrouver dans « Réglées et acceptées ».|Decision saved. Find it in “Settled and accepted”.
+Liste KEV|KEV list
+Une seule adresse|A single address
+Pour contrôler une correction, ou regarder une adresse de plus près.|To check a fix, or look at an address more closely.
+Cette adresse n’est pas dans l’inventaire. Choisissez-en une dans la liste.|This address is not in the inventory. Choose one from the list.
+Cherche ce qui est nouveau, revérifie ce qui est connu et teste les failles.|Looks for what is new, checks what is known again and tests for weaknesses.
+Revérifie les adresses déjà connues et leurs failles. Ne cherche rien de nouveau.|Checks the known addresses and their findings again. Does not look for anything new.
+Ce moteur a changé de nom : les choix « Tout regarder » et « Vérifier le connu » cherchent l’ancien.|This engine has a new name: the choices “Look at everything” and “Check what is known” look for the old one.
+Exemple : accès du prestataire, filtré par adresse IP|Example: provider access, filtered by IP address
+Me le redemander le|Ask me again on
+Toutes les adresses connues. Supprimer un scan n’en efface aucune.|All known addresses. Deleting a scan removes none of them.
+Ajoutez un domaine puis lancez « Tout regarder » : l’outil cherche ses adresses et les range ici.|Add a domain then start “Look at everything”: the tool looks for its addresses and keeps them here.
+Ouvrir le menu|Open the menu
+Aller à une page, une adresse, une faille…|Go to a page, an address, a finding…
+Recherche et outils de vérification|Search and lookup tools
+Revenir à la fiche précédente|Back to the previous record
+Ligne précédente|Previous line
+Ligne suivante|Next line
+{a} sur {b}|{a} of {b}
+Ouvrir en pleine page|Open as a full page
+Élargir ou réduire|Widen or narrow
+Fermer la fiche|Close the record
+Aller à|Go to
+Page, adresse, faille ou CVE|Page, address, finding or CVE
+Rien de ce nom. Entrée : chercher partout.|Nothing with this name. Enter: search everywhere.
+↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer|↑ ↓ to choose, Enter to open, Esc to close
+Les certificats des sites web, du plus urgent au plus lointain.|The certificates of the websites, from the most urgent to the furthest.
+Adresse ou autorité|Address or authority
+Expire|Expires
+Date|Date
+Signé par|Signed by
+et {n} autre adresse|and {n} other address
+et {n} autres adresses|and {n} other addresses
+Autre nom|Other name
+{n} certificat|{n} certificate
+{n} certificats|{n} certificates
+Aucun certificat|No certificate
+Ils sont lus par les scans qui visitent les sites web.|They are read by the scans that visit the websites.
+Les points de départ de la découverte, et leurs groupes.|The starting points of discovery, and their groups.
+Revérification en cours. La fiche se met à jour toute seule.|Recheck in progress. This record updates itself.
+Revérifiée le {when}|Rechecked on {when}
+Remettre à traiter|Put back to handle
+À redemander le {day}.|To ask again on {day}.
+L’outil n’a pas pu conclure. Vous savez que c’est réglé ?|The tool could not conclude. Do you know that it is settled?
+Confirmer que c’est réglé|Confirm that it is settled
+Fait pour|Made for
+lui-même|itself
+Ce qui est ouvert à Internet ou va expirer. Ce ne sont pas des failles, mais chaque ligne attend une décision.|What is open to the Internet or about to expire. These are not weaknesses, but each line is waiting for a decision.
+Service, adresse ou port|Service, address or port
+Aucune exposition ne correspond|No exposure matches
+Aucune exposition en attente|No exposure waiting
+Changez la recherche ou le type.|Change the search or the type.
+Aucun service sensible ouvert, aucun certificat ni nom de domaine à renouveler parmi ce que les scans ont vu.|No sensitive service open, no certificate or domain name to renew among what the scans have seen.
+Voir les réglées et acceptées|See the settled and accepted ones
+Échéance|Deadline
+Vue depuis|Seen for
+Pourquoi est-ce voulu ?|Why is this intended?
+Adresses les plus touchées|Most affected addresses
+Ce qu’il reste à corriger. Cliquez sur une ligne : la fiche s’ouvre à côté.|What is left to fix. Click a line: its record opens beside the list.
+Ce que chaque scan a apporté|What each scan brought
+Trouvé autour de vos domaines. Vous seul pouvez dire si c’est à vous. Avant votre réponse, l’outil ne teste ni un autre domaine, ni une adresse IP seule.|Found around your domains. Only you can say whether it is yours. Before your answer, the tool tests neither another domain nor an IP address on its own.
+Déjà répondues|Already answered
+Aucune réponse pour le moment|No answer yet
+Tout est examiné|Everything is reviewed
+Les prochains scans ajouteront ici ce qu’ils trouvent : un autre domaine dans un de vos certificats, une adresse IP, un nom enregistré par la même entreprise.|The next scans will add what they find here: another domain in one of your certificates, an IP address, a name registered by the same company.
+Lancez un scan « Tout regarder » : ce qu’il trouve autour de vos domaines arrive ici.|Start a “Look at everything” scan: what it finds around your domains arrives here.
+Adresse IP|IP address
+Ajouter au périmètre et aux domaines|Add to the scope and the domains
+Changer d’avis|Change my mind
+Sans scan automatique :|Without an automatic scan:
+Pour tous les domaines d’un coup, choisissez plutôt un rythme.|For all the domains at once, choose a schedule instead.
+Ce qui répond sur vos adresses, numéro par numéro. Les services faits pour l’intérieur d’un réseau sont en premier.|What answers on your addresses, number by number. Services made for the inside of a network come first.
+Lesquelles|Which ones
+Ouvert depuis|Open for
+Aucun port connu|No known port
+Lancez un scan qui cherche les ports.|Start a scan that looks for ports.
+Fermés depuis 90 jours|Closed in the last 90 days
+Fermé le|Closed on
+À quelle fréquence l’outil regarde votre surface. Aucun scan ne part sans votre choix.|How often the tool looks at your surface. No scan starts without your choice.
+Fréquence|Frequency
+Jour|Day
+Chaque mois veut dire : pendant les sept premiers jours du mois, le jour choisi.|Every month means: during the first seven days of the month, on the chosen day.
+Les domaines partent l’un après l’autre, à 30 minutes d’écart. Le serveur doit être allumé à cette heure.|The domains start one after the other, 30 minutes apart. The server must be on at that time.
+Prochains départs|Next starts
+Ce que fait chaque passage|What each run does
+Chercher les adresses de vos domaines, et ce qui y est lié. Ce qui n’est pas sûrement à vous va dans « À examiner ».|Look for the addresses of your domains, and what is linked to them. What is not surely yours goes to “To review”.
+Revoir les adresses connues : lesquelles répondent, quels ports, quel certificat.|See the known addresses again: which ones respond, which ports, which certificate.
+Chercher les failles connues sur les sites, sans jamais les exploiter.|Look for known weaknesses on the sites, without ever exploiting them.
+Comparer|Compare
+Dire ce qui est apparu, ce qui a disparu et ce qui est réglé.|Tell what appeared, what disappeared and what is settled.
+Autres scans programmés|Other scheduled scans
+Gérer|Manage
+en pause|paused
+Aucun. Pour un autre type de scan ou une date précise, passez par « Lancer un scan ».|None. For another type of scan or a precise date, use “Start a scan”.
+Un choix, puis un clic.|One choice, then one click.
+Environ {time} d’après les derniers.|About {time} according to the last ones.
+Plus d’options : autre type de scan, date, exceptions|More options: other type of scan, date, exceptions
+Le serveur doit être allumé à cette heure. Sinon le scan part au prochain démarrage.|The server must be on at that time. If not, the scan starts at the next start-up.
+Ce qui n’attend plus personne, avec la raison.|What is no longer waiting for anyone, with the reason.
+Nom, adresse ou raison|Name, address or reason
+Quoi|What
+Issue|Outcome
+Rien ici pour le moment|Nothing here yet
+Une ligne arrive ici quand une correction est vérifiée, ou quand une personne décide de l’accepter ou de l’écarter.|A line arrives here when a fix is verified, or when a person decides to accept it or dismiss it.
+L’outil part de ce que vous lui donnez, puis cherche ce qui y est lié.|The tool starts from what you give it, then looks for what is linked to it.
+Un scan est en cours. Les premières adresses apparaîtront ici à la fin.|A scan is running. The first addresses will appear here when it ends.
+Dernier scan le {day}|Last scan on {day}
+prochain le {when}|next on {when}
+aucun n’est prévu|none is planned
+Aucun site web n’a répondu pendant le dernier scan. Il ne dit donc rien sur les failles.|No website responded during the last scan. So it says nothing about weaknesses.
+dont {n} à renouveler|including {n} to renew
+points de départ|starting points
+sur {n} site web|on {n} website
+sur {n} sites web|on {n} websites
+{n} urgente|{n} urgent
+{n} urgentes|{n} urgent
+aucune urgente|none urgent
+{n} service sensible|{n} sensitive service
+{n} services sensibles|{n} sensitive services
+{n} depuis 30 jours|{n} in the last 30 days
+Votre surface, adresse par adresse|Your surface, address by address
+{n} autres adresses ne sont pas dessinées.|{n} other addresses are not drawn.
+À traiter en premier|To handle first
+Tout voir|See all
+Expo|Expo
+Rien n’attend une action.|Nothing is waiting for action.
+élément trouvé attend votre réponse : est-il à vous ?|item found is waiting for your answer: is it yours?
+éléments trouvés attendent votre réponse : sont-ils à vous ?|items found are waiting for your answer: are they yours?
+Failles à traiter, par semaine|Findings to handle, by week
+Dans la liste KEV|In the KEV list
+{n} j|{n} d
+0|0
+Ce qui a changé|What changed
+Aucune|None
+disparue|gone
+disparues|gone
+Où sont vos adresses|Where your addresses are
+Le pays des adresses IP sera connu après un scan qui cherche les ports.|The country of the IP addresses will be known after a scan that looks for ports.
+Ce qui expire|What expires
+IP les plus partagées|Most shared IPs
+Réponses des sites|Site responses
+Le plus fréquent|Most frequent
+Familles|Families
+Activité|Activity
+Rien pour le moment.|Nothing yet.

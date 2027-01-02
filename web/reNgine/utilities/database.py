@@ -80,6 +80,13 @@ def save_endpoint(
         logger.error(f"{http_url} is not a URL of domain {domain.name}. Skipping.")
         return None, False
 
+    # === ASM fork: no test of a bare IP before a person answers « À nous » ===
+    if is_ip_url:
+        from reNgine.asm.leads import unanswered_ip
+        if unanswered_ip(parsed_url.hostname, domain.id, chosen=ctx.get('subdomain_id')):
+            logger.info(f'{http_url}: nobody said that this IP is ours, it is not tested by itself.')
+            return None, False
+
     http_url = sanitize_url(http_url)
 
     # If this is a default endpoint, check if one already exists for this subdomain + port combination

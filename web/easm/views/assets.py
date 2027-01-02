@@ -150,7 +150,7 @@ def export(request, project):
 
 def _csv(project, rows):
     response = HttpResponse(content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="actifs-{project.slug}-{timezone.localdate():%Y-%m-%d}.csv"'
+    response['Content-Disposition'] = f'attachment; filename="adresses-{project.slug}-{timezone.localdate():%Y-%m-%d}.csv"'
     response.write('\ufeff')
     out = csv.writer(response, delimiter=';')
     out.writerow([_(x) for x in ('Adresse', 'Domaine', 'Statut', 'Équipe', 'IP', 'Ports', 'Code HTTP', 'Titre', 'Technologies',
@@ -441,6 +441,7 @@ def _change_domains(request, project):
             group = group or Organization.objects.create(name=name, project=project, insert_date=timezone.now())
         added, refused = actions.add_domains(project, text, (request.POST.get('description') or '').strip(), group)
         if added:
+            actions.extend_rhythm(project, request.user)
             messages.success(request, _('Ajouté : {names}.', names=', '.join(added[:20]) + ('…' if len(added) > 20 else '')))
         if refused:
             messages.warning(request, _('Non ajouté : {names}.', names=' ; '.join(f'{n} ({_(why)})' for n, why in refused[:20])))

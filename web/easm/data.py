@@ -58,14 +58,37 @@ def info(project):
     return findings(project).filter(ACTIVE & UNDECIDED & INFO)
 
 
+def exposures(project):
+    from startScan.models import Exposure
+    return Exposure.objects.filter(domain__project=project)
+
+
+def exposures_todo(project):
+    from startScan.models import EXPOSURE_ACTIVE, TO_HANDLE
+    return exposures(project).filter(status__in=EXPOSURE_ACTIVE, disposition=TO_HANDLE)
+
+
 # ----------------------------------------------------------------------- assets
+
+def not_ours(project):
+    """Names a person answered « Pas à nous » to, in « À examiner »."""
+    from startScan.models import LEAD_FOREIGN, Lead
+    return Lead.objects.filter(project=project, answer=LEAD_FOREIGN).values('name')
+
+
+def count_hosts(project):
+    """Same number as hosts(project).count(), without its annotations."""
+    from startScan.models import Subdomain
+    return (Subdomain.objects.filter(target_domain__project=project).exclude(name='').exclude(name__in=not_ours(project))
+            .order_by().values('target_domain', 'name').distinct().count())
+
 
 def hosts(project):
     """One Subdomain row per address: the last complete scan wins over a scan
     that is still running, was stopped or failed."""
     from startScan.models import Asset, Port, Subdomain, VulnerabilityLifecycle
     from easm.models import APPROVED, CANDIDATE, AssetNote
-    mine = Subdomain.objects.filter(target_domain__project=project).exclude(name='')
+    mine = Subdomain.objects.filter(target_domain__project=project).exclude(name='').exclude(name__in=not_ours(project))
     latest = (mine
               # No scan: kept when its scan was deleted (see reNgine/asm/inventory.py).
               .annotate(rank=Case(When(Q(scan_history__scan_status=SUCCESS_TASK) | Q(scan_history=None), then=0),
@@ -128,8 +151,8 @@ PATTERN = {'debug_logic': 'Mode de débogage', 'idor': 'Numéro d’objet', 'int
 # ------------------------------------------------------------------------ scans
 
 ENGINE = {
-    'asm - monitoring (inventory)': 'Surveiller',
-    'asm - monitoring (fast)': 'Surveiller et chercher de nouvelles adresses',
+    'asm - monitoring (inventory)': 'Vérifier le connu',
+    'asm - monitoring (fast)': 'Tout regarder',
     'initial scan - rengine recommended': 'Découvrir',
     'scan - active (common ports)': 'Scan complet',
     'scan - active (common-uncommon ports)': 'Scan complet, ports étendus',
@@ -275,6 +298,8 @@ def rhythm(task):
         if not (c.hour.isdigit() and c.minute.isdigit()):
             return str(c)
         hour = f'{int(c.hour):02d}:{int(c.minute):02d}'
+        if c.day_of_month == '1-7' and c.day_of_week.isdigit():
+            return _('Le premier {day} du mois à {hour}', day=_(WEEK[int(c.day_of_week) % 7]), hour=hour)
         if c.day_of_month.isdigit():
             return _('Chaque mois, le {n} à {hour}', n=c.day_of_month, hour=hour)
         if c.day_of_week.isdigit():
@@ -446,9 +471,10 @@ def ports_of(host):
     return [out[n] for n in sorted(out)]
 
 
-def exposure(project):
+def exposure(project, rows=None):
     """Counters behind the charts, computed on the latest row of every address."""
-    rows = hosts(project).prefetch_related('ip_addresses__ports', 'ip_addresses__geo_iso', 'technologies')
+    if rows is None:
+        rows = hosts(project).prefetch_related('ip_addresses__ports', 'ip_addresses__geo_iso', 'technologies')
     out = defaultdict(Counter)
     up = known = 0
     for host in rows:

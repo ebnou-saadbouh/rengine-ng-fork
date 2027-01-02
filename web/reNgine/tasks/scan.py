@@ -149,6 +149,11 @@ def initiate_scan(
             scan.used_gf_patterns = ','.join(gf_patterns)
         scan.save()
 
+        # === ASM fork: what a person said is not ours is never scanned for itself ===
+        from reNgine.asm.leads import refused_names
+        out_of_scope_subdomains = [*(out_of_scope_subdomains or []), *refused_names(domain.project_id)]
+        # === end ASM fork ===
+
         # Build task context
         ctx = {
             'scan_history_id': scan_history_id,

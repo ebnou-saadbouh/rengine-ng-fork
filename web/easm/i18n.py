@@ -84,7 +84,7 @@ def _(text, **values):
     """For Python code: a plain string (escaped later by the template)."""
     text = translate(text)
     # « le 28 déc. » at the end of a sentence would give two dots.
-    return re.sub(r'(?<=\w)\.\.$', '.', text.format(**values)) if values else text
+    return re.sub(r'(?<=\w)\.\.(?= |$)', '.', text.format(**values)) if values else text
 
 
 def plural(n, one, many):
@@ -100,4 +100,4 @@ def counted(n, one, many, **values):
 def html(text, **values):
     """For templates: our own text is trusted, the values are escaped."""
     text = translate(text)
-    return mark_safe(re.sub(r'(?<=\w)\.\.$', '.', format_html(text, **values))) if values else mark_safe(text)
+    return mark_safe(re.sub(r'(?<=\w)\.\.(?= |$)', '.', format_html(text, **values))) if values else mark_safe(text)

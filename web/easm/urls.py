@@ -2,7 +2,7 @@
 also be declared in reNgine/access.py, otherwise it is refused."""
 from django.urls import path
 
-from easm.views import assets, findings, home, scans, settings, tools
+from easm.views import assets, discovery, exposures, findings, home, scans, settings, tools
 
 urlpatterns = [
     path('', home.door, name='easm_home'),
@@ -22,7 +22,17 @@ urlpatterns = [
     path('<slug:slug>/findings/<int:lc_id>/explain/', findings.explain, name='easm_finding_explain'),
     path('<slug:slug>/findings/<int:lc_id>/state/', findings.finding_state, name='easm_finding_state'),
 
+    path('<slug:slug>/exposures/', exposures.register, name='easm_expositions'),
+    path('<slug:slug>/exposures/export/', exposures.export, name='easm_expositions_export'),
+    path('<slug:slug>/exposures/<int:exposure_id>/', exposures.record, name='easm_exposition'),
+    path('<slug:slug>/exposures/<int:exposure_id>/recheck/', exposures.recheck, name='easm_exposition_recheck'),
+    path('<slug:slug>/exposures/<int:exposure_id>/state/', exposures.record_state, name='easm_exposition_state'),
+    path('<slug:slug>/exposures/<int:exposure_id>/confirm/', exposures.confirm, name='easm_exposition_confirm'),
+    path('<slug:slug>/settled/', exposures.settled, name='easm_settled'),
+
     path('<slug:slug>/assets/', assets.assets, name='easm_assets'),
+    path('<slug:slug>/assets/certificates/', exposures.certificates, name='easm_certificates'),
+    path('<slug:slug>/assets/ports/', exposures.ports, name='easm_ports'),
     path('<slug:slug>/assets/export/', assets.export, name='easm_assets_export'),
     path('<slug:slug>/assets/map/', assets.chart, name='easm_map'),
     path('<slug:slug>/assets/screenshots/', assets.shots, name='easm_shots'),
@@ -37,6 +47,8 @@ urlpatterns = [
 
     path('<slug:slug>/scans/', scans.launch, name='easm_scans'),
     path('<slug:slug>/scans/history/', scans.history, name='easm_history'),
+    path('<slug:slug>/discovery/', discovery.leads, name='easm_leads'),
+    path('<slug:slug>/discovery/rhythm/', discovery.rhythm, name='easm_rhythm'),
     path('<slug:slug>/scans/planned/', scans.planned, name='easm_planned'),
     path('<slug:slug>/scans/<int:scan_id>/', scans.scan, name='easm_scan'),
     path('<slug:slug>/scans/<int:scan_id>/stop/', scans.stop, name='easm_scan_stop'),
@@ -45,6 +57,7 @@ urlpatterns = [
     path('<slug:slug>/scans/<int:scan_id>/list/', scans.scan_list, name='easm_scan_list'),
     path('<slug:slug>/scans/single/<int:single_id>/', scans.single, name='easm_single'),
 
+    path('<slug:slug>/jump/', tools.jump, name='easm_jump'),
     path('<slug:slug>/search/', tools.search, name='easm_search'),
     path('<slug:slug>/reports/', tools.reports, name='easm_reports'),
     path('<slug:slug>/reports/summary/', tools.summary, name='easm_summary'),

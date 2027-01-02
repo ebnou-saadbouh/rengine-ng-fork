@@ -127,3 +127,29 @@ def reply(row, answer, author, note=''):
     row.answer, row.note = answer, note.strip()
     row.answered_by, row.answered_by_name, row.answered_at = author, author.username, timezone.now()
     row.save()
+
+
+def refused_names(project_id):
+    """Names a person answered « Pas à nous » to: the scans leave them alone."""
+    from startScan.models import LEAD_FOREIGN, Lead
+    return list(Lead.objects.filter(project_id=project_id, answer=LEAD_FOREIGN).values_list('name', flat=True))
+
+
+def unanswered_ip(host, domain_id, chosen=None):
+    """True for an IP that the scan found by itself and that nobody said is ours: the
+    server is tested by its name only, never by its bare address, which may belong to a
+    provider and serve other companies.
+
+    `chosen`: id of the address a person asked to test, which is an answer in itself."""
+    host = (host or '').strip('[]').lower()
+    if not is_ip(host):
+        return False
+    from easm.models import APPROVED, AssetNote
+    from startScan.models import LEAD_OURS, Lead, Subdomain
+    from targetApp.models import Domain
+    project = Domain.objects.filter(pk=domain_id).values_list('project_id', flat=True).first()
+    return not (
+        Domain.objects.filter(project_id=project, name=host).exists()
+        or Lead.objects.filter(project_id=project, name=host, answer=LEAD_OURS).exists()
+        or AssetNote.objects.filter(project_id=project, name=host, state=APPROVED).exists()
+        or (chosen and Subdomain.objects.filter(pk=chosen, name=host).exists()))

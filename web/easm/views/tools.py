@@ -6,9 +6,10 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 
 from easm import data
-from easm.base import LOOKUP, REPORT, SCAN, go, may, number, screen, show
+from easm.base import LOOKUP, REPORT, SCAN, as_json, go, may, number, screen, show
 from easm.i18n import _
 
 CVE = re.compile(r'^CVE-\d{4}-\d{4,7}$', re.I)
@@ -51,6 +52,30 @@ def search(request, project):
             is_cve=bool(CVE.match(q)))
         context['total'] = sum(context[k] for k in ('n_findings', 'n_hosts', 'n_ips', 'n_pages')) + len(context['domains']) + len(context['scans'])
     return show(request, 'search.html', context, 'search')
+
+
+@screen()
+def jump(request, project):
+    """Answers of the quick search (Ctrl+K), while the person types."""
+    from easm import expositions
+    from reNgine.asm.twins import one_line_each
+    from targetApp.models import Domain
+    q, out = (request.GET.get('q') or '').strip()[:100], []
+    if len(q) >= 2:
+        def add(kind, page, label, pk):
+            out.append({'kind': _(kind), 'label': label, 'url': reverse(f'easm_{page}', args=[project.slug, pk])})
+        for d in Domain.objects.filter(project=project, name__icontains=q).order_by('name')[:3]:
+            add('Domaine', 'domain', d.name, d.pk)
+        rows = one_line_each(data.every(project).filter(data.ACTIVE).filter(
+            Q(name__icontains=q) | Q(subdomain_name__icontains=q) | Q(last_vuln__cve_ids__name__icontains=q)).distinct())
+        for lc in rows.order_by('priority_tier', '-severity', 'subdomain_name')[:5]:
+            add('Faille', 'finding', f'{lc.name}, {lc.subdomain_name}', lc.pk)
+        found = [x for x in expositions.dress(list(data.exposures_todo(project))) if q.lower() in f'{x.name} {" ".join(x.hosts)} {x.port or ""}'.lower()]
+        for x in sorted(found, key=expositions.weight)[:4]:
+            add('Exposition', 'exposition', f'{x.name}, {x.host}', x.pk)
+        for h in data.hosts(project).filter(Q(name__icontains=q) | Q(ip_addresses__address__startswith=q)).distinct().order_by('name')[:6]:
+            add('Adresse', 'asset', h.name, h.pk)
+    return as_json({'found': out})
 
 
 def _check(request, project):

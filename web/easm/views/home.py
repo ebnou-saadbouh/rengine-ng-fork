@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from dashboard.utils import get_current_project
-from easm import data, stats, story
+from easm import data, stats
 from easm.base import SCAN, as_json, frame, go, language, may, screen, show
 from easm.i18n import _, counted
 from easm.templatetags.easm import lasted
@@ -26,17 +26,15 @@ def door(request):
     return HttpResponseRedirect(reverse('easm_today', args=[project.slug]))
 
 
-STEPS = {'scope': 'Écrire ce que l’outil a le droit de tester', 'domains': 'Ajouter vos domaines',
-         'scans': 'Lancer une première découverte', 'planned': 'Programmer une surveillance chaque jour'}
+STEPS = {'scope': 'Écrire ce que l’outil a le droit de tester', 'domains': 'Ajouter vos domaines', 'scans': 'Lancer une première découverte'}
 
 
 def _first_steps(project, known):
     """Shown until the project is set up, then never again."""
     from startScan.models import ScopeRule
     from targetApp.models import Domain
-    domains = Domain.objects.filter(project=project)
-    done = {'scope': ScopeRule.objects.filter(project=project, is_active=True).exists(), 'domains': domains.exists(),
-            'scans': known > 0, 'planned': any(t.enabled for t in data.planned(project))}
+    done = {'scope': ScopeRule.objects.filter(project=project, is_active=True).exists(),
+            'domains': Domain.objects.filter(project=project).exists(), 'scans': known > 0}
     return [] if all(done.values()) else [{'go': k, 'label': STEPS[k], 'done': done[k]} for k in STEPS]
 
 
@@ -54,37 +52,53 @@ def not_found(request, exception=None):
 
 @screen()
 def today(request, project):
+    """The overview: every address, what to do first, what changed."""
+    from easm import expositions, overview
+    from easm.views.exposures import refresh
+    from easm.views.scans import data_state
     from reNgine.asm.lifecycle import expire_due_decisions
     from reNgine.asm.threats import state
-    from easm.models import CANDIDATE
+    from startScan.models import LEAD_WAITING, EndPoint, Lead
+    from targetApp.models import Domain
     expire_due_decisions(domain__project=project)
-    todo = data.todo(project)
-    tiers = dict(todo.order_by().values('priority_tier').annotate(n=Count('id')).values_list('priority_tier', 'n'))
-    most = max(tiers.values(), default=1)
-    news, counts = story.news(project)
-    hosts = data.hosts(project)
-    known = hosts.count()
-    waiting = hosts.filter(review=CANDIDATE)
-    last = data.scans(project).filter(scan_status=2).first()
-    ended = data.scans(project).filter(scan_status__in=(0, 2)).first()
-    first = todo.select_related('last_vuln').order_by('priority_tier', '-severity', 'first_seen_date').first()
-    exposure = data.exposure(project)
-    urgent = sum(n for tier, n in tiers.items() if tier and tier <= 2)
+    refresh(project)
+    rows = overview.hosts(project)
+    if not rows:
+        return show(request, 'start.html', {
+            'steps': _first_steps(project, 0), 'state': data_state(project),
+            'running': data.scans(project).filter(scan_status__in=data.IN_PROGRESS).exists()}, 'today')
+    exposures, go_to = expositions.dress(list(data.exposures_todo(project))), _to(project)
+    lenses, groups, hidden, size = overview.surface(project, rows, exposures)
+    seen, todo = data.exposure(project, rows), data.todo(project)
+    severity = dict(todo.order_by().values('severity').annotate(n=Count('id')).values_list('severity', 'n'))
+    ends, scans = stats.expirations(project), data.scans(project)
+    ended = scans.filter(scan_status__in=(0, 2)).first()
+    last = ended if ended and ended.scan_status == 2 else scans.filter(scan_status=2).first()
+    plans = sorted(filter(None, (data.next_run(t) for t in data.planned(project))))
+    links = {'ports': lambda x: f'?port={x.split(",")[0]}', 'tech': lambda x: f'?tech={x}', 'http': lambda x: f'?http={x}', 'ips': lambda x: f'?q={x}'}
+    hit = Counter({h.name: h.waiting for h in rows if h.waiting})
+    hit.update(Counter(x.host for x in exposures))
     return show(request, 'today.html', {
-        'first': first if first and (first.priority_tier or 9) <= 2 else None,
-        'news': news, 'fresh': counts['new'] + counts['reappeared'], 'fixed': counts['fixed'],
-        'urgent': urgent, 'others': urgent - 1,
-        'tiers': [{'tier': i, 'n': tiers.get(i, 0) + (tiers.get(None, 0) if i == 3 else 0), 'label': data.PRIORITY[i],
-                   'width': 100 * tiers.get(i, 0) / most} for i in (1, 2, 3, 4)],
+        'lenses': lenses, 'groups': groups, 'hidden': hidden, 'size': size, 'first': overview.first_things(project, exposures),
+        'leads': Lead.objects.filter(project=project, answer=LEAD_WAITING).count(),
+        'domains': Domain.objects.filter(project=project).count(),
+        'domains_end': sum(x.kind == 'domain' for x in exposures), 'known': len(rows), 'up': seen['totals']['up'],
+        'sites': sum(h.http_status > 0 for h in rows), 'pages': EndPoint.objects.filter(target_domain__project=project).order_by().values('http_url').distinct().count(),
+        'todo': todo.count(), 'urgent': todo.filter(priority_tier__lte=2).count(),
+        'exposed': len(exposures), 'services': sum(x.kind == 'service' for x in exposures),
+        'scans': scans.count(), 'month': scans.filter(start_scan_date__gt=timezone.now() - timedelta(days=30)).count(),
+        'weeks': data.weekly(project), 'kev': todo.filter(last_vuln__is_kev=True).count(), 'days': data.average(data.time_to_fix(project))[0],
+        'severity': [{'label': _(data.SEVERITY[s]), 'n': severity.get(s, 0), 'url': go_to('findings', f'?severity={s}')} for s in (4, 3, 2, 1)],
+        'moves': overview.moves(project, rows), 'countries': [{**r, 'iso': r['label']} for r in data.top(seen['country'], 6)], 'seen': seen,
+        'ends': ends, 'soon': sorted((x for x in exposures if x.left is not None), key=lambda x: x.left)[:3],
+        'bars': {k: [{**r, 'url': go_to('assets', link(str(r['label'])))} for r in data.top(seen[k], 6)] for k, link in links.items()},
+        'hit': [{**r, 'url': go_to('assets', f'?q={r["label"]}')} for r in data.top(hit, 6)],
+        'often': overview.frequent(project), 'feed': overview.activity(project),
+        'last': last, 'next': plans[0] if plans else None, 'broken': ended if ended and ended.scan_status == 0 else None,
+        'silent': bool(last and data.silent([last])), 'threats': state(project),
+        'steps': _first_steps(project, len(rows)) if may(request.user, SCAN) else [],
         'to_confirm': data.findings(project).filter(data.TO_CONFIRM & data.UNDECIDED).count(),
         'review_due': data.findings(project).filter(data.ACTIVE & data.UNDECIDED).exclude(review_note='').count(),
-        'waiting': waiting.count(), 'newest': list({h.name: h for h in waiting.order_by('first')}.values())[:-5:-1],
-        'broken': ended if ended and ended.scan_status == 0 else None,
-        'last': last, 'silent': bool(last and data.silent([last])), 'changes': data.scan_changes([last.id]).get(last.id) if last else None,
-        'weeks': data.weekly(project), 'exposure': exposure, 'known': exposure['totals']['known'], 'up': exposure['totals']['up'],
-        'steps': _first_steps(project, known) if may(request.user, SCAN) else [],
-        'threats': state(project),
-        'late_scan': bool(last and last.start_scan_date < timezone.now() - timedelta(days=2)),
     }, 'today')
 
 

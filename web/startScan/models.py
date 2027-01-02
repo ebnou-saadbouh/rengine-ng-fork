@@ -1683,6 +1683,7 @@ class Exposure(models.Model):
 	first_seen = models.DateTimeField()
 	last_seen = models.DateTimeField()
 	closed_at = models.DateTimeField(null=True, blank=True)
+	check_requested_at = models.DateTimeField(null=True, blank=True)
 	checked_at = models.DateTimeField(null=True, blank=True)
 	check_result = models.CharField(max_length=20, blank=True, default='')  # present, absent, silent
 	disposition = models.CharField(max_length=20, choices=EXPOSURE_DECISIONS, default=TO_HANDLE)

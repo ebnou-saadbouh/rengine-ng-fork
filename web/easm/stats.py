@@ -81,14 +81,15 @@ def _visits(project):
     return rows.filter(scan_history_id__in=good)
 
 
-def moves(project, days=30):
+def moves(project, days=30, rows=None):
     """Addresses seen for the first time, and those that no longer answer, in the last days.
 
     {'in': [(host, when)], 'out': [(host, when)]}, most recent first. "when" for a
     lost address: the first visit without an answer after its last answer."""
     limit = timezone.now() - days * DAY
-    new = [(h, h.first) for h in data.hosts(project).filter(first__gt=limit).order_by('-first', 'name')]
-    silent = list(data.hosts(project).exclude(data.UP).filter(answered__isnull=False))
+    rows = list(data.hosts(project)) if rows is None else rows
+    new = sorted(((h, h.first) for h in rows if h.first and h.first > limit), key=lambda x: (-x[1].timestamp(), x[0].name))
+    silent = [h for h in rows if h.answered and not (h.http_status or h.has_port)]
     since = defaultdict(list)
     for domain, name, when in (_visits(project).filter(name__in=[h.name for h in silent]).order_by()
                                .values_list('target_domain', 'name', 'discovered_date')):

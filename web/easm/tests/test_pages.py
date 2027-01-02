@@ -20,13 +20,17 @@ CLOSED = {
     'easm_users': (403, 403),
 }
 GO_BACK = {'easm_threats', 'easm_finding_confirm', 'easm_finding_recheck', 'easm_finding_explain', 'easm_asset_test', 'easm_asset_advise',
-           'easm_asset_forget', 'easm_scan_stop', 'easm_scan_delete', 'easm_single'}
+           'easm_asset_forget', 'easm_scan_stop', 'easm_scan_delete', 'easm_single', 'easm_exposition_recheck', 'easm_exposition_confirm'}
 
 
 class PageTests(EasmCase):
+    def setUp(self):
+        super().setUp()
+        self.discovered()
+
     def ids(self, d):
         return {'lc_id': d['lifecycle'].id, 'host_id': d['sub'].id, 'domain_id': d['domain'].id, 'scan_id': d['scan'].id,
-                'single_id': d['subscan'].id, 'engine_id': self.engine.id}
+                'single_id': d['subscan'].id, 'engine_id': self.engine.id, 'exposure_id': d['exposure'].id}
 
     def pages(self, d, slug=None):
         """(name, address) of every page of project `d`."""

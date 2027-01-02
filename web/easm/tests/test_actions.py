@@ -226,21 +226,21 @@ class ScanTests(EasmCase):
 
     def test_schedules(self):
         day = timezone.localdate() + timedelta(days=3)
-        for how in ('day', 'week', 'month', 'hours', 'once'):
-            self.assertEqual(self.launch(how=how, date=day.isoformat(), time='02:30', every='6'), [])
+        for how in ('week', 'month', 'once'):
+            self.assertEqual(self.launch(how=how, date=day.isoformat(), time='02:30'), [])
             task = PeriodicTask.objects.latest('id')
             values = json.loads(task.kwargs)
             self.assertEqual((task.task, values['domain_id'], values['engine_id'], task.one_off), ('initiate_scan', self.a['domain'].id, self.engine.id, how == 'once'))
-            if how in ('day', 'week', 'month'):
+            if how != 'once':
                 cron = task.crontab
                 self.assertEqual((cron.hour, cron.minute), ('2', '30'))
                 self.assertEqual(cron.day_of_week, str(day.isoweekday() % 7) if how == 'week' else '*')
                 self.assertEqual(cron.day_of_month, str(day.day) if how == 'month' else '*')
         planned = {t.id: t for t in data.planned(self.a['project'])}
-        self.assertEqual(len(planned), 6)
+        self.assertEqual(len(planned), 4)
         self.assertEqual(self.c.get(self.url('planned')).status_code, 200)
         before = PeriodicTask.objects.count()
-        for form in ({'date': '2020-01-01', 'how': 'once'}, {'date': 'x', 'how': 'day'}, {'how': 'never', 'date': day.isoformat()}):
+        for form in ({'date': '2020-01-01', 'how': 'once'}, {'date': 'x', 'how': 'week'}, {'how': 'day', 'date': day.isoformat()}):
             self.launch(**form)
         self.assertEqual(PeriodicTask.objects.count(), before)
 

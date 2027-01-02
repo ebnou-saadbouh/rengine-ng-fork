@@ -1,0 +1,5 @@
+{% extends base|default:"easm/base.html" %}{% load easm %}{% block title %}{% t "Vue d’ensemble" %} · EASM{% endblock %}
+{% block main %}
+<header class="head"><div><h1>{% t "Commençons par vos domaines" %}</h1><span class="sub">{% t "L’outil part de ce que vous lui donnez, puis cherche ce qui y est lié." %}</span></div></header>
+<section class="panel">{% if running %}<p class="note" style="margin-bottom:18px" data-poll="{% go "live" %}" data-state="{{ state }}">{% t "Un scan est en cours. Les premières adresses apparaîtront ici à la fin." %}</p>{% endif %}<ol class="list" style="max-width:760px">{% for s in steps %}<li><span class="chip {% if s.done %}ok{% else %}off{% endif %}">{% if s.done %}{% t "Fait" %}{% else %}{{ forloop.counter }}{% endif %}</span><span class="g">{% if s.done %}<span class="mut">{{ s.label|tr }}</span>{% else %}<a href="{% go s.go %}">{{ s.label|tr }}</a>{% endif %}</span></li>{% endfor %}</ol></section>
+{% endblock %}

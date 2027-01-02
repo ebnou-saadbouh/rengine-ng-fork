@@ -1,6 +1,6 @@
-{% extends "easm/base.html" %}{% load easm %}{% block title %}{% t "Services externes" %} · EASM{% endblock %}
+{% extends base|default:"easm/base.html" %}{% load easm %}{% block title %}{% t "Services externes" %} · EASM{% endblock %}
 {% block main %}
-<header class="head"><div><a class="back" href="{% go "settings" %}">{% t "Retour aux réglages" %}</a><h1>{% t "Services externes" %}</h1><span class="sub">{% t "Intelligence artificielle, messages, clés et proxy" %}</span></div></header>
+<header class="head"><div><h1>{% t "Services externes" %}</h1><span class="sub">{% t "Intelligence artificielle, messages, clés et proxy" %}</span></div></header>
 <section class="panel stack t" id="ia"><div class="ph" style="padding:0"><h2>{% t "Intelligence artificielle" %}</h2><span class="chip {% if online %}ok{% else %}off{% endif %}">{% if online %}{% t "Ollama répond" %}{% else %}{% t "Ollama ne répond pas" %}{% endif %}</span></div>
 <p class="mut">{% t "Avec un modèle local (Ollama), rien ne sort de votre serveur. Avec OpenAI, le texte des failles et les adresses partent chez OpenAI." %}</p>
 {% if pull %}<p class="note{% if pull.error %} bad{% endif %}"{% if pull.percent != None %} data-poll="{% go "pull_state" %}" data-state="busy"{% endif %}>{% if pull.error %}{{ pull.model }} : {{ pull.error }}{% elif pull.done %}{% t "Modèle prêt : {name}" name=pull.model %}{% else %}{% t "Téléchargement de {name} : {n} %" name=pull.model n=pull.percent %}{% endif %}</p>{% endif %}

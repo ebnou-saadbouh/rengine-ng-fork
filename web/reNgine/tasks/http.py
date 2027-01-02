@@ -420,6 +420,7 @@ def pre_crawl(self, ctx={}, description=None):
 
     # Now process all discovered IPs (outside the subdomain loop)
     if all_discovered_ips:
+        from reNgine.asm.leads import unanswered_ip
         logger.info(f'Processing {len(all_discovered_ips)} discovered IPs for endpoint creation and port testing')
                              
         # Create endpoints and test ports for each discovered IP
@@ -444,6 +445,10 @@ def pre_crawl(self, ctx={}, description=None):
                     additional_urls_to_test.append(url)
                     logger.debug(f'Created basic endpoint for IP: {url}')
             
+            # === ASM fork: no request to a bare IP before a person answers « À nous » ===
+            if unanswered_ip(ip_address, ctx.get('domain_id')):
+                continue
+
             # Also test ports on this IP like we do for subdomains
             add_port_urls_to_crawl(
                 ip_address, 
