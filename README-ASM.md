@@ -313,9 +313,12 @@ choisir, puis « Lui poser une question simple » : la page donne sa vitesse sur
 
 | Modèle proposé | Téléchargement | Machine |
 |---|---|---|
-| `qwen3.8:27b` | environ 18 Go | carte graphique de 24 Go conseillée ; possible sans, mais lent |
+| `qwen3.8:27b` | environ 18 Go | carte graphique de 24 à 28 Go conseillée ; possible sans, mais lent |
 | `llama3.2:3b` | environ 2 Go | fonctionne sans carte graphique, textes plus simples |
 
+- Le nom `qwen3.8:27b` et la valeur de 28 Go viennent du dépôt officiel d'Ollama
+  (`app/catalog/catalog_test.go`). 18 Go et 24 Go viennent de guides extérieurs : à confirmer au
+  premier téléchargement.
 - L'image d'Ollama est l'image **officielle** `ollama/ollama`. Sa version se change dans `.env`
   (`OLLAMA_VERSION`). Un modèle récent demande une version récente.
 - Les modèles sont gardés dans le volume `ollama_data`, monté sur `/root/.ollama` (documentation

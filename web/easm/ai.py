@@ -11,7 +11,7 @@ TITLES = {
 }
 # Proposed on the page: (name for Ollama, title, what to know, oldest version of Ollama that runs it)
 OFFER = (
-    ('qwen3.8:27b', 'Qwen 3.8 27B', 'Récent et précis. Environ 18 Go à télécharger et autant de mémoire : une carte graphique est conseillée, '
+    ('qwen3.8:27b', 'Qwen 3.8 27B', 'Récent et précis. Environ 18 Go à télécharger, et 24 à 28 Go de mémoire : une carte graphique est conseillée, '
                                     'sinon chaque texte prend plusieurs minutes.', (0, 32, 12)),
     ('llama3.2:3b', 'Llama 3.2 3B', 'Petit et rapide, même sans carte graphique. Textes plus simples, à relire avec plus d’attention.', (0, 4, 0)),
 )
