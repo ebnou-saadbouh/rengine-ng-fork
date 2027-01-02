@@ -81,9 +81,12 @@ class LookalikeTests(EasmCase):
         row = Lookalike.objects.get(name='s0ciete.example')
         c.post(self.url('lookalikes'), {'one': f'{row.id}:bad'})
         self.assertContains(c.get(self.url('lookalikes') + '?view=bad'), '<pre id="suspects" class="code">s0ciete.example</pre>')
-        other = self.login(self.pentester_b) if hasattr(self, 'pentester_b') else None
-        if other:
-            self.assertEqual(other.get(self.url('lookalikes')).status_code, 404)
+        self.assertEqual(self.login(self.member_b).get(self.url('lookalikes')).status_code, 404)
+        reader = self.login(self.auditor)
+        self.assertNotContains(reader.get(self.url('lookalikes')), 'value="search"')
+        reader.post(self.url('lookalikes'), {'one': f'{row.id}:harmless'})
+        row.refresh_from_db()
+        self.assertEqual((row.answer, row.answered_by_name), ('bad', self.admin.username))
         foreign = Lookalike.objects.create(project=self.b['project'], name='x.example', root='y.example', how='same')
         c.post(self.url('lookalikes'), {'one': f'{foreign.id}:bad'})
         foreign.refresh_from_db()
