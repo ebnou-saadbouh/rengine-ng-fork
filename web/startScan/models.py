@@ -10,6 +10,7 @@ from reNgine.definitions import (CELERY_TASK_STATUSES,
 								 NUCLEI_REVERSE_SEVERITY_MAP,
 								 ENGINE_DISPLAY_NAMES)
 from reNgine.utilities.time import get_time_taken
+from reNgine.asm.inventory import KEEP_ADDRESSES
 from reNgine.llm.utils import convert_markdown_to_html
 from scanEngine.models import EngineType
 from targetApp.models import Domain
@@ -50,7 +51,8 @@ class ScanHistory(models.Model):
 	employees = models.ManyToManyField('Employee', related_name='employees', blank=True)
 	buckets = models.ManyToManyField('S3Bucket', related_name='buckets', blank=True)
 	dorks = models.ManyToManyField('Dork', related_name='dorks', blank=True)
-	initiated_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='initiated_scans', blank=True, null=True)
+	# ASM fork: closing the account of a person does not erase the scans they started.
+	initiated_by = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='initiated_scans', blank=True, null=True)
 	aborted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='aborted_scans')
 
 
@@ -288,7 +290,8 @@ class ScanHistory(models.Model):
 class Subdomain(models.Model):
 	# TODO: Add endpoint property instead of replicating endpoint fields here
 	id = models.AutoField(primary_key=True)
-	scan_history = models.ForeignKey(ScanHistory, on_delete=models.CASCADE, null=True, blank=True)
+	# ASM fork: deleting a scan never makes an address leave the inventory.
+	scan_history = models.ForeignKey(ScanHistory, on_delete=KEEP_ADDRESSES, null=True, blank=True)
 	target_domain = models.ForeignKey(Domain, on_delete=models.CASCADE, null=True, blank=True)
 	name = models.CharField(max_length=1000)
 	is_imported_subdomain = models.BooleanField(default=False)
@@ -1324,7 +1327,7 @@ class KevCatalog(models.Model):
 
 
 class Certificate(models.Model):
-	"""TLS certificate given by a website during a scan. Goes away with the scan."""
+	"""TLS certificate given by a website, read with its page. Goes away with the row of its address."""
 	id = models.AutoField(primary_key=True)
 	subdomain = models.ForeignKey(Subdomain, on_delete=models.CASCADE, related_name='certificates')
 	port = models.IntegerField(default=443)
@@ -1611,3 +1614,133 @@ class VulnerabilityEvent(models.Model):
 	def __str__(self):
 		return f'{self.kind} {self.result} @ {self.occurred_at:%Y-%m-%d %H:%M} (lifecycle {self.lifecycle_id})'
 # === end ASM fork ===
+
+
+# === ASM fork: inventory that does not depend on the scans ===
+
+class Asset(models.Model):
+	"""One address of the inventory, with the dates that must survive the scans.
+
+	Written when a scan ends. What an address looks like (title, IP, technologies) stays
+	in Subdomain, one row per scan; see reNgine/asm/inventory.py."""
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='assets')
+	name = models.CharField(max_length=300)
+	first_seen = models.DateTimeField()
+	last_answered = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['domain', 'name'], name='asm_asset_once')]
+
+	def __str__(self):
+		return self.name
+
+
+class AssetPort(models.Model):
+	"""One open port of an address, from the day it was found to the day it was closed.
+
+	Silence is not proof: see reNgine.asm.inventory.record_ports for what closes it."""
+	asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name='ports')
+	ip = models.CharField(max_length=45)
+	number = models.PositiveIntegerField()
+	first_seen = models.DateTimeField()
+	last_seen = models.DateTimeField()
+	missed = models.PositiveSmallIntegerField(default=0)  # looks in a row without an answer
+	missed_since = models.DateTimeField(null=True, blank=True)
+	closed_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['asset', 'ip', 'number'], name='asm_port_once')]
+
+	def __str__(self):
+		return f'{self.asset} {self.ip}:{self.number}'
+
+
+# === ASM fork: register of the exposures ===
+# Not vulnerabilities: things open to the Internet, or about to expire, that wait for a
+# decision. Same principles as the register of the vulnerabilities, in reNgine/asm/exposures.py.
+
+EXPOSURE_SERVICE, EXPOSURE_CERTIFICATE, EXPOSURE_DOMAIN = 'service', 'certificate', 'domain'
+EXPOSURE_KINDS = (
+	(EXPOSURE_SERVICE, 'Service sensible'), (EXPOSURE_CERTIFICATE, 'Certificat'), (EXPOSURE_DOMAIN, 'Domaine'),
+	('email', 'Messagerie'), ('abandoned', 'Nom à l’abandon'))
+EXPOSURE_OPEN, EXPOSURE_BACK, EXPOSURE_FIXED, EXPOSURE_GONE = 'open', 'reappeared', 'fixed', 'not_exposed'
+EXPOSURE_ACTIVE = (EXPOSURE_OPEN, EXPOSURE_BACK)
+EXPOSURE_STATUSES = ((EXPOSURE_OPEN, 'Présente'), (EXPOSURE_BACK, 'Réapparue'), (EXPOSURE_FIXED, 'Réglée'), (EXPOSURE_GONE, 'Plus visible'))
+TO_HANDLE, INTENDED, LET_EXPIRE = 'remediate', 'intended', 'let_expire'
+EXPOSURE_DECISIONS = ((TO_HANDLE, 'À traiter'), (INTENDED, 'C’est voulu'), (LET_EXPIRE, 'À laisser expirer'))
+
+
+class Exposure(models.Model):
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='exposures')
+	kind = models.CharField(max_length=20, choices=EXPOSURE_KINDS)
+	key = models.CharField(max_length=400)
+	host = models.CharField(max_length=300)  # main address, or name of the domain
+	port = models.PositiveIntegerField(null=True, blank=True)
+	problem = models.CharField(max_length=40)  # port number, 'expired', 'expiring'...
+	facts = models.JSONField(default=dict, blank=True)
+	end = models.DateTimeField(null=True, blank=True)  # end of the certificate or of the domain
+	status = models.CharField(max_length=20, choices=EXPOSURE_STATUSES, default=EXPOSURE_OPEN)
+	first_seen = models.DateTimeField()
+	last_seen = models.DateTimeField()
+	closed_at = models.DateTimeField(null=True, blank=True)
+	checked_at = models.DateTimeField(null=True, blank=True)
+	check_result = models.CharField(max_length=20, blank=True, default='')  # present, absent, silent
+	disposition = models.CharField(max_length=20, choices=EXPOSURE_DECISIONS, default=TO_HANDLE)
+	accepted = models.CharField(max_length=40, blank=True, default='')  # the problem that was accepted
+	reason = models.TextField(blank=True, default='')
+	review_date = models.DateField(null=True, blank=True)
+	decided_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	decided_by_name = models.CharField(max_length=150, blank=True, default='')
+	decided_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['domain', 'key'], name='asm_exposure_once')]
+
+	@property
+	def active(self):
+		return self.status in EXPOSURE_ACTIVE
+
+	def __str__(self):
+		return self.key
+
+
+class ExposureEvent(models.Model):
+	"""Journal of an exposure: seen, back, worse, check, closed, confirmed, decision, due."""
+	exposure = models.ForeignKey(Exposure, on_delete=models.CASCADE, related_name='events')
+	kind = models.CharField(max_length=20)
+	at = models.DateTimeField()
+	author = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	author_name = models.CharField(max_length=150, blank=True, default='')
+	details = models.JSONField(default=dict, blank=True)
+
+	class Meta:
+		ordering = ['at', 'id']
+
+
+# === ASM fork: what the discovery found and that nobody has recognised yet ===
+
+LEAD_WAITING, LEAD_OURS, LEAD_PROVIDER, LEAD_FOREIGN = 'waiting', 'ours', 'provider', 'not_ours'
+LEAD_ANSWERS = ((LEAD_WAITING, 'À examiner'), (LEAD_OURS, 'À nous'), (LEAD_PROVIDER, 'Prestataire'), (LEAD_FOREIGN, 'Pas à nous'))
+
+
+class Lead(models.Model):
+	"""A domain or an IP that looks linked to the project. Nothing is ever sent to it
+	before a person answers « À nous »; see reNgine/asm/leads.py."""
+	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='leads')
+	name = models.CharField(max_length=300)
+	kind = models.CharField(max_length=10, default='domain')  # domain, ip
+	reasons = models.JSONField(default=list, blank=True)  # [{'why': code, 'via': name, 'strength': 1..3}]
+	strength = models.PositiveSmallIntegerField(default=1)  # 3 strong, 2 medium, 1 weak
+	first_seen = models.DateTimeField()
+	last_seen = models.DateTimeField()
+	answer = models.CharField(max_length=20, choices=LEAD_ANSWERS, default=LEAD_WAITING)
+	note = models.TextField(blank=True, default='')
+	answered_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+	answered_by_name = models.CharField(max_length=150, blank=True, default='')
+	answered_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['project', 'name'], name='asm_lead_once')]
+
+	def __str__(self):
+		return self.name

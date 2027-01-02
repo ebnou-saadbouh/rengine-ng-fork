@@ -80,10 +80,10 @@ def _remember(request, project, names, state=None, team=None, note=None):
 
 def _forget(project, rows):
     """Remove addresses from the inventory: every past row of each of them."""
-    from startScan.models import Subdomain
+    from reNgine.asm.inventory import forget
     names = {(r.target_domain_id, r.name) for r in rows}
     for domain, name in names:
-        Subdomain.objects.filter(target_domain_id=domain, name=name).delete()
+        forget(domain, name)
     AssetNote.objects.filter(project=project, name__in=[n for _d, n in names]).delete()
     return len(names)
 

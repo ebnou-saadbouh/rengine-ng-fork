@@ -1,0 +1,129 @@
+"""« À examiner »: domains and IPs that look linked to the project.
+
+Discovery starts from what is known and looks around it, like the other EASM tools
+(learn.microsoft.com/azure/external-attack-surface-management/what-is-discovery: WHOIS,
+DNS and certificates). What it finds here is a question, not an asset: nothing is sent
+to a name of this list before a person answers « À nous ».
+
+Everything is deduced from what the scans and the WHOIS lookups already stored:
+  - a certificate of ours that also names another domain             strong, or weak when shared
+  - our name under another extension, in the same certificate         strong
+  - a domain that reverse WHOIS gives for our name                   medium
+  - an IP that answers for one of our names                          strong
+
+An address under a domain that a person added needs no answer: the domain was one.
+"""
+import logging
+from collections import defaultdict
+from datetime import timedelta
+from functools import lru_cache
+from ipaddress import ip_address
+
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+STRONG, MEDIUM, WEAK = 3, 2, 1
+# A certificate that names more domains than this is shared between customers of a host.
+SHARED_CERTIFICATE = 8
+
+
+def is_ip(name):
+    try:
+        return bool(ip_address(name))
+    except ValueError:
+        return False
+
+
+@lru_cache(maxsize=1)
+def _suffixes():
+    import tldextract
+    return tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)  # the list shipped with it: no download
+
+
+def registered(name):
+    """The domain someone registered: www.a.example.co.uk -> example.co.uk"""
+    name = (name or '').lower().strip().strip('.').removeprefix('*.')
+    if not name or '.' not in name or is_ip(name):
+        return ''
+    parts = _suffixes()(name)
+    if parts.domain and parts.suffix:
+        return f'{parts.domain}.{parts.suffix}'
+    return '.'.join(name.split('.')[-2:])
+
+
+def search(project):
+    """{name: {'kind', 'reasons': [{'why', 'via', 'strength'}]}}, read from the database."""
+    from reNgine.asm.exposures import current_certificates
+    from startScan.models import Subdomain
+    from targetApp.models import Domain
+    domains = list(Domain.objects.filter(project=project).select_related('domain_info'))
+    ours = {d.name.lower() for d in domains}
+    roots = {registered(n) for n in ours} - {''}
+    out = defaultdict(lambda: {'kind': 'domain', 'reasons': []})
+
+    def add(name, why, via, strength, kind='domain'):
+        line = out[name]
+        line['kind'] = kind
+        if not any(r['why'] == why for r in line['reasons']):
+            line['reasons'].append({'why': why, 'via': via, 'strength': strength})
+
+    def foreign(name):
+        return bool(name) and name not in roots and name not in ours
+
+    for c in current_certificates(target_domain__project=project):
+        names = {registered(n) for n in [*c.names, c.subject]} - {''}
+        for name in filter(foreign, names):
+            shared = len(names) > SHARED_CERTIFICATE
+            add(name, 'shared_certificate' if shared else 'certificate', c.hosts[0], WEAK if shared else STRONG)
+    for d in domains:
+        info = d.domain_info
+        for name in (info.related_tlds.values_list('name', flat=True) if info else ()):
+            if foreign(registered(name)):
+                add(registered(name), 'extension', d.name, STRONG)
+        for name in (info.related_domains.values_list('name', flat=True) if info else ()):
+            if foreign(registered(name)):
+                add(registered(name), 'whois', d.name, MEDIUM)
+    # IPs found behind our names, kept as addresses of their own by the port scan.
+    rows = Subdomain.objects.filter(target_domain__project=project).exclude(target_domain__name__in=[n for n in ours if is_ip(n)])
+    for name in rows.filter(name__regex=r'^[0-9.]+$|:').order_by().values_list('name', flat=True).distinct():
+        if is_ip(name) and name not in ours:
+            owner = (Subdomain.objects.filter(target_domain__project=project, ip_addresses__address=name)
+                     .exclude(name=name).order_by('name').values_list('name', flat=True).first())
+            add(name, 'address', owner or '', STRONG if owner else MEDIUM, kind='ip')
+    return dict(out)
+
+
+def sync(project):
+    """Bring the list up to date. Returns the new names. An answer is never changed."""
+    from startScan.models import LEAD_OURS, LEAD_WAITING, Lead
+    from targetApp.models import Domain
+    now, new = timezone.now(), []
+    found = search(project)
+    rows = {r.name: r for r in Lead.objects.filter(project=project)}
+    for name, line in found.items():
+        strength = max(r['strength'] for r in line['reasons'])
+        row = rows.pop(name, None)
+        if row is None:
+            _row, created = Lead.objects.get_or_create(project=project, name=name, defaults={
+                'kind': line['kind'], 'reasons': line['reasons'], 'strength': strength, 'first_seen': now, 'last_seen': now})
+            new += [name] if created else []
+        elif row.reasons != line['reasons'] or now - row.last_seen > timedelta(hours=1):
+            row.reasons, row.strength, row.last_seen = line['reasons'], strength, now
+            row.save(update_fields=['reasons', 'strength', 'last_seen'])
+    # No longer suggested by anything, and nobody answered: nothing to ask.
+    added = set(Domain.objects.filter(project=project).values_list('name', flat=True))
+    for row in rows.values():
+        if row.answer == LEAD_WAITING and row.name in added:
+            row.answer, row.answered_at = LEAD_OURS, now
+            row.save(update_fields=['answer', 'answered_at'])
+        elif row.answer == LEAD_WAITING:
+            row.delete()
+    return new
+
+
+def reply(row, answer, author, note=''):
+    """What a person answered. Adding the domain to the inventory is up to the caller."""
+    row.answer, row.note = answer, note.strip()
+    row.answered_by, row.answered_by_name, row.answered_at = author, author.username, timezone.now()
+    row.save()

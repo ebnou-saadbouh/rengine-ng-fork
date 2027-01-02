@@ -130,7 +130,7 @@ def test_address(host, tests):
     from reNgine.tasks import initiate_subscan
     from scanEngine.models import EngineType
     if host.scan_history_id is None:
-        return 0, 'Cette adresse n’a encore été vue par aucun scan.'
+        return 0, 'Le scan qui a vu cette adresse a été supprimé. Lancez « Vérifier le connu », puis réessayez.'
     allowed, reason = is_subscan_allowed(host)
     if not allowed:
         return 0, 'Cette adresse est hors du périmètre autorisé.'

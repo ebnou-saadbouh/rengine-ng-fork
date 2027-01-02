@@ -10,7 +10,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.db.models import (
     Case, CharField, Count, Exists, F, IntegerField, Max, Min, OuterRef, Q, Subquery, Value, When)
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Concat, Greatest, Least
 from django.utils import timezone
 
 from easm.i18n import _, plural
@@ -63,11 +63,12 @@ def info(project):
 def hosts(project):
     """One Subdomain row per address: the last complete scan wins over a scan
     that is still running, was stopped or failed."""
-    from startScan.models import Port, Subdomain, VulnerabilityLifecycle
-    from easm.models import CANDIDATE, AssetNote
+    from startScan.models import Asset, Port, Subdomain, VulnerabilityLifecycle
+    from easm.models import APPROVED, CANDIDATE, AssetNote
     mine = Subdomain.objects.filter(target_domain__project=project).exclude(name='')
     latest = (mine
-              .annotate(rank=Case(When(scan_history__scan_status=SUCCESS_TASK, then=0),
+              # No scan: kept when its scan was deleted (see reNgine/asm/inventory.py).
+              .annotate(rank=Case(When(Q(scan_history__scan_status=SUCCESS_TASK) | Q(scan_history=None), then=0),
                                   default=1, output_field=IntegerField()))
               .order_by('target_domain', 'name', 'rank', '-id').distinct('target_domain', 'name'))
     same = Subdomain.objects.filter(target_domain=OuterRef('target_domain'), name=OuterRef('name')).order_by()
@@ -79,13 +80,17 @@ def hosts(project):
                .filter(domain=OuterRef('target_domain'), subdomain_name=OuterRef('name'))
                .order_by().values('subdomain_name'))
     note = AssetNote.objects.filter(project=project, name=OuterRef('name'))
+    asset = Asset.objects.filter(domain=OuterRef('target_domain'), name=OuterRef('name'))
+    # Under a domain that a person added: ours without asking. Anything else is a question.
+    below = Q(name=F('target_domain__name')) | Q(name__endswith=Concat(Value('.'), F('target_domain__name')))
     return (Subdomain.objects.filter(pk__in=latest.values('pk')).annotate(
-        first=date(Min, same),
-        answered=date(Max, same.filter(http_status__gt=0)),
+        first=Least(Subquery(asset.values('first_seen')), date(Min, same)),
+        answered=Greatest(Subquery(asset.values('last_answered')), date(Max, same.filter(http_status__gt=0))),
         has_port=Exists(Port.objects.filter(ip_address__ip_addresses=OuterRef('pk'))),
         waiting=Coalesce(Subquery(waiting.annotate(n=Count('id')).values('n')), 0),
         worst=Subquery(waiting.annotate(w=Min('priority_tier')).values('w')),
-        review=Coalesce(Subquery(note.values('state')), Value(CANDIDATE), output_field=CharField()),
+        review=Coalesce(Subquery(note.values('state')), Case(When(below, then=Value(APPROVED)), default=Value(CANDIDATE)),
+                        output_field=CharField()),
         team=Coalesce(Subquery(note.values('team')), Value(''), output_field=CharField()),
     ))
 
@@ -381,9 +386,7 @@ def weekly(project, weeks=12):
 
 
 def assets_by_week(project, weeks=12):
-    from startScan.models import Subdomain
-    first = list(Subdomain.objects.filter(target_domain__project=project, discovered_date__isnull=False)
-                 .order_by().values('target_domain', 'name').annotate(x=Min('discovered_date')).values_list('x', flat=True))
+    first = [x for x in hosts(project).values_list('first', flat=True) if x]
     now = timezone.now()
     out = [{'end': now - timedelta(weeks=i)} for i in range(weeks - 1, -1, -1)]
     for week in out:

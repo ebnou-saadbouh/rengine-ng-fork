@@ -169,9 +169,9 @@ def initiate_scan(
             engine_id=engine_id,
             status=CELERY_TASK_STATUS_MAP[scan.scan_status])
 
-        # === ASM fork: this engine discovers nothing, give it what is already known ===
-        from reNgine.asm.monitoring import get_known_subdomains, uses_inventory
-        if not imported_subdomains and uses_inventory(engine):
+        # === ASM fork: give the ASM engines what is already known ===
+        from reNgine.asm.monitoring import adds_inventory, get_known_subdomains
+        if not imported_subdomains and adds_inventory(engine):
             imported_subdomains = get_known_subdomains(domain.id)
         # === end ASM fork ===
 

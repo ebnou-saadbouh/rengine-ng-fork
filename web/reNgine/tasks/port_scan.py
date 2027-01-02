@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
 
@@ -7,6 +8,8 @@ from celery.result import allow_join_result
 from celery.utils.log import get_task_logger
 
 from reNgine.asm import tool_failures
+from reNgine.asm.exposures import SENSITIVE
+from reNgine.asm.inventory import record_ports
 from reNgine.celery import app
 from reNgine.celery_custom_task import RengineTask
 from reNgine.definitions import (
@@ -109,6 +112,10 @@ def port_scan(self, hosts=None, ctx=None, description=None):
     else:
         ports_str = ','.join(ports)
         ports_str = f' -p {ports_str}'
+    # === ASM fork: the services that should never be open to the Internet are always
+    # looked at. The list of the 100 usual ports of Naabu has neither Redis nor MongoDB. ===
+    if 'top-ports' in ports_str:
+        ports_str += f" -p {','.join(str(port) for port in sorted(SENSITIVE))}"
     cmd += ports_str
     cmd += (' -config ' + str(Path.home() / '.config' / 'naabu' / 'config.yaml')) if use_naabu_config else ''
     cmd += f' -proxy "{proxy}"' if proxy else ''
@@ -124,6 +131,7 @@ def port_scan(self, hosts=None, ctx=None, description=None):
     urls = []
     ports_data = {}
     web_services = []
+    seen_open = defaultdict(set)  # ASM fork: {(name, ip): {ports}}, for the inventory
     
     for line in stream_command(
             cmd,
@@ -241,12 +249,21 @@ def port_scan(self, hosts=None, ctx=None, description=None):
             logger.warning(f'Found opened port {port_number} on {ip_address} ({host}) - Created {len(endpoints_created)} endpoint(s)')
         else:
             logger.debug(f'Port {port_number} already exists for {ip_address}')
+        seen_open[host.lower(), ip_address].add(port_number)
 
         if host in ports_data:
             if port_number not in ports_data[host]:
                 ports_data[host].append(port_number)
         else:
             ports_data[host] = [port_number]
+
+    # === ASM fork: dates of the open ports, and ports that are closed by now. A passive
+    # search asks another website: it says nothing about today. ===
+    if not passive:
+        try:
+            record_ports(self.domain, hosts, seen_open)
+        except Exception as e:
+            logger.error(f'ASM inventory of the ports failed: {e}')
 
     if not ports_data:
         # === ASM fork: Naabu tested nothing, it found no address behind any of these

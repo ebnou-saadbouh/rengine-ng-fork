@@ -445,7 +445,8 @@ class VisualiseSubdomainSerializer(serializers.ModelSerializer):
 		return subdomain.name
 
 	def get_title(self, subdomain):
-		if get_interesting_subdomains(subdomain.scan_history.id).filter(name=subdomain.name).exists():
+		# ASM fork: an address may have outlived its scan.
+		if subdomain.scan_history_id and get_interesting_subdomains(subdomain.scan_history_id).filter(name=subdomain.name).exists():
 			return "Interesting"
 
 	def get_children(self, subdomain_name):
@@ -811,8 +812,8 @@ class SubdomainChangesSerializer(serializers.ModelSerializer):
 		return Subdomain.change
 
 	def get_is_interesting(self, Subdomain):
-		return (
-			get_interesting_subdomains(Subdomain.scan_history.id)
+		return bool(Subdomain.scan_history_id) and (
+			get_interesting_subdomains(Subdomain.scan_history_id)
 			.filter(name=Subdomain.name)
 			.exists()
 		)

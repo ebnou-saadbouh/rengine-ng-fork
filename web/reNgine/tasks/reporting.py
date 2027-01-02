@@ -97,6 +97,14 @@ def report(ctx=None, description=None):
             update_lifecycle(scan_id, subscan_id if subscan else None)
         except Exception as e:
             logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
+        try:
+            # Inventory that outlives the scans, then what is exposed or about to expire.
+            from reNgine.asm import exposures, inventory, leads
+            inventory.remember(scan_id)
+            exposures.after_scan(scan_id)
+            leads.sync(scan.domain.project)
+        except Exception as e:
+            logger.error(f'ASM inventory failed for scan {scan_id}: {e}')
     if not subscan and status == SUCCESS_TASK:
         try:
             # What this scan did not report is checked again before anything is

@@ -9,6 +9,7 @@ from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 
 from easm import data
+from reNgine.asm.exposures import SENSITIVE, current_certificates
 from reNgine.definitions import ABORTED_TASK, FAILED_TASK, SUCCESS_TASK
 
 DAY = timedelta(days=1)
@@ -56,14 +57,6 @@ def exploited(project):
 
 
 # --------------------------------------------------------------------- exposure
-
-REMOTE, DATABASE, FILES, INSIDE = 'Administration à distance', 'Base de données', 'Partage de fichiers', 'Réseau interne'
-# Services made for the inside of a company: rarely a good idea on the Internet.
-SENSITIVE = {
-    22: REMOTE, 23: REMOTE, 3389: REMOTE, 5900: REMOTE, 5985: REMOTE, 5986: REMOTE, 2375: REMOTE, 6443: REMOTE, 10250: REMOTE,
-    1433: DATABASE, 1521: DATABASE, 3306: DATABASE, 5432: DATABASE, 5984: DATABASE, 6379: DATABASE, 9042: DATABASE,
-    9200: DATABASE, 11211: DATABASE, 27017: DATABASE,
-    21: FILES, 445: FILES, 873: FILES, 2049: FILES, 111: INSIDE, 135: INSIDE, 161: INSIDE, 389: INSIDE}
 
 
 def sensitive(rows):
@@ -113,24 +106,8 @@ LEFT = OrderedDict([('past', (None, 0)), ('30', (0, 30)), ('60', (30, 60)), ('90
 
 
 def certificates(project):
-    """Certificates in use, one line each even on several addresses, soonest end first.
-
-    A certificate not seen during the month before the last scan of its address is
-    left out: the site no longer shows it."""
-    from startScan.models import Certificate, Subdomain
-    rows = (Certificate.objects.filter(subdomain__target_domain__project=project).select_related('subdomain')
-            .order_by('subdomain__target_domain', 'subdomain__name', 'port', '-seen_at')
-            .distinct('subdomain__target_domain', 'subdomain__name', 'port'))
-    last = {(d, n): x for d, n, x in Subdomain.objects.filter(target_domain__project=project).order_by()
-            .values('target_domain', 'name').annotate(x=Max('discovered_date')).values_list('target_domain', 'name', 'x')}
-    out = {}
-    for c in rows:
-        seen_then = last.get((c.subdomain.target_domain_id, c.subdomain.name))
-        if seen_then and seen_then - c.seen_at > 30 * DAY:
-            continue
-        line = out.setdefault(c.fingerprint or f'#{c.pk}', c)
-        line.hosts = sorted({*getattr(line, 'hosts', ()), c.subdomain.name})
-    return sorted(out.values(), key=lambda c: c.not_after)
+    """Certificates in use, one line each even on several addresses, soonest end first."""
+    return current_certificates(target_domain__project=project)
 
 
 def expirations(project):

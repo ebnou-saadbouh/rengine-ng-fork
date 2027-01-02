@@ -20,11 +20,19 @@ import logging
 logger = logging.getLogger(__name__)
 
 INVENTORY_ENGINE = 'ASM - Monitoring (inventory)'
+# Discovers, then looks at everything: what is known is added to what it finds, else an
+# address that the public sources forgot this time would not be looked at.
+COMPLETE_ENGINE = 'ASM - Monitoring (fast)'
 
 
 def uses_inventory(engine):
     """True for the engine that rechecks what is known instead of discovering."""
     return (engine.engine_name or '').strip().lower() == INVENTORY_ENGINE.lower()
+
+
+def adds_inventory(engine):
+    """True for the two ASM engines: they always look at the known addresses."""
+    return uses_inventory(engine) or (engine.engine_name or '').strip().lower() == COMPLETE_ENGINE.lower()
 
 
 def inventory_message(domain_name, count):
