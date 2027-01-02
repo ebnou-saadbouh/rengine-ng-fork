@@ -8,6 +8,7 @@ urlpatterns = [
     path('', home.door, name='easm_home'),
     path('-/welcome/', settings.welcome, name='easm_welcome'),
     path('<slug:slug>/', home.today, name='easm_today'),
+    path('<slug:slug>/threats/', home.threats, name='easm_threats'),
     path('<slug:slug>/charts/', home.charts, name='easm_charts'),
     path('<slug:slug>/live/', home.live, name='easm_live'),
 

@@ -1,6 +1,8 @@
 from collections import Counter
 from datetime import timedelta
 
+from django.contrib import messages
+from django.core.cache import cache
 from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
@@ -9,8 +11,8 @@ from django.utils import timezone
 
 from dashboard.utils import get_current_project
 from easm import data, story
-from easm.base import SCAN, as_json, frame, language, may, screen, show
-from easm.i18n import counted
+from easm.base import SCAN, as_json, frame, go, language, may, screen, show
+from easm.i18n import _, counted
 from easm.templatetags.easm import lasted
 
 
@@ -53,6 +55,7 @@ def not_found(request, exception=None):
 @screen()
 def today(request, project):
     from reNgine.asm.lifecycle import expire_due_decisions
+    from reNgine.asm.threats import state
     from easm.models import CANDIDATE
     expire_due_decisions(domain__project=project)
     todo = data.todo(project)
@@ -80,8 +83,45 @@ def today(request, project):
         'last': last, 'silent': bool(last and data.silent([last])), 'changes': data.scan_changes([last.id]).get(last.id) if last else None,
         'weeks': data.weekly(project), 'exposure': exposure, 'known': exposure['totals']['known'], 'up': exposure['totals']['up'],
         'steps': _first_steps(project, known) if may(request.user, SCAN) else [],
+        'threats': state(project),
         'late_scan': bool(last and last.start_scan_date < timezone.now() - timedelta(days=2)),
     }, 'today')
+
+
+@screen(act=SCAN)
+def threats(request, project):
+    """Button: download the KEV list and the EPSS scores, then give the register its new priorities."""
+    from reNgine.asm.threats import update_now
+    back = go(project, 'platform' if request.POST.get('back') == 'platform' else 'today')
+    if request.method != 'POST':
+        return back
+    if not cache.add('easm-threats', 1, 180):
+        messages.error(request, _('Une mise à jour est déjà en cours.'))
+        return back
+    try:
+        done = update_now()
+    finally:
+        cache.delete('easm-threats')
+    kev, (asked, answered) = done['kev'], done['epss']
+    if kev:
+        messages.success(request, _('Liste KEV à jour : {detail}', detail=counted(kev['total'], '{n} faille', '{n} failles') + ', ' + counted(
+            kev['added'], '{n} nouvelle.', '{n} nouvelles.')))
+    else:
+        messages.error(request, _('La liste KEV n’a pas pu être téléchargée depuis www.cisa.gov. Celle que vous aviez reste utilisée.'))
+    if answered < asked:
+        messages.error(request, _('Le site des scores EPSS (api.first.org) n’a pas répondu. Les derniers scores connus restent utilisés.'))
+    elif asked:
+        messages.success(request, counted(asked, 'Score EPSS à jour pour {n} CVE.', 'Scores EPSS à jour pour {n} CVE.'))
+    here = [(lc, before) for lc, before in done['changed'] if lc.domain.project_id == project.id]
+    if here:
+        urgent = [lc for lc, before in here if lc.priority_tier <= 2 < (before or 9)]
+        text = counted(len(here), '{n} faille change de priorité.', '{n} failles changent de priorité.')
+        if urgent:
+            text += ' ' + counted(len(urgent), '{n} devient urgente : {name}.', '{n} deviennent urgentes, dont {name}.', name=urgent[0].name)
+        messages.warning(request, text)
+    elif kev or answered:
+        messages.success(request, _('Aucune faille de ce projet ne change de priorité.'))
+    return back
 
 
 @screen()

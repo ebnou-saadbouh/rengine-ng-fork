@@ -1,100 +1,81 @@
-"""CISA KEV (Known Exploited Vulnerabilities) catalog cache.
+"""CISA KEV (Known Exploited Vulnerabilities): local copy of the official list.
 
-Source: CISA KEV catalog (official JSON feed).
-Docs: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
-Feed:  https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+Page: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+Feed: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
 
-We mirror the catalog into the local KevCatalog table so enrichment can test
-KEV membership with one indexed DB lookup instead of calling CISA per CVE.
-refresh_catalog() is meant to be run periodically (Celery beat).
-
-NOTE: www.cisa.gov must be reachable from the environment running reNgine.
-In this build session that host is not in the network allowlist, so a live
-refresh cannot be tested here; the logic runs in your own deployment.
+The copy lets a scan look up its CVEs in one query. It is updated by a person, from the
+interface (see threats.py), which warns when it gets old.
 """
-
 import logging
-from datetime import datetime
 
 import requests
+from django.db import transaction
 from django.utils import timezone
-from reNgine.definitions import CISA_KEV_URL, ASM_HTTP_TIMEOUT
+from django.utils.dateparse import parse_date
+
+from reNgine.definitions import ASM_HTTP_TIMEOUT, CISA_KEV_URL
 
 logger = logging.getLogger(__name__)
 
+FIELDS = {'vulnerability_name': ('vulnerabilityName', 1000), 'vendor_project': ('vendorProject', 500),
+          'product': ('product', 500), 'known_ransomware_use': ('knownRansomwareCampaignUse', 50), 'notes': ('notes', None)}
 
-def _parse_date(value):
-    if not value:
-        return None
+
+def _date(value):
     try:
-        return datetime.strptime(value, '%Y-%m-%d').date()
-    except (ValueError, TypeError):
+        return parse_date(value or '')
+    except (TypeError, ValueError):
+        return None
+
+
+def _download():
+    """{cve: fields} of the official list, or None if it cannot be trusted."""
+    try:
+        answer = requests.get(CISA_KEV_URL, timeout=ASM_HTTP_TIMEOUT)
+        answer.raise_for_status()
+        content = answer.json()
+        items = content['vulnerabilities']
+        if not items or len(items) != content.get('count', len(items)):
+            raise ValueError(f"incomplete list: {len(items)} entries, {content.get('count')} announced")
+        return {item['cveID'].upper(): {
+            'date_added': _date(item.get('dateAdded')), 'due_date': _date(item.get('dueDate')),
+            **{name: (item.get(key) or '')[:size] for name, (key, size) in FIELDS.items()}} for item in items}
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
+        logger.error('KEV list not updated: %s', e)
         return None
 
 
 def refresh_catalog():
-    """Download the CISA KEV catalog and upsert it into KevCatalog.
+    """Make the local copy identical to the official list.
 
-    Returns:
-        int: number of KEV entries stored, or -1 on failure (logged).
-    """
-    from startScan.models import KevCatalog  # local import to avoid app-loading issues
-
-    try:
-        resp = requests.get(CISA_KEV_URL, timeout=ASM_HTTP_TIMEOUT)
-        resp.raise_for_status()
-        payload = resp.json()
-    except (requests.RequestException, ValueError) as exc:
-        logger.error('KEV catalog refresh failed: %s', exc)
-        return -1
-
-    vulns = payload.get('vulnerabilities', [])
-    count = 0
-    for item in vulns:
-        cve = (item.get('cveID') or '').upper()
-        if not cve:
-            continue
-        KevCatalog.objects.update_or_create(
-            cve_id=cve,
-            defaults={
-                'vulnerability_name': item.get('vulnerabilityName') or '',
-                'vendor_project': item.get('vendorProject') or '',
-                'product': item.get('product') or '',
-                'date_added': _parse_date(item.get('dateAdded')),
-                'due_date': _parse_date(item.get('dueDate')),
-                'known_ransomware_use': item.get('knownRansomwareCampaignUse') or '',
-                'notes': item.get('notes') or '',
-                'fetched_at': timezone.now(),
-            },
-        )
-        count += 1
-
-    logger.info('KEV catalog refreshed: %d entries', count)
-    return count
+    Returns {'total', 'added'}, or None if the list could not be downloaded: the copy
+    we have is then left as it is."""
+    from startScan.models import KevCatalog
+    official = _download()
+    if official is None:
+        return None
+    now = timezone.now()
+    with transaction.atomic():
+        ours = {row.cve_id: row for row in KevCatalog.objects.select_for_update()}
+        added = [KevCatalog(cve_id=cve, fetched_at=now, **fields) for cve, fields in official.items() if cve not in ours]
+        changed = []
+        for cve, fields in official.items():
+            row = ours.get(cve)
+            if row and any(getattr(row, name) != value for name, value in fields.items()):
+                for name, value in fields.items():
+                    setattr(row, name, value)
+                changed.append(row)
+        KevCatalog.objects.exclude(cve_id__in=official).delete()  # withdrawn by the CISA
+        KevCatalog.objects.bulk_update(changed, ['date_added', 'due_date', *FIELDS], batch_size=500)
+        KevCatalog.objects.bulk_create(added, batch_size=500)
+        KevCatalog.objects.update(fetched_at=now)
+    logger.info('KEV list updated: %d entries, %d new', len(official), len(added))
+    return {'total': len(official), 'added': len(added)}
 
 
 def kev_lookup(cve_ids):
-    """Return KEV data for the CVE ids that are in the catalog.
-
-    Args:
-        cve_ids (list[str]).
-
-    Returns:
-        dict[str, dict]: {cve_id: {'date_added': date|None,
-                                   'known_ransomware_use': str}}.
-    """
+    """{cve: {'date_added', 'known_ransomware_use'}} for the CVEs that are in the list."""
     from startScan.models import KevCatalog
-
-    unique = {c.strip().upper() for c in cve_ids if c and c.strip()}
-    if not unique:
-        return {}
-    rows = KevCatalog.objects.filter(cve_id__in=unique).values(
-        'cve_id', 'date_added', 'known_ransomware_use'
-    )
-    return {
-        r['cve_id']: {
-            'date_added': r['date_added'],
-            'known_ransomware_use': r['known_ransomware_use'],
-        }
-        for r in rows
-    }
+    wanted = {c.strip().upper() for c in cve_ids if c and c.strip()}
+    return {row['cve_id']: {'date_added': row['date_added'], 'known_ransomware_use': row['known_ransomware_use']}
+            for row in KevCatalog.objects.filter(cve_id__in=wanted).values('cve_id', 'date_added', 'known_ransomware_use')}

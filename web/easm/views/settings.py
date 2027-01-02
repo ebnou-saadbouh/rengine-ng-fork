@@ -557,7 +557,8 @@ def pull_state(request, project):
 
 @screen(see=SYSTEM, act=SYSTEM)
 def platform(request, project):
-    from startScan.models import Command, EndPoint, KevCatalog, ScanHistory, Subdomain, Vulnerability
+    from reNgine.asm.threats import state
+    from startScan.models import Command, EndPoint, ScanHistory, Subdomain, Vulnerability
     mine = ScanHistory.objects.filter(domain__project=project)
     if request.method == 'POST':
         do, back = request.POST.get('do'), go(project, 'platform')
@@ -584,7 +585,7 @@ def platform(request, project):
         'scans': mine.count(), 'hosts': Subdomain.objects.filter(target_domain__project=project).values('name').distinct().count(),
         'pages': EndPoint.objects.filter(target_domain__project=project).count(), 'vulns': Vulnerability.objects.filter(target_domain__project=project).count(),
         'shots': EndPoint.objects.filter(target_domain__project=project).exclude(screenshot_path=None).exclude(screenshot_path='').count(),
-        'commands': Command.objects.count(), 'kev': KevCatalog.objects.count(), 'kev_date': KevCatalog.objects.order_by('-fetched_at').values_list('fetched_at', flat=True).first(),
+        'commands': Command.objects.count(), 'threats': state(project),
         'version': conf.RENGINE_CURRENT_VERSION, 'online': _installed_models()[1], 'workers': _workers(),
     }, 'settings')
 

@@ -148,6 +148,8 @@ def _history(lc, limit=100):
             line['text'] = (details.get('reason') or '') + (f' (jusqu\'au {until:%d/%m/%Y})' if until else '')
         elif e.kind == 'expired':
             line['class'], line['text'] = 'warning', details.get('note', '')
+        elif e.kind == 'priority':
+            line['text'] = f'P{details.get("from")} devient P{details.get("to")} ({(details.get("why") or "").upper()})'
         elif e.kind == 'imported':
             line['text'] = f'État repris : {statuses.get(details.get("status"), "?")}'
         lines.append(line)

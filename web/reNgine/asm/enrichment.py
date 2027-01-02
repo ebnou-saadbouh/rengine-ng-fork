@@ -2,15 +2,16 @@
 
 Called at the end of the vulnerability scan (and re-runnable on demand via the
 Celery task in reNgine.tasks.asm_enrichment). All network access is batched and
-fails soft: if EPSS/KEV are unreachable, vulnerabilities are still triaged on the
-data available (severity + exposure), just without EPSS/KEV signals.
+fails soft: if EPSS is unreachable, the last known scores stay in use. The KEV list is
+a local copy (see threats.py for the update of both).
 """
 
 import logging
 
+from django.db import transaction
 from django.utils import timezone
 
-from reNgine.asm.epss import fetch_epss_scores
+from reNgine.asm.epss import last_answers, update_scores
 from reNgine.asm.kev import kev_lookup
 from reNgine.asm.exposure import get_exposure
 from reNgine.asm.triage import compute_priority
@@ -57,56 +58,59 @@ def enrich_scan(scan_history_id):
         logger.warning('ASM CVE extraction step failed for scan %s: %s', scan_history_id, e)
     # === end ASM fork ===
 
-    # Collect every CVE across the scan for a single batched EPSS lookup.
-    all_cves = set()
-    vuln_cves = {}
+    update_scores([c.name for v in vulns for c in v.cve_ids.all()])
+    _apply(vulns)
+    logger.info('ASM enrichment: updated %d vulnerabilities for scan %s', len(vulns), scan_history_id)
+    return len(vulns)
+
+
+def _apply(vulns):
+    """Write EPSS, KEV and priority on these findings, from what we have at hand."""
+    cves = {v.id: [c.name.upper() for c in v.cve_ids.all() if c.name] for v in vulns}
+    everything = {c for some in cves.values() for c in some}
+    answers, exploited, now = last_answers(everything), kev_lookup(everything), timezone.now()
     for v in vulns:
-        cves = [c.name for c in v.cve_ids.all() if c.name]
-        vuln_cves[v.id] = cves
-        all_cves.update(cves)
-
-    epss_map = fetch_epss_scores(list(all_cves)) if all_cves else {}
-    kev_map = kev_lookup(list(all_cves)) if all_cves else {}
-
-    now = timezone.now()
-    updated = 0
-    for v in vulns:
-        cves = [c.upper() for c in vuln_cves.get(v.id, [])]
-
-        # Best EPSS across the finding's CVEs (highest probability wins).
-        best_epss = None
-        best_pct = None
-        for cve in cves:
-            data = epss_map.get(cve)
-            if data and data.get('epss') is not None:
-                if best_epss is None or data['epss'] > best_epss:
-                    best_epss = data['epss']
-                    best_pct = data.get('percentile')
-
-        # KEV membership (any CVE in KEV marks the finding).
-        kev_hit = next((kev_map[c] for c in cves if c in kev_map), None)
-
-        exposure = get_exposure(v)
-        tier, reason = compute_priority(
-            is_kev=bool(kev_hit),
-            epss_score=best_epss,
-            severity=v.severity,
-            exposure=exposure,
-        )
-
-        v.epss_score = best_epss
-        v.epss_percentile = best_pct
-        v.is_kev = bool(kev_hit)
-        v.kev_date_added = kev_hit['date_added'] if kev_hit else None
-        v.exposure = exposure
-        v.priority_tier = tier
-        v.priority_reason = reason
+        # The highest probability among its CVEs; one of them in KEV is enough.
+        known = [answers[c] for c in cves[v.id] if c in answers]
+        best = max((a for a in known if a.epss is not None), key=lambda a: a.epss, default=None)
+        kev = next((exploited[c] for c in cves[v.id] if c in exploited), None)
+        # About one of them the site never answered: the score read earlier still counts.
+        if len(known) == len(cves[v.id]) or v.epss_score is None or (best and best.epss > v.epss_score):
+            v.epss_score, v.epss_percentile = (best.epss, best.percentile) if best else (None, None)
+        v.is_kev, v.kev_date_added = bool(kev), kev['date_added'] if kev else None
+        v.exposure = v.exposure or get_exposure(v)
+        v.priority_tier, v.priority_reason = compute_priority(
+            is_kev=v.is_kev, epss_score=v.epss_score, severity=v.severity, exposure=v.exposure)
         v.enrichment_date = now
-        v.save(update_fields=[
-            'epss_score', 'epss_percentile', 'is_kev', 'kev_date_added',
-            'exposure', 'priority_tier', 'priority_reason', 'enrichment_date',
-        ])
-        updated += 1
+        v.save(update_fields=['epss_score', 'epss_percentile', 'is_kev', 'kev_date_added', 'exposure',
+                              'priority_tier', 'priority_reason', 'enrichment_date'])
 
-    logger.info('ASM enrichment: updated %d vulnerabilities for scan %s', updated, scan_history_id)
-    return updated
+
+def refresh_register():
+    """Priority of every finding of the register, after an update of KEV or EPSS.
+
+    The change is written in its journal. Returns [(row, priority before)] for the
+    active findings that changed, most urgent first."""
+    from startScan.models import EVENT_PRIORITY, VULN_STATUS_ACTIVE, Vulnerability, VulnerabilityEvent, VulnerabilityLifecycle
+    rows = list(VulnerabilityLifecycle.objects.filter(last_vuln__isnull=False).select_related('domain'))
+    vulns = {v.id: v for v in Vulnerability.objects.filter(pk__in=Vulnerability.objects.filter(
+        pk__in=[lc.last_vuln_id for lc in rows], cve_ids__isnull=False).values('pk')).prefetch_related('cve_ids')}
+    was_kev = {pk: v.is_kev for pk, v in vulns.items()}
+    _apply(vulns.values())
+    changed, now = [], timezone.now()
+    for lc in rows:
+        v = vulns.get(lc.last_vuln_id)
+        if v is None or v.priority_tier == lc.priority_tier:
+            continue
+        before, lc.priority_tier = lc.priority_tier, v.priority_tier
+        with transaction.atomic():
+            # Only if a scan has not just described this row again.
+            if not VulnerabilityLifecycle.objects.filter(pk=lc.pk, last_vuln=v).update(priority_tier=v.priority_tier):
+                continue
+            if before is None:  # never had one
+                continue
+            VulnerabilityEvent.objects.create(lifecycle=lc, kind=EVENT_PRIORITY, occurred_at=now, details={
+                'from': before, 'to': v.priority_tier, 'why': 'kev' if v.is_kev != was_kev[v.id] else 'epss'})
+        if lc.status in VULN_STATUS_ACTIVE:
+            changed.append((lc, before))
+    return sorted(changed, key=lambda x: x[0].priority_tier)

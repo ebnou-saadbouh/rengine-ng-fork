@@ -80,6 +80,13 @@ découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles da
 - Fichiers : `enrichment.py`, `triage.py`, `exposure.py`.
 - **Pré-requis** : les CVE sont d'abord **extraits du texte** des findings
   (voir 3.7), sinon EPSS/KEV n'ont aucun identifiant à exploiter.
+- **Mise à jour à la demande** (`threats.py`) : le bouton « Mettre à jour maintenant »
+  (pages « Aujourd'hui » et Réglages → Plateforme) télécharge la liste KEV et les scores
+  EPSS. Rien n'est téléchargé tout seul : une alerte s'affiche si la liste est vide, ou si
+  l'une des deux sources a plus de 3 jours. Les failles **déjà au registre** changent de
+  priorité tout de suite, sans nouveau scan, et le changement est écrit dans leur historique.
+- **Panne** : si la CISA ne répond pas ou envoie une liste incomplète, l'ancienne liste reste.
+  Si le site EPSS ne répond pas, le dernier score connu (`EpssScore`) reste utilisé.
 - Visible dans l'onglet Vulnerabilities (colonne **Priority**) et le panneau de
   détail (« Priorisation (ASM) »).
 
@@ -370,6 +377,7 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0079_asm_lifecycle_drop_markers` | retire deux colonnes remplacées par le journal |
 | `0080_asm_blocked_checks` | libellés « Test bloqué » et « Correction confirmée » (aucune donnée modifiée) |
 | `0081_asm_seen_alone` | libellé « Vue par un test d'une seule adresse » (aucune donnée modifiée) |
+| `0082_asm_epss_scores` | `EpssScore` (dernier score EPSS connu de chaque CVE), libellé « Priorité changée » |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`
@@ -394,8 +402,8 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 ---
 
 ## 9. Suite
-**En cours** : retours sur la nouvelle interface, puis le lot « priorités » : mise à jour
-quotidienne du catalogue KEV, résistance à une panne d'EPSS, et étude de la directive CISA
+**En cours** : retours sur la nouvelle interface, les statistiques, puis la fin du lot
+« priorités » : étude de la directive CISA
 **BOD 26-04** (10 juin 2026). Elle remplace BOD 19-02 et BOD 22-01 et classe les corrections
 selon quatre critères : exposition publique, présence dans KEV, exploitation automatisable,
 impact technique.

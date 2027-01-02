@@ -19,7 +19,7 @@ CLOSED = {
     'easm_services': (200, 403), 'easm_pull_state': (200, 403), 'easm_programs': (403, 403), 'easm_platform': (403, 403),
     'easm_users': (403, 403),
 }
-GO_BACK = {'easm_finding_confirm', 'easm_finding_recheck', 'easm_finding_explain', 'easm_asset_test', 'easm_asset_advise',
+GO_BACK = {'easm_threats', 'easm_finding_confirm', 'easm_finding_recheck', 'easm_finding_explain', 'easm_asset_test', 'easm_asset_advise',
            'easm_asset_forget', 'easm_scan_stop', 'easm_scan_delete', 'easm_single'}
 
 

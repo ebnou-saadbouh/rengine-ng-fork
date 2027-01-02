@@ -8,6 +8,9 @@ from easm.templatetags.easm import day
 CHECK = {'present': ('Toujours présente', 'bad'), 'absent': ('Plus présente', 'ok'),
          'unreachable': ('Service injoignable', 'off'), 'blocked': ('Test bloqué', 'warn'),
          'inconclusive': ('Impossible à vérifier', '')}
+# Why a priority changed: {source: {more urgent?: sentence}}
+PRIORITY_WHY = {'kev': {True: 'Ajoutée à la liste KEV de la CISA : des attaquants l’exploitent déjà.', False: 'Retirée de la liste KEV de la CISA.'},
+                'epss': {True: 'Son score EPSS a augmenté.', False: 'Son score EPSS a baissé.'}}
 
 
 def last_check(lc):
@@ -93,6 +96,10 @@ def history(lc, limit=100):
         elif e.kind == 'expired':
             line.update(title=_('Décision arrivée à sa date de fin'), css='warn', 
                         text=_('« {what} » est arrivé à sa date de fin. À décider de nouveau.', what=_(data.DECISION.get(details.get('disposition'), '?'))))
+        elif e.kind == 'priority':
+            urgent = (details.get('to') or 9) < (details.get('from') or 9)
+            line.update(title=_('Priorité : P{a} devient P{b}', a=details.get('from') or '?', b=details.get('to')), css='bad' if urgent else '',
+                        text=_(PRIORITY_WHY.get(details.get('why'), {}).get(urgent, '')))
         else:
             line['title'] = _('Reprise de l’ancien registre')
         lines.append(line)

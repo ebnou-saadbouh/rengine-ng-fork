@@ -120,6 +120,7 @@ a.tile:hover{border-color:var(--ink);color:var(--ink)}
 .empty{padding:36px 24px;text-align:center;display:grid;gap:14px;justify-items:center}
 .empty p{max-width:52ch}
 .note{border-left:4px solid var(--c2);background:var(--panel);border-radius:0 8px 8px 0;padding:14px 18px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.split{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 20px}
 .note.warn{border-left-color:#B2500A}.note.bad{border-left-color:var(--urg)}
 
 /* tables */

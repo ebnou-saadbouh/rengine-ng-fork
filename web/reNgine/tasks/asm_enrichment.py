@@ -1,7 +1,6 @@
 """Celery tasks for the ASM fork: KEV catalog refresh and vuln enrichment.
 
-- refresh_kev_catalog: schedule periodically (Celery beat) to keep the local
-  CISA KEV mirror fresh.
+- refresh_kev_catalog: same update as the button of the interface (KEV, EPSS, priorities).
 - enrich_vulnerabilities: re-run enrichment/triage for a scan on demand
   (the vulnerability scan already calls the enrichment logic inline at the end).
 - recheck_finding: run the same test again for one finding of the register.
@@ -10,7 +9,6 @@
 from celery.utils.log import get_task_logger
 
 from reNgine.celery import app
-from reNgine.asm.kev import refresh_catalog
 from reNgine.asm.enrichment import enrich_scan
 from reNgine.asm.diff import build_diff
 
@@ -19,8 +17,10 @@ logger = get_task_logger(__name__)
 
 @app.task(name='refresh_kev_catalog', queue='io_queue')
 def refresh_kev_catalog():
-    """Download and cache the CISA KEV catalog locally."""
-    return refresh_catalog()
+    """Update the KEV list, the EPSS scores and the priorities of the register."""
+    from reNgine.asm.threats import update_now
+    done = update_now()
+    return {'kev': done['kev'], 'epss': done['epss'], 'changed': len(done['changed'])}
 
 
 @app.task(name='enrich_vulnerabilities', queue='io_queue')

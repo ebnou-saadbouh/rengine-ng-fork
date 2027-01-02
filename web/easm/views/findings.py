@@ -204,6 +204,7 @@ def _start_recheck(lc, user):
 
 @screen(act=DECIDE)
 def finding(request, project, lc_id):
+    from reNgine.asm.epss import last_answers
     from reNgine.asm.lifecycle import expire_due_decisions
     from reNgine.asm.recheck import IN_PROGRESS_MINUTES, can_be_confirmed, is_unsigned, why_not_recheckable
     from reNgine.asm.twins import also_by_ip, shown_under
@@ -226,6 +227,8 @@ def finding(request, project, lc_id):
     if v is not None and v.is_kev:
         from startScan.models import KevCatalog
         kev = KevCatalog.objects.filter(cve_id__in=v.cve_ids.values('name')).order_by('due_date').first()
+    cves = list(v.cve_ids.all()) if v else []
+    answers = last_answers(c.name for c in cves)
     names = [_(data.engine_label(name)) for name in EngineType.objects.filter(id__in=lc.engines_seen or []).values_list('engine_name', flat=True)]
     return show(request, 'finding.html', {
         'lc': lc, 'v': v, 'also': also, 'under': shown_under(lc), 'test': lc.template_id or (v.source if v else ''), 'host': host, 'sentence': story.sentence(lc), 'history': story.history(lc),
@@ -233,9 +236,11 @@ def finding(request, project, lc_id):
         'checking': bool(lc.check_requested_at and lc.check_requested_at > timezone.now() - timedelta(minutes=IN_PROGRESS_MINUTES)),
         'confirmable': can_be_confirmed(lc), 'choices': [(c, data.DECISION[c]) for c in CHOICES],
         'decision': data.DECISION.get(lc.disposition), 'default_end': timezone.localdate() + timedelta(days=_acceptance_days()),
-        'cves': list(v.cve_ids.all()) if v else [], 'cwes': list(v.cwe_ids.all()) if v else [], 'tags': list(v.tags.all()) if v else [],
+        'cves': cves, 'cwes': list(v.cwe_ids.all()) if v else [], 'tags': list(v.tags.all()) if v else [],
         'links': _links(v), 'same': same[:12], 'same_total': same.count(), 'others': others[:6],
         'engines': names, 'kev': kev, 'epss': round(100 * v.epss_score, 1) if v and v.epss_score is not None else None,
+        'epss_date': max((a.score_date for a in answers.values() if a.epss is not None and a.score_date), default=None),
+        'epss_waiting': bool(cves) and len(answers) < len(cves),
         'generated': generated, 'is_info': data.every(project).filter(data.ACTIVE & data.UNDECIDED & data.INFO, pk=lc.pk).exists(),
         'url': request.build_absolute_uri(request.path),
     }, 'findings')

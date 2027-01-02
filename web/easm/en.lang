@@ -1263,3 +1263,37 @@ Dans les listes, cette ligne est regroupée avec :|In the lists, this line is gr
 Ce que vous faites ici ne vaut que pour l’IP.|What you do here only applies to the IP.
 {x} n'a pas pu démarrer : {x}|{x} could not start: {x}
 Naabu n'a trouvé l'adresse IP d'aucun nom : aucun port testé. Le nom n'existe pas, ou les serveurs DNS publics ne répondent pas.|Naabu found no IP address behind any name: no port tested. The name does not exist, or the public DNS servers do not answer.
+Les priorités ne sont peut-être plus à jour.|The priorities may be out of date.
+La liste KEV (failles déjà exploitées) est vide : aucune faille ne peut être P1.|The KEV list (already exploited flaws) is empty: no finding can be P1.
+La liste KEV (failles déjà exploitées) date du {day}.|The KEV list (already exploited flaws) is from {day}.
+{n} CVE attend son score EPSS : le site n’a pas encore répondu.|{n} CVE is waiting for its EPSS score: the site has not answered yet.
+{n} CVE attendent leur score EPSS : le site n’a pas encore répondu.|{n} CVEs are waiting for their EPSS score: the site has not answered yet.
+Les scores EPSS (exploitation probable) datent du {day}.|The EPSS scores (likely exploitation) are from {day}.
+KEV : {day}|KEV: {day}
+EPSS : {day}|EPSS: {day}
+Mise à jour…|Updating…
+Mettre à jour maintenant|Update now
+Un analyste ou un administrateur peut les mettre à jour.|An analyst or an administrator can update them.
+Une mise à jour est déjà en cours.|An update is already running.
+Liste KEV à jour : {detail}|KEV list up to date: {detail}
+{n} nouvelle.|{n} new.
+{n} nouvelles.|{n} new.
+La liste KEV n’a pas pu être téléchargée depuis www.cisa.gov. Celle que vous aviez reste utilisée.|The KEV list could not be downloaded from www.cisa.gov. The one you had stays in use.
+Le site des scores EPSS (api.first.org) n’a pas répondu. Les derniers scores connus restent utilisés.|The EPSS site (api.first.org) did not answer. The last known scores stay in use.
+Score EPSS à jour pour {n} CVE.|EPSS score up to date for {n} CVE.
+Scores EPSS à jour pour {n} CVE.|EPSS scores up to date for {n} CVEs.
+{n} faille change de priorité.|{n} finding changes priority.
+{n} failles changent de priorité.|{n} findings change priority.
+{n} devient urgente : {name}.|{n} becomes urgent: {name}.
+{n} deviennent urgentes, dont {name}.|{n} become urgent, including {name}.
+Aucune faille de ce projet ne change de priorité.|No finding of this project changes priority.
+Scores EPSS (exploitation probable)|EPSS scores (likely exploitation)
+{n} CVE dans ce projet|CVEs in this project: {n}
+Aucune CVE à suivre|No CVE to follow
+Score du {day}.|Score from {day}.
+Score EPSS pas encore obtenu : le site n’a pas répondu.|EPSS score not obtained yet: the site did not answer.
+Priorité : P{a} devient P{b}|Priority: P{a} becomes P{b}
+Ajoutée à la liste KEV de la CISA : des attaquants l’exploitent déjà.|Added to the CISA KEV list: attackers already exploit it.
+Retirée de la liste KEV de la CISA.|Removed from the CISA KEV list.
+Son score EPSS a augmenté.|Its EPSS score went up.
+Son score EPSS a baissé.|Its EPSS score went down.

@@ -1298,8 +1298,8 @@ class ScanDiff(models.Model):
 class KevCatalog(models.Model):
 	"""Local cache of the CISA Known Exploited Vulnerabilities catalog.
 
-	Refreshed periodically by a Celery beat task so enrichment can test KEV
-	membership with a single local lookup instead of calling CISA per CVE.
+	Updated on demand from the interface, so enrichment can test KEV membership
+	with a single local lookup instead of calling CISA per CVE.
 	"""
 	id = models.AutoField(primary_key=True)
 	cve_id = models.CharField(max_length=50, unique=True, db_index=True)
@@ -1317,6 +1317,20 @@ class KevCatalog(models.Model):
 
 	def __str__(self):
 		return self.cve_id
+
+
+class EpssScore(models.Model):
+	"""Last known EPSS score of a CVE, used when the EPSS site does not answer."""
+	id = models.AutoField(primary_key=True)
+	cve_id = models.CharField(max_length=50, unique=True)
+	# None: the site answered that this CVE has no score.
+	epss = models.FloatField(null=True, blank=True)
+	percentile = models.FloatField(null=True, blank=True)
+	score_date = models.DateField(null=True, blank=True)
+	fetched_at = models.DateTimeField(default=timezone.now)
+
+	def __str__(self):
+		return f'{self.cve_id} {self.epss}'
 
 
 # === ASM fork: scope guardrail ===
@@ -1514,6 +1528,7 @@ EVENT_CHECK = 'check'
 EVENT_CONFIRMED = 'confirmed'
 EVENT_DECISION = 'decision'
 EVENT_DECISION_EXPIRED = 'expired'
+EVENT_PRIORITY = 'priority'
 EVENT_CHOICES = (
 	(EVENT_IMPORTED, 'Reprise de l\'ancien registre'),
 	(EVENT_SEEN, 'Vue par un scan'),
@@ -1523,6 +1538,7 @@ EVENT_CHOICES = (
 	(EVENT_CONFIRMED, 'Correction confirmée'),
 	(EVENT_DECISION, 'Décision'),
 	(EVENT_DECISION_EXPIRED, 'Décision expirée'),
+	(EVENT_PRIORITY, 'Priorité changée'),
 )
 
 class VulnerabilityEvent(models.Model):
