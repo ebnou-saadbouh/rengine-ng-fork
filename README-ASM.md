@@ -328,7 +328,7 @@ n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
   lequel aucun site n'a répondu est signalé : il ne dit rien sur les failles.
 - **Rapports**, **Réglages** : tout ce que l'ancienne interface réglait.
 
-Français ou anglais, clair ou sombre : menu du compte, en haut à droite. Le code est dans
+Français ou anglais, clair ou sombre : boutons en haut à droite, à gauche du nom. Le code est dans
 `web/easm/`. Les textes sont écrits en français dans le code, l'anglais est dans
 `web/easm/en.lang`, et un test refuse un texte sans traduction.
 
