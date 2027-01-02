@@ -133,7 +133,7 @@ def lookalikes(request, project):
     return show(request, 'lookalikes.html', {
         'page': page, 'total': page.paginator.count, 'view': view, 'verdicts': VERDICTS, 'last': last, 'running': finder.running(project),
         'picks': [('', 'À classer', mine.filter(answer='').count())] + [(k, label, mine.filter(answer=k).count()) for k, label in VERDICTS],
-        'problem': PROBLEMS.get(last.problem, '') if last else '', 'block': '\n'.join(mine.filter(answer='bad').order_by('name').values_list('name', flat=True)),
+        'problem': PROBLEMS.get(last.problem, '') if last else '', 'suspects': '\n'.join(mine.filter(answer='bad').order_by('name').values_list('name', flat=True)),
         'has_domains': Domain.objects.filter(project=project).exists()}, 'scans')
 
 

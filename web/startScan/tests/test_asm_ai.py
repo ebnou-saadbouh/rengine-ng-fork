@@ -201,6 +201,18 @@ class AiTests(EasmCase):
         self.assertNotIn('format', server.seen[0][1])
 
 
+class ReasonTests(EasmCase):
+    def test_failures_are_said_in_plain_words(self):
+        from django.utils import translation
+        from easm.ai import reason
+        for error, part in (('the answer was too long and was cut', 'écrit trop'), ('HTTP 500: model requires more system memory (18 GiB) than is available', 'plus petit'),
+                            ("request error: HTTPConnectionPool: Read timed out. (read timeout=600)", 'à temps'), ('request error: Connection refused', 'démarré'),
+                            ('HTTP 404: model not found', 'pas installé'), ('no active AI provider configured', 'Aucun modèle')):
+            with translation.override('fr'):
+                self.assertIn(part, reason(error), error)
+        self.assertEqual(reason('something else'), '')
+
+
 class AiPageTests(EasmCase):
     def setUp(self):
         super().setUp()

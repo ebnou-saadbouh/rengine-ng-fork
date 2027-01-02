@@ -22,7 +22,7 @@ NAME = {
     ('domain', 'expired'): 'Nom de domaine expiré', ('domain', 'expiring'): 'Nom de domaine à renouveler',
     ('email', 'spf_open'): 'SPF ouvert à tout le monde', ('email', 'no_dmarc'): 'Aucune règle DMARC', ('email', 'no_spf'): 'Aucune règle SPF',
     ('email', 'spf_many'): 'Plusieurs règles SPF', ('email', 'spf_weak'): 'SPF sans règle de refus', ('email', 'dmarc_none'): 'DMARC sans effet',
-    ('abandoned', 'claimable'): 'Nom que quelqu’un peut reprendre', ('abandoned', 'unregistered'): 'Nom qui mène à un domaine libre',
+    ('abandoned', 'claimable'): 'Nom que quelqu’un peut reprendre', ('abandoned', 'unregistered'): 'Nom qui mène à un domaine absent',
     ('abandoned', 'dead_end'): 'Nom qui ne mène plus à rien'}
 WHY = {
     REMOTE: 'Ce service permet de prendre la main sur un serveur. Ouvert à tout Internet, n’importe qui peut y essayer des mots de passe.',
@@ -42,7 +42,7 @@ WHY = {
     ('email', 'spf_weak'): 'La règle SPF ne dit pas quoi faire des serveurs qui ne sont pas dans la liste. Elle n’arrête donc rien.',
     ('email', 'dmarc_none'): 'La règle DMARC observe seulement (p=none). Un faux e-mail envoyé avec ce domaine n’est pas bloqué.',
     ('abandoned', 'claimable'): 'Ce nom vous appartient, mais il mène à un service en ligne supprimé. Un inconnu peut recréer ce service : il déciderait alors de ce que votre nom affiche.',
-    ('abandoned', 'unregistered'): 'Ce nom vous appartient, mais il mène à un domaine que personne ne possède. Celui qui l’achète décide de ce que votre nom affiche.',
+    ('abandoned', 'unregistered'): 'Ce nom vous appartient, mais il mène à un domaine absent du DNS public. S’il est à vendre, celui qui l’achète décide de ce que votre nom affiche.',
     ('abandoned', 'dead_end'): 'Ce nom vous appartient, mais il mène à une adresse qui n’existe plus. C’est souvent un oubli après la fin d’un service.'}
 FIX = {
     REMOTE: 'Fermer ce port sur Internet et passer par un VPN. Si ce n’est pas possible, le limiter à quelques adresses IP connues.',

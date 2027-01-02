@@ -51,7 +51,10 @@ def _dmarc_problem(records):
 
 def email_facts(root):
     """(problem, facts) of a registered domain. Raises NoAnswer when the DNS is silent."""
-    spf = [x for x in resolver.ask(root, resolver.TXT).values if re.match(r'v=spf1(\s|$)', x, re.I)]
+    texts = resolver.ask(root, resolver.TXT)
+    if not texts.exists:  # an expired domain, or a name of an internal network: no rule to expect
+        raise resolver.NoAnswer(f'{root} does not exist')
+    spf = [x for x in texts.values if re.match(r'v=spf1(\s|$)', x, re.I)]
     dmarc = [x for x in resolver.ask(f'_dmarc.{root}', resolver.TXT).values if re.match(r'v\s*=\s*DMARC1\s*(;|$)', x, re.I)]
     mx = sorted(x for x in resolver.ask(root, resolver.MX).values if x)
     found = {_spf_problem(spf), _dmarc_problem(dmarc)} - {''}

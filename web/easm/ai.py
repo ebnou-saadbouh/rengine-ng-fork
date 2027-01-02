@@ -17,10 +17,31 @@ OFFER = (
 )
 
 
+# What the machine said -> what to do. The rest is shown as it came.
+REASONS = (
+    (r'\brequires more system memory|\bout of memory', 'Ce modèle demande plus de mémoire que la machine n’en a. Choisissez un modèle plus petit.'),
+    (r'\btoo long and was cut', 'Le modèle a écrit trop et n’a pas fini. Essayez un modèle plus grand, ou sans « laisser réfléchir ».'),
+    (r'\banswered nothing|no JSON object|part of the answer is empty|unexpected response', 'Le modèle n’a pas répondu comme demandé. Réessayez, ou choisissez un modèle plus grand.'),
+    (r'no active AI provider', 'Aucun modèle n’est choisi. Choisissez-le dans Réglages, Services externes.'),
+    (r'timed? ?out', 'Le modèle n’a pas répondu à temps. Il est sans doute trop lourd pour cette machine.'),
+    (r'request error|Connection', 'Le serveur d’IA ne répond pas. Vérifiez qu’il est démarré.'),
+    (r'HTTP 404', 'Ce modèle n’est pas installé sur le serveur d’IA.'),
+    (r'HTTP 40[13]', 'Le service d’IA refuse la clé.'),
+    (r'HTTP 429', 'Le service d’IA reçoit trop de demandes, ou le crédit est épuisé.'),
+)
+
+
+def reason(error):
+    """A failure in plain words, or '' when it is not a known one."""
+    return next((_(words) for pattern, words in REASONS if re.search(pattern, error or '', re.I)), '')
+
+
 def text_about(project, kind, about):
     """For ai.html: the last text, the request in progress, and if a model is chosen."""
     from reNgine.asm.ai import client, writing
     out, chosen = writing.latest(project, kind, about), client.get_provider()
+    if out['failed']:
+        out['failed'].reason = reason(out['failed'].error)
     row = out['text']
     parts = [(TITLES[key], row.content[key]) for key, _many, _what in writing.SHAPES[kind] if row.content.get(key)] if row else []
     return {**out, 'parts': parts, 'doubts': ', '.join(row.doubts) if row else '', 'chosen': chosen, 'minutes': writing.usual_minutes(chosen.model) if chosen and out['waiting'] else None}

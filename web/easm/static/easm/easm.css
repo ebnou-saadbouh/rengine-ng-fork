@@ -165,6 +165,7 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0;accent-co
 .bulk{position:sticky;bottom:16px;z-index:15;margin:16px var(--pad);display:none;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--nav);color:#FFF;border-radius:8px;padding:12px 18px;box-shadow:var(--shadow)}
 .bulk.on{display:flex}.bulk .btn{background:#FFF;color:#12201D;border-color:#FFF}
 .cand li{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px 20px;align-items:center;padding:16px var(--pad);border-top:1px solid var(--line)}.cand b{font-size:16px;margin-right:10px;overflow-wrap:anywhere}.cand p{color:var(--mut);margin-top:3px}
+.cand.two li{grid-template-columns:minmax(0,1fr) auto}.cand p.chips{margin-top:8px}
 
 /* forms */
 .fld{display:grid;gap:6px;min-width:0;align-content:start}

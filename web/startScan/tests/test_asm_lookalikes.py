@@ -80,7 +80,7 @@ class LookalikeTests(EasmCase):
         self.assertContains(c.get(self.url('lookalikes')), 'Peut recevoir des e-mails')
         row = Lookalike.objects.get(name='s0ciete.example')
         c.post(self.url('lookalikes'), {'one': f'{row.id}:bad'})
-        self.assertContains(c.get(self.url('lookalikes') + '?view=bad'), 'Copier la liste')
+        self.assertContains(c.get(self.url('lookalikes') + '?view=bad'), '<pre id="suspects" class="code">s0ciete.example</pre>')
         other = self.login(self.pentester_b) if hasattr(self, 'pentester_b') else None
         if other:
             self.assertEqual(other.get(self.url('lookalikes')).status_code, 404)

@@ -81,6 +81,12 @@ class NamesTests(EasmCase):
         problem, facts = self.email([], [], ())
         self.assertEqual((problem, facts['problems'], facts['mx']), ('no_dmarc', ['no_dmarc', 'no_spf'], []))
 
+    def test_a_domain_that_does_not_exist_is_not_accused(self):
+        self.zone = {}
+        with self.assertRaises(resolver.NoAnswer):
+            names.email_facts(self.root)
+        self.assertEqual(names.look(self.domain, kinds=('email',)), {})
+
     def test_abandoned_names(self):
         self.zone = {('ok.x.example', A): ['203.0.113.1'], ('gone.x.example', A): ([], []),
                      ('shop.x.example', A): ([], ['old-shop.azurewebsites.net']), ('blog.x.example', A): ([], ['blog.free-name.example']),

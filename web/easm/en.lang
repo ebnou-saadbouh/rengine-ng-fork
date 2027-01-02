@@ -1656,7 +1656,7 @@ Plusieurs règles SPF|Several SPF rules
 SPF sans règle de refus|SPF that refuses nothing
 DMARC sans effet|DMARC without effect
 Nom que quelqu’un peut reprendre|Name that someone can take over
-Nom qui mène à un domaine libre|Name that leads to a free domain
+Nom qui mène à un domaine absent|Name that leads to a missing domain
 Nom qui ne mène plus à rien|Name that leads nowhere
 La règle SPF de ce domaine autorise tous les serveurs du monde à envoyer des e-mails en votre nom.|The SPF rule of this domain allows every server in the world to send e-mail in your name.
 Rien ne dit aux messageries quoi faire d’un faux e-mail envoyé avec ce domaine. Un faux message peut arriver chez vos clients avec votre nom.|Nothing tells mail services what to do with a fake e-mail sent with this domain. A fake message can reach your customers under your name.
@@ -1665,7 +1665,7 @@ Ce domaine publie plusieurs règles SPF. Les messageries n’en acceptent qu’u
 La règle SPF ne dit pas quoi faire des serveurs qui ne sont pas dans la liste. Elle n’arrête donc rien.|The SPF rule does not say what to do with servers that are not in the list. So it stops nothing.
 La règle DMARC observe seulement (p=none). Un faux e-mail envoyé avec ce domaine n’est pas bloqué.|The DMARC rule only watches (p=none). A fake e-mail sent with this domain is not blocked.
 Ce nom vous appartient, mais il mène à un service en ligne supprimé. Un inconnu peut recréer ce service : il déciderait alors de ce que votre nom affiche.|This name is yours, but it leads to an online service that was deleted. A stranger can create that service again, and would then decide what your name shows.
-Ce nom vous appartient, mais il mène à un domaine que personne ne possède. Celui qui l’achète décide de ce que votre nom affiche.|This name is yours, but it leads to a domain that nobody owns. Whoever buys it decides what your name shows.
+Ce nom vous appartient, mais il mène à un domaine absent du DNS public. S’il est à vendre, celui qui l’achète décide de ce que votre nom affiche.|This name is yours, but it leads to a domain that is not in the public DNS. If it is for sale, whoever buys it decides what your name shows.
 Ce nom vous appartient, mais il mène à une adresse qui n’existe plus. C’est souvent un oubli après la fin d’un service.|This name is yours, but it leads to an address that no longer exists. It is often forgotten after a service ends.
 Remplacer « +all » par « -all » dans la règle SPF, après avoir listé vos vrais serveurs d’envoi.|Replace "+all" with "-all" in the SPF rule, after listing your real sending servers.
 Publier une règle DMARC. Commencer par « p=none » avec une adresse de rapport, puis passer à « p=quarantine » et « p=reject » quand vos vrais envois sont reconnus.|Publish a DMARC rule. Start with "p=none" and a report address, then move to "p=quarantine" and "p=reject" once your real messages are recognised.
@@ -1722,3 +1722,12 @@ Enregistré seulement|Registered only
 Que faire des noms suspects ?|What to do with suspicious names?
 Donnez cette liste à l’équipe qui gère la messagerie, pour refuser les e-mails venant de ces noms. Si un site vous imite, signalez-le à son hébergeur et au bureau d’enregistrement du nom.|Give this list to the team in charge of e-mail, to refuse messages from these names. If a site imitates you, report it to its host and to the registrar of the name.
 Copier la liste|Copy the list
+Ce modèle demande plus de mémoire que la machine n’en a. Choisissez un modèle plus petit.|This model needs more memory than the machine has. Choose a smaller model.
+Le modèle a écrit trop et n’a pas fini. Essayez un modèle plus grand, ou sans « laisser réfléchir ».|The model wrote too much and did not finish. Try a larger model, or without "let it think".
+Le modèle n’a pas répondu comme demandé. Réessayez, ou choisissez un modèle plus grand.|The model did not answer as asked. Try again, or choose a larger model.
+Aucun modèle n’est choisi. Choisissez-le dans Réglages, Services externes.|No model is chosen. Choose it in Settings, External services.
+Le modèle n’a pas répondu à temps. Il est sans doute trop lourd pour cette machine.|The model did not answer in time. It is probably too heavy for this machine.
+Le serveur d’IA ne répond pas. Vérifiez qu’il est démarré.|The AI server does not answer. Check that it is started.
+Ce modèle n’est pas installé sur le serveur d’IA.|This model is not installed on the AI server.
+Le service d’IA refuse la clé.|The AI service refuses the key.
+Le service d’IA reçoit trop de demandes, ou le crédit est épuisé.|The AI service receives too many requests, or the credit is used up.

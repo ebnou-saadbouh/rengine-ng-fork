@@ -35,17 +35,22 @@ Scan terminé
   → Enrichissement   (extraction CVE → EPSS/KEV/exposition/priorité)  enrichment.py (+ cve_extract.py)
   → Cycle de vie     (cahier : ce que le scan a vu ou non)            reNgine/asm/lifecycle.py
   → Revérification   (ce que le scan n'a pas vu : même test refait)   reNgine/asm/recheck.py
+  → Inventaire       (toute adresse vue une fois reste connue)        reNgine/asm/inventory.py
+  → DNS              (SPF, DMARC, noms abandonnés)                    reNgine/asm/names.py
+  → Expositions      (ce qui est ouvert ou va expirer)                reNgine/asm/exposures.py
   → Diff             (vs scan précédent réussi du MÊME moteur)         reNgine/asm/diff.py
-  → Digest IA        (si changement notable)                          reNgine/asm/ai/digest.py
-  → Alerte           (si changement notable : natif + email)          reNgine/asm/alerting.py
+  → Résumé par l'IA  (si changement notable et un modèle est choisi)  reNgine/asm/ai/writing.py
+  → Message          (si changement notable : canaux natifs + email)  reNgine/asm/alerting.py
 ```
 
-« Changement notable » = nouvelle(s) vuln(s), nouveau(x) port(s) ouvert(s) ou
-nouveau(x) sous-domaine(s). Chaque étape est **fail-soft**.
+« Changement notable » = nouvelle(s) vuln(s), nouveau(x) port(s) ouvert(s), nouvelle(s)
+adresse(s) ou nouvelle(s) exposition(s). Pour le **premier scan** d'un domaine, tout est nouveau :
+le message part seulement s'il y a une faille P1 ou P2, ou une exposition. Chaque étape est
+**fail-soft**. Aucun scan ne part tout seul, sauf si une personne choisit un rythme.
 
 Ce qui s'écrit dépend de la fin du scan :
 
-| Fin | Ce qu'il a vu | Ce qu'il n'a pas vu | Revérification | Diff, digest, alerte |
+| Fin | Ce qu'il a vu | Ce qu'il n'a pas vu | Revérification | Diff, résumé, message |
 |---|---|---|---|---|
 | Réussi | écrit | écrit | oui | oui |
 | Réussi, moteur **sans test de failles** (captures, découverte…) | rien à écrire | **rien** | non | oui |
@@ -108,8 +113,11 @@ découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles da
   peut quitter la page. Il porte le nom du modèle, la date et la personne qui l'a demandé.
 - **Ce qui sort du serveur** : rien avec Ollama. Avec un service extérieur, le texte des failles
   et les adresses lui sont envoyés.
-- **Digest IA** (`reNgine/asm/ai/digest.py`) : résume un diff et priorise, en
-  français. Défensif (jamais d'exploitation). Stocké sur `ScanDiff.ai_digest`.
+- **Résumé d'un scan** : écrit après un scan qui change quelque chose, ou à la demande dans la
+  page du scan. **Synthèse du projet** : à la demande, dans Rapports → Ouvrir la synthèse. Dans
+  ces deux textes, un nombre absent des faits est signalé. Les chiffres et les tableaux de la
+  page viennent toujours de la base, jamais de l'IA.
+- L'IA explique et résume. Elle n'exploite rien, ne lance rien et ne change aucune décision.
 
 ### 3.4 Couverture du monitoring
 - Problème : un scan passif ne redécouvre qu'une fraction des sous-domaines.
@@ -140,7 +148,11 @@ découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles da
 
 ### 3.6 Alerting
 - Réutilise les notifications natives (Discord/Slack/Telegram/Lark) **+ email**.
-- `reNgine/asm/alerting.py` ; idempotent via `ScanDiff.notified`.
+- `reNgine/asm/alerting.py`. La réponse de chaque canal est lue. Un canal en échec est réessayé
+  après 5 puis 10 minutes, sans renvoyer aux canaux qui ont déjà reçu le message. Le résultat
+  (`ScanDiff.alert`) se lit dans la page du scan, ligne « Message à l'équipe ».
+- **Réglages → Services externes → Envoyer un essai** dit quel canal a marché, et pourquoi un
+  autre a échoué.
 
 ### 3.7 Extraction CVE
 - Beaucoup de templates nuclei mettent le **CVE dans les références (texte)**,
@@ -248,6 +260,51 @@ Deux questions, chacune posée à **un seul endroit** du code :
 
 ---
 
+### 3.11 Expositions : e-mail et noms abandonnés
+Lu dans le DNS public après chaque scan, ou par « Revérifier maintenant ». Rien n'est envoyé aux
+serveurs. Le client DNS est dans `reNgine/asm/resolver.py` (aucune bibliothèque à installer).
+
+| Exposition | Ce qui est vérifié | Source |
+|---|---|---|
+| Protection e-mail | Une seule règle SPF, qui finit par `-all` ou `~all` (ou qui renvoie à une autre avec `redirect=`). Une règle DMARC avec `p=quarantine` ou `p=reject`. | Microsoft Learn : [SPF](https://learn.microsoft.com/defender-office-365/email-authentication-spf-configure), [DMARC](https://learn.microsoft.com/defender-office-365/email-authentication-dmarc-configure) ; RFC 7208 et 7489 |
+| Nom abandonné | Un nom à nous mène (CNAME) à un nom qui n'existe plus. | Microsoft Learn : [Prevent dangling DNS entries](https://learn.microsoft.com/azure/security/fundamentals/subdomain-takeover) |
+
+- Un nom abandonné a trois niveaux : un service que n'importe qui peut recréer (par exemple
+  `….azurewebsites.net`), un domaine absent du DNS public (sans doute à vendre, à vérifier), ou une adresse
+  morte sans reprise évidente. La liste des services est dans `CLAIMABLE`
+  (`reNgine/asm/names.py`) : la partie Azure vient de la page de Microsoft, les autres
+  (Heroku, Netlify…) sont notre ajout.
+- **Pas de réponse du DNS = rien ne change.** Une exposition se ferme seulement après une lecture
+  réussie.
+- Les questions vont aux serveurs DNS de la machine qui héberge l'outil. Depuis le réseau interne,
+  un DNS privé peut répondre autre chose qu'à un client : la vue juste est celle du VPS externe.
+- Limites : un service supprimé qui répond encore par une page d'erreur n'est pas vu ici, ce sont
+  les tests « takeover » de Nuclei qui le cherchent. DKIM n'est pas vérifié : son nom de règle
+  (« selector ») ne se devine pas de l'extérieur.
+
+### 3.12 Noms ressemblants
+**Découverte → Noms ressemblants → Chercher maintenant**. L'outil écrit les noms proches des
+nôtres (lettre qui se ressemble, lettre oubliée, autre extension, mot ajouté…) et demande au DNS
+lesquels existent (`reNgine/asm/lookalikes.py`).
+- Jamais lancé tout seul. Seulement des questions DNS : rien n'est envoyé à ces domaines.
+- Une personne classe chaque nom : suspect, à nous, sans danger. La liste des noms suspects se
+  copie pour l'équipe messagerie.
+- Si le réseau du serveur répond pour tous les noms, même inventés, la page le dit et ne garde rien.
+- Limites : un nom acheté mais pas encore utilisé dans le DNS n'est pas vu ; un nom de moins de
+  5 lettres est comparé seulement par lettres ressemblantes, extension et mot ajouté.
+
+### 3.13 Export pour un autre outil
+Un fichier JSON avec toutes les failles et expositions d'un projet, pour ouvrir puis fermer des
+tickets dans un outil interne.
+- Page : **Rapports → tout le registre (JSON)**. Commande :
+  `… manage.py easm_export <projet> > export.json`
+- Format `easm-export`, version 1 (`web/easm/export.py`). Chaque ligne a un identifiant qui ne
+  change pas (`finding-12`, `exposure-7`), son état, la décision prise et un champ `to_handle`
+  (reste-t-il quelque chose à faire ?).
+- L'envoi direct vers un outil précis reste à écrire : il faut son nom et sa documentation.
+
+---
+
 ## 4. Configuration
 
 ### 4.1 Intelligence artificielle
@@ -342,8 +399,8 @@ n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
 | Nouvelle interface | `https://<serveur>/easm/`, ou « New EASM interface » dans le menu du compte |
 | Ancienne interface | `https://<serveur>/`, ou « Ancienne interface » dans le menu du compte |
 
-- **Aujourd'hui** : ce qui est nouveau, ce qui est urgent, et trois pages de graphiques
-  (`easm/stats.py`) :
+- **Vue d'ensemble** : ce qui attend une décision, ce qui est nouveau, et l'état de la surface.
+- **Statistiques** : trois pages de graphiques (`easm/stats.py`) :
   - **Correction** : failles à traiter, arrivées et réglées par semaine, âge, failles KEV,
     délai de correction par priorité, gravité, CVE, CWE ;
   - **Exposition** : adresses apparues et disparues (7 ou 30 jours), services sensibles
@@ -355,13 +412,17 @@ n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
   reconnu au **numéro du port**. Les certificats sont ceux des **sites web** seulement, lus par
   httpx (`-tls-grab`) pendant la visite des sites ; la date de fin d'un domaine vient du WHOIS,
   lu à la demande dans la fiche du domaine.
-- **Vulnérabilités** : le registre, une ligne par faille. Les résultats de niveau
+- **À traiter → Failles** : le registre, une ligne par faille. Les résultats de niveau
   « information » sont dans leur propre onglet « Pour information ». C'est un choix
   d'affichage : rien n'est effacé, et une faille P1 ou P2 reste toujours dans « À traiter ».
-- **Actifs** : adresses, domaines, carte, captures, pages, traces publiques. Chaque adresse
+- **À traiter → Expositions** : ce qui est ouvert à Internet ou va expirer, sans être une faille :
+  services sensibles, certificats, noms de domaine, e-mail, noms abandonnés. Pas de P1 à P4 ici.
+- **Découverte** : « À examiner » (ce qui a été trouvé autour de nos domaines : rien n'est testé
+  avant une réponse), « Noms ressemblants », lancer un scan, rythme, historique.
+- **Inventaire** : adresses, domaines, certificats, ports, carte, captures, pages, traces publiques. Chaque adresse
   reçoit un statut (à nous, prestataire, à surveiller, à confirmer, à vérifier), repris des
   états d'inventaire de Microsoft Defender EASM.
-- **Scans** : lancer, programmer, suivre en direct, journal des commandes. Un scan pendant
+- **Scans** : suivre en direct, journal des commandes, message envoyé à l'équipe. Un scan pendant
   lequel aucun site n'a répondu est signalé : il ne dit rien sur les failles.
 - **Rapports**, **Réglages** : tout ce que l'ancienne interface réglait.
 
@@ -377,8 +438,8 @@ faille du catalogue KEV, la date fixée par la CISA.
   « attaquant » = vraie surface publique ; évite que le scan interne déclenche
   les protections réseau et bloque le travail quotidien).
 - **Périodiquement** : un scan *full* (avec amass) → rafraîchit l'inventaire.
-- **Souvent** : « ASM - Monitoring (inventory) » → re-vérifie l'existant
-  (rapide, sans amass) → alimente **cahier** + diff + digest + alerte.
+- **Entre deux** : « ASM - Monitoring (inventory) » → re-vérifie l'existant
+  (rapide, sans amass) → alimente **cahier**, expositions, diff, résumé et message.
 
 > Le moteur « inventory » lance **nuclei complet** (tous les tests signés,
 > sévérités low→critical) : la surveillance re-teste donc **toute** la surface
@@ -409,15 +470,22 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0081_asm_seen_alone` | libellé « Vue par un test d'une seule adresse » (aucune donnée modifiée) |
 | `0082_asm_epss_scores` | `EpssScore` (dernier score EPSS connu de chaque CVE), libellé « Priorité changée » |
 | `0083_asm_certificates` | `Certificate` (certificat de chaque site web) et un index qui accélère les pages de la nouvelle interface |
+| `0084_asm_inventory_exposures` | `Asset` (inventaire permanent), `Exposure`, `Lead` (« À examiner »), personne qui a lancé un scan |
+| `0085_asm_fill_inventory` | remplit l'inventaire avec les adresses déjà connues |
+| `0086_exposure_check_requested_at` | heure de la demande de revérification d'une exposition |
 | `0087_ai` et `dashboard/0017_ai` | `AIText` (explications, avis, rapports écrits par l'IA), réglage « laisser réfléchir » |
+| `0088_alert` | résultat du message de chaque canal, résumé d'un scan par l'IA |
+| `0089_dns_facts` | `DnsFact` (ce que le DNS a répondu), deux nouvelles sortes d'expositions |
+| `0090_lookalikes` | `Lookalike` et `LookalikeSearch` (noms ressemblants) |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`
 
 `0078` ne se défait **pas** : sauvegarder la base avant, sans scan en cours.
 ```bash
-docker compose -f docker/docker-compose.yml exec -T db \
-  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/rengine-avant-0079.dump
+make backup                                  # la base, dans backups/
+make backup FILES=1                          # la base et les fichiers des scans
+make restore FILE=backups/easm-….dump        # remettre une sauvegarde
 ```
 Une ligne qui couvrait plusieurs ports est séparée. La décision reste sur le port
 affiché, et une note demande de décider pour les autres (filtre « Décisions à revoir »).
@@ -440,23 +508,24 @@ affiché, et une note demande de décider pour les autres (filtre « Décisions 
 selon quatre critères : exposition publique, présence dans KEV, exploitation automatisable,
 impact technique.
 
-**Backlog**, dans l'ordre :
-1. **Rapport rédigé avec une IA** : l'IA écrit les explications, les chiffres viennent
-   toujours de la base. Corriger aussi deux totaux faux du rapport PDF natif.
-2. **Inventaire des actifs** : certificats, et garder l'inventaire même si les scans sont
-   supprimés. (Fait dans la nouvelle interface : première vue, dernière réponse, statut, équipe.)
-3. **« Quoi de neuf ? »** : fait dans la page « Aujourd'hui », à juger à l'usage.
-4. **Scans programmés** : fait (chaque jour, semaine, mois ou toutes les N heures).
-5. **Export** vers les outils internes de correction : export CSV et texte prêt pour un ticket
-   déjà faits, le format attendu par ces outils reste à définir.
-6. Trier la collection **geeknik** : garder les tests utiles et sans danger.
-7. **Nettoyage technique** : restes de l'audit, versions des bibliothèques à fixer.
-8. **VPS externe** : protection, sauvegarde et restauration testée, installation.
-9. **Alertes**, en dernier, si besoin.
+**Fait depuis** : inventaire permanent, découverte avec réponse humaine, rythme au choix,
+expositions, e-mail et noms abandonnés, noms ressemblants, texte écrit par l'IA, export JSON,
+messages avec réponse de chaque canal, sauvegarde et restauration.
+
+**Reste à faire** :
+1. **Lien direct avec l'outil interne de correction** : il faut son nom et sa documentation. En
+   attendant, l'export JSON (3.13) donne tout.
+2. **VPS externe** : installation et protection.
+3. Trier la collection **geeknik** : garder les tests utiles et sans danger.
+4. **Nettoyage technique** : restes de l'audit, versions des bibliothèques à fixer.
+
+**À vérifier sur un vrai réseau**, impossible sur le banc d'essai fermé : découverte de nouveaux
+sous-domaines, WHOIS, qualité des textes d'un vrai modèle d'IA, envoi par les vrais canaux.
 
 **Idées, non décidées** : signal d'exploit public par CVE, historique EPSS, priorité des
-failles sans CVE par les tags nuclei, surveillance TLS / logs CT, prise de contrôle de
-sous-domaine.
+failles sans CVE par les tags nuclei, surveillance des journaux de certificats (CT).
+
+**Refusé** : surveillance tous les jours, responsable et date limite par faille, message du matin.
 
 ## 10. Décidé / fait au-delà des étapes 1→6
 - **Moteurs testés** : les 15 moteurs livrés vont au bout sur un banc d'essai fermé, avec des

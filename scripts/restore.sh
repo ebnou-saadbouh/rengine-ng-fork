@@ -30,6 +30,8 @@ docker stop "$WEB" "$BEAT" "$CELERY" > /dev/null
 sql "DROP DATABASE IF EXISTS easm_restore"
 sql "CREATE DATABASE easm_restore TEMPLATE template0 ENCODING 'UTF8'"
 docker exec -i "$DB" sh -c 'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d easm_restore' < "$FILE"
+# A restored database has no statistics: without them, the first pages can be very slow (PostgreSQL, pg_dump, « Notes »).
+docker exec "$DB" sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d easm_restore -c ANALYZE'
 sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$NAME'" > /dev/null
 sql "DROP DATABASE IF EXISTS easm_replaced"
 sql "ALTER DATABASE \"$NAME\" RENAME TO easm_replaced"
