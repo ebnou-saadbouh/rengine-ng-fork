@@ -121,7 +121,9 @@ def port_scan(self, hosts=None, ctx=None, description=None):
     cmd += f' -proxy "{proxy}"' if proxy else ''
     cmd += f' -c {threads}' if threads else ''
     cmd += f' -rate {rate_limit}' if rate_limit > 0 else ''
-    cmd += f' -timeout {timeout*1000}' if timeout > 0 else ''
+    # === ASM fork: with its unit. Naabu 2.3.5 reads a bare number as seconds: 5000 made each
+    # silent port wait for the limit of the system, about two minutes. ===
+    cmd += f' -timeout {int(timeout * 1000)}ms' if timeout > 0 else ''
     cmd += ' -passive' if passive else ''
     cmd += f' -exclude-ports {exclude_ports_str}' if exclude_ports else ''
     cmd += ' -silent'

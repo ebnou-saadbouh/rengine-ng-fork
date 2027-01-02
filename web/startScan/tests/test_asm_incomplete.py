@@ -145,6 +145,14 @@ class CrashTests(ScanCase):
             post_crawl(ctx=self.ctx(scan))
         self.assertEqual(ScanActivity.objects.get(scan_of=scan).status, SUCCESS_TASK)
 
+    def test_the_time_left_to_a_port_has_its_unit(self):
+        """Naabu 2.3.5 reads « 5000 » as 5,000 seconds."""
+        EngineType.objects.update(yaml_configuration='port_scan: {timeout: 5}')
+        asked = []
+        with mock.patch.dict(port_scan.run.__globals__, stream_command=lambda cmd, **k: asked.append(cmd) or iter([])):
+            port_scan(hosts=['www.alpha.example'], ctx={**self.ctx(self.running(1)), 'yaml_configuration': {'port_scan': {'timeout': 5}}})
+        self.assertIn(' -timeout 5000ms ', asked[0])
+
     def test_no_port_was_tested(self):
         """Naabu found no IP address: normal when no site answers, else to be explained."""
         EngineType.objects.update(yaml_configuration='port_scan: {}')
