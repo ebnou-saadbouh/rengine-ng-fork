@@ -446,3 +446,8 @@ _ICONS = {
 @register.simple_tag
 def icon(name, px=20):
     return mark_safe(f'<svg aria-hidden="true" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">{_ICONS[name]}</svg>')
+
+
+@register.filter
+def is_list(value):
+    return isinstance(value, (list, tuple))

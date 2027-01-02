@@ -3,9 +3,6 @@ services:
     extends:
       file: docker-compose.yml
       service: ollama
-    build:
-      context: ./ollama
-      dockerfile: ${GPU_TYPE:+${GPU_TYPE}.Dockerfile}
     deploy:
       resources:
         reservations:

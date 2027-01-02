@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
-from startScan.models import Asset, AssetPort, Certificate, Exposure, Lead, VulnerabilityEvent
+from startScan.models import AIText, Asset, AssetPort, Certificate, Exposure, Lead, VulnerabilityEvent
 from startScan.tests.test_access_control import TwoProjects
 
 
@@ -44,6 +44,8 @@ class EasmCase(TwoProjects):
             leads.sync(d['project'])
             d['exposure'] = Exposure.objects.get(domain=d['domain'], kind='service')
             d['lead'] = Lead.objects.get(project=d['project'], kind='domain')
+            d['aitext'] = AIText.objects.create(project=d['project'], kind='finding', about=str(d['lifecycle'].id), status='done', model='essai:1b',
+                                                content={'meaning': 'Un texte.', 'fix': ['Une étape']}, asked_by_name='a', started_at=now, done_at=now)
 
     @contextmanager
     def tasks(self, answer=None):

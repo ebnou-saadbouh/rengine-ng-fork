@@ -74,6 +74,7 @@ urlpatterns = [
     path('<slug:slug>/settings/programs/', settings.programs, name='easm_programs'),
     path('<slug:slug>/settings/programs/files/', settings.configs, name='easm_configs'),
     path('<slug:slug>/settings/services/', settings.services, name='easm_services'),
+    path('<slug:slug>/ai/<int:text_id>/state/', tools.ai_state, name='easm_ai_state'),
     path('<slug:slug>/settings/services/state/', settings.pull_state, name='easm_pull_state'),
     path('<slug:slug>/settings/platform/', settings.platform, name='easm_platform'),
     path('<slug:slug>/settings/users/', settings.users, name='easm_users'),

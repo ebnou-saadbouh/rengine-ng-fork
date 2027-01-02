@@ -6,6 +6,7 @@
 - recheck_finding: run the same test again for one finding of the register.
 - recheck_exposure: look again at one exposure (port, certificate, domain).
 - close_interrupted_scans: every 10 minutes, end the scans cut by a restart.
+- write_ai_text: text asked to the AI by a person (explanation, advice).
 """
 
 from celery.utils.log import get_task_logger
@@ -64,3 +65,10 @@ def close_interrupted_scans():
     """Close the scans that a restart cut in the middle (see reNgine/asm/interrupted.py)."""
     from reNgine.asm.interrupted import close_interrupted
     return close_interrupted()
+
+
+@app.task(name='write_ai_text', queue='io_queue')
+def write_ai_text(text_id):
+    """Let the chosen AI model write one text (see reNgine/asm/ai/writing.py)."""
+    from reNgine.asm.ai.writing import write
+    return write(text_id)

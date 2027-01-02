@@ -158,13 +158,16 @@ services:
       - 443:443/tcp
 
   ollama:
-    image: ghcr.io/security-tools-alliance/rengine-ng:rengine-ollama-v${RENGINE_VERSION}
+    # ASM fork: the official image, recent enough for today's models. The models are kept in
+    # /root/.ollama (docs/docker.mdx of github.com/ollama/ollama): any other folder is lost
+    # with the container.
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.26}
     env_file:
       - ../.env
     restart: unless-stopped
     container_name: rengine-ollama-1
     volumes:
-      - ollama_data:/home/rengine/.ollama:rw,z
+      - ollama_data:/root/.ollama:rw,z
     networks:
       - rengine_network
 

@@ -261,36 +261,3 @@ def parse_moment(day, hour):
         return timezone.make_aware(datetime.strptime(f'{day} {hour or "00:00"}', '%Y-%m-%d %H:%M'))
     except (TypeError, ValueError):
         return None
-
-
-DEFENDER_PROMPT = """
-You help the defenders of this server. You never describe how to attack it.
-From the facts below (address, page title, open ports, technologies), say in {language},
-in at most 200 words:
-1. what to close or restrict first, and why;
-2. what to update or check on the server;
-3. what question to ask the team that owns it.
-Use short sentences and a list. Only use the facts given. If a fact is missing, say so.
-"""
-
-
-def advise(host, language):
-    """What to secure first on this address, written by the chosen AI model."""
-    from easm.data import ports_of
-    from reNgine.llm.llm import LLMAttackSuggestionGenerator
-    from reNgine.llm.utils import get_default_llm_model
-    writer = LLMAttackSuggestionGenerator()
-    prompt = DEFENDER_PROMPT.format(language='English' if language == 'en' else 'French')
-    writer.config = {**writer.config, 'prompts': {**writer.config['prompts'], 'attack': prompt}}
-    facts = '\n'.join((
-        f'Address: {host.name}', f'Page title: {host.page_title or "unknown"}', f'HTTP status: {host.http_status}',
-        'Open ports: ' + (', '.join(f'{p.number} {p.service_name or ""}'.strip() for p in ports_of(host)) or 'none known'),
-        'Technologies: ' + (', '.join(t.name for t in host.technologies.all()) or 'unknown'),
-        f'Web server: {host.webserver or "unknown"}'))
-    model = get_default_llm_model()
-    answer = writer.get_attack_suggestion(facts, model)
-    text = (answer.get('description') or '').strip() if answer.get('status') else ''
-    if text:
-        host.attack_surface = f'[LLM:{model}]\n{text}'
-        host.save(update_fields=['attack_surface'])
-    return bool(text)

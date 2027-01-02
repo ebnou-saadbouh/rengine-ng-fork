@@ -8,7 +8,7 @@ HERE = Path(__file__).parent
 _STRING = r'"((?:[^"\\]|\\.)*)"'
 # Words found in the code that are the same in every language, or that nobody sees.
 _SAME = {
-    'Hi @', 'M j', 'MySQL', 'No WAF', 'Vary', 'X-Go', 'X-Side', 'X-Side, Cookie',
+    'Hi @', 'Llama 3.2 3B', 'Qwen 3.8 27B', 'M j', 'MySQL', 'No WAF', 'Vary', 'X-Go', 'X-Side', 'X-Side, Cookie',
     'Amass', 'Content-Disposition', 'Content-Type', 'EASM interface', 'Elasticsearch', 'English', 'French', 'Failed to create results directory',
     'Blocked by scope guardrail', 'No tasks configured', 'Memcached', 'MongoDB', 'Naabu', 'Nuclei', 'Open ports: ', 'Oracle', 'PostgreSQL', 'Redis',
     'SQL Server', 'Scan aborted', 'Strict', 'Subfinder', 'Technologies: ', 'Telnet', 'You have been successfully logged out',

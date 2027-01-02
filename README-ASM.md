@@ -97,11 +97,17 @@ découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles da
   nouvelles vulns.
 - Modèle `ScanDiff` ; consultable dans `/admin/` → **Scan diffs**.
 
-### 3.3 Couche IA (multi-fournisseurs)
-- **Registre `AIProvider`** : ajoute des modèles **local (Ollama)** ou
-  **cloud (OpenAI, Anthropic/Claude, OpenRouter…)** via `/admin/` → **AI providers**.
-- **Client unique « compatible OpenAI »** (`reNgine/asm/ai/client.py`) : un seul
-  code pour tous les fournisseurs (il suffit de `base_url` + `api_key` + `model`).
+### 3.3 Couche IA
+- **Un seul choix de modèle** : **Réglages → Services externes**. Le même modèle explique une
+  faille, donne un avis sur une adresse et résume les scans (`reNgine/asm/ai/client.py`).
+  Un service extérieur (Anthropic/Claude, OpenRouter…) s'ajoute dans `/admin/` →
+  **AI providers** ; s'il est actif, il passe avant ce choix et la page le signale.
+- **Explications et avis** (`reNgine/asm/ai/writing.py`) : le modèle reçoit seulement les faits
+  connus de l'outil et répond dans des cases fixes. Une référence CVE ou un lien absent de ces
+  faits est signalé « à ne pas croire sans vérifier ». Le texte est écrit en arrière-plan : on
+  peut quitter la page. Il porte le nom du modèle, la date et la personne qui l'a demandé.
+- **Ce qui sort du serveur** : rien avec Ollama. Avec un service extérieur, le texte des failles
+  et les adresses lui sont envoyés.
 - **Digest IA** (`reNgine/asm/ai/digest.py`) : résume un diff et priorise, en
   français. Défensif (jamais d'exploitation). Stocké sur `ScanDiff.ai_digest`.
 
@@ -244,8 +250,22 @@ Deux questions, chacune posée à **un seul endroit** du code :
 
 ## 4. Configuration
 
-### 4.1 Fournisseur IA (obligatoire pour le digest)
-`/admin/` → **AI providers** → Add :
+### 4.1 Intelligence artificielle
+Avec le serveur Ollama livré : **Réglages → Services externes** → télécharger un modèle, le
+choisir, puis « Lui poser une question simple » : la page donne sa vitesse sur votre machine.
+
+| Modèle proposé | Téléchargement | Machine |
+|---|---|---|
+| `qwen3.8:27b` | environ 18 Go | carte graphique de 24 Go conseillée ; possible sans, mais lent |
+| `llama3.2:3b` | environ 2 Go | fonctionne sans carte graphique, textes plus simples |
+
+- L'image d'Ollama est l'image **officielle** `ollama/ollama`. Sa version se change dans `.env`
+  (`OLLAMA_VERSION`). Un modèle récent demande une version récente.
+- Les modèles sont gardés dans le volume `ollama_data`, monté sur `/root/.ollama` (documentation
+  d'Ollama, `docs/docker.mdx`). **Un modèle téléchargé avant ce changement est à télécharger
+  de nouveau** : il était rangé dans le conteneur, pas dans le volume.
+
+Pour un service extérieur : `/admin/` → **AI providers** → Add :
 
 | Champ | Exemple local | Exemple cloud |
 |---|---|---|
@@ -254,8 +274,6 @@ Deux questions, chacune posée à **un seul endroit** du code :
 | api_key | *(vide)* | `sk-or-...` |
 | model | `llama3.2:3b` | `anthropic/claude-3.5-sonnet` |
 | is_active / is_default | ✅ / ✅ | ✅ / ✅ |
-
-Télécharger un modèle local : `docker compose -f docker/docker-compose.yml exec ollama ollama pull llama3.2:3b`
 
 ### 4.2 Alerting — canaux natifs
 Configurer un webhook dans reNgine : **Settings → Notification**.
@@ -391,6 +409,7 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0081_asm_seen_alone` | libellé « Vue par un test d'une seule adresse » (aucune donnée modifiée) |
 | `0082_asm_epss_scores` | `EpssScore` (dernier score EPSS connu de chaque CVE), libellé « Priorité changée » |
 | `0083_asm_certificates` | `Certificate` (certificat de chaque site web) et un index qui accélère les pages de la nouvelle interface |
+| `0087_ai` et `dashboard/0017_ai` | `AIText` (explications, avis, rapports écrits par l'IA), réglage « laisser réfléchir » |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`

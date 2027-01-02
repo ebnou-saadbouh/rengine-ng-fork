@@ -1,0 +1,13 @@
+# AMD graphics card: image and devices given by the official documentation
+# (docs/docker.mdx of github.com/ollama/ollama).
+services:
+  ollama:
+    extends:
+      file: docker-compose.yml
+      service: ollama
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.26}-rocm
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    profiles:
+      - gpu

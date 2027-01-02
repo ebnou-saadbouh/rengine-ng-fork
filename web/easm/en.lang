@@ -134,7 +134,6 @@ Oui.|Yes.
 Elle figure dans la liste CISA (KEV).|It is in the CISA list (KEV).
 Visible depuis Internet|Visible from the Internet
 Explication écrite par l’IA|Explanation written by AI
-Écrire une nouvelle explication|Write a new explanation
 Détails techniques|Technical details
 Référence|Reference
 Type de faiblesse|Weakness type
@@ -314,8 +313,6 @@ Aucune adresse sélectionnée.|No address selected.
 Enregistré.|Saved.
 {n} test lancé sur cette adresse.|{n} test started on this address.
 {n} tests lancés sur cette adresse.|{n} tests started on this address.
-Conseils écrits. Ils doivent être relus par une personne.|Advice written. A person must review it.
-Le modèle d’IA n’a pas répondu. Vérifiez Réglages, Services externes.|The AI model did not answer. Check Settings, External services.
 Ajouté : {names}.|Added: {names}.
 Non ajouté : {names}.|Not added: {names}.
 Écrivez au moins un domaine.|Enter at least one domain.
@@ -339,7 +336,6 @@ Aucune faille sélectionnée.|No finding selected.
 Une revérification est déjà en cours.|A recheck is already running.
 Revérification lancée pour {n} faille. Le résultat arrive en quelques minutes.|Recheck started for {n} finding. The result arrives in a few minutes.
 Revérification lancée pour {n} failles. Le résultat arrive en quelques minutes.|Recheck started for {n} findings. The results arrive in a few minutes.
-Explication écrite. Elle doit être relue par une personne.|Explanation written. A person must review it.
 Choix invalide.|Invalid choice.
 La revérification n’a pas pu être lancée.|The recheck could not be started.
 {n} faille non revérifiée. Raison : {why}|{n} finding not rechecked. Reason: {why}
@@ -511,8 +507,6 @@ Scan {n}|Scan {n}
 Pas encore d’historique.|No history yet.
 Que protéger en premier ? Avis de l’IA|What to protect first? AI opinion
 L’IA lit seulement les faits de cette page et propose quoi fermer ou mettre à jour. Elle n’envoie rien à cette adresse.|AI only reads the facts on this page and suggests what to close or update. It sends nothing to this address.
-L’IA écrit, une à deux minutes…|AI is writing, one to two minutes…
-Demander un nouvel avis|Ask for a new opinion
 Demander un avis|Ask for an opinion
 Est-elle à nous ?|Is it ours?
 Statut|Status
@@ -652,9 +646,7 @@ Après la correction, cliquez sur « Revérifier maintenant » : l’outil refai
 Ce que l’outil a trouvé|What the tool found
 Preuve : requête envoyée et réponse du serveur|Evidence: request sent and server response
 Requête|Request
-Ce que cela peut changer|What it can lead to
 Aucune explication pour le moment. L’IA résume et propose des étapes de correction. Elle n’exécute rien et ne décide de rien.|No explanation yet. AI summarises and suggests steps to fix it. It runs nothing and decides nothing.
-Détail technique supprimé avec son scan : l’explication n’est pas possible.|Technical detail deleted with its scan: no explanation is possible.
 Demander une explication|Ask for an explanation
 {n} sur 10|{n} out of 10
 Test|Test
@@ -970,7 +962,6 @@ Ils interrogent des services publics|They query public services
 Visite le site : il doit être dans le périmètre.|Visits the website: it must be in scope.
 Intelligence artificielle, messages, clés et proxy|Artificial intelligence, messages, keys and proxy
 Intelligence artificielle|Artificial intelligence
-Ollama répond|Ollama responds
 Ollama ne répond pas|Ollama is not responding
 Avec un modèle local (Ollama), rien ne sort de votre serveur. Avec OpenAI, le texte des failles et les adresses partent chez OpenAI.|With a local model (Ollama), nothing leaves your server. With OpenAI, the text of findings and the addresses are sent to OpenAI.
 Modèle prêt : {name}|Model ready: {name}
@@ -1600,3 +1591,40 @@ Le plus fréquent|Most frequent
 Familles|Families
 Activité|Activity
 Rien pour le moment.|Nothing yet.
+# AI
+En clair|In plain words
+Ce que cela risque|What is at risk
+Comment corriger|How to fix it
+Comment vérifier après|How to check afterwards
+À fermer ou limiter d’abord|To close or restrict first
+À mettre à jour ou vérifier|To update or check
+À demander à l’équipe qui s’en occupe|To ask the team in charge
+Récent et précis. Environ 18 Go à télécharger et autant de mémoire : une carte graphique est conseillée, sinon chaque texte prend plusieurs minutes.|Recent and accurate. About 18 GB to download and as much memory: a graphics card is advised, otherwise each text takes several minutes.
+Petit et rapide, même sans carte graphique. Textes plus simples, à relire avec plus d’attention.|Small and fast, even without a graphics card. Simpler texts, to be reviewed more carefully.
+Demande envoyée à l’IA.|Request sent to the AI.
+L’IA écrit depuis {since}. Vous pouvez quitter cette page : le texte vous attendra ici.|The AI has been writing for {since}. You can leave this page: the text will wait for you here.
+Les derniers textes ont pris environ {n} minute.|The last texts took about {n} minute.
+Les derniers textes ont pris environ {n} minutes.|The last texts took about {n} minutes.
+Le dernier essai a échoué.|The last try failed.
+À ne pas croire sans vérifier : l’IA cite {list}, qui n’est pas dans les données de l’outil.|Do not trust this without checking: the AI quotes {list}, which is not in the data of the tool.
+Écrit par {model} le {day}, demandé par {name}.|Written by {model} on {day}, asked by {name}.
+Rien n’est sorti du serveur.|Nothing left the server.
+Texte envoyé à un service extérieur.|Text sent to an outside service.
+Écrire un nouveau texte|Write a new text
+Aucun modèle d’IA n’est choisi.|No AI model is chosen.
+Choisir un modèle|Choose a model
+Ollama répond, version {n}|Ollama responds, version {n}
+Elle explique une faille, donne un avis sur une adresse et résume chaque scan qui apporte du nouveau. Elle lit et elle écrit : elle ne lance rien et ne décide de rien.|It explains a finding, gives advice on an address and summarises each scan that brings something new. It reads and writes: it starts nothing and decides nothing.
+Un service extérieur passe avant ce choix : {name}, modèle {model}.|An outside service goes before this choice: {name}, model {model}.
+Laisser le modèle réfléchir avant d’écrire : souvent meilleur, mais beaucoup plus lent|Let the model think before it writes: often better, but much slower
+Essayer le modèle|Try the model
+Le modèle répond… Le premier essai est plus long : il faut le charger en mémoire.|The model is answering… The first try takes longer: it has to be loaded in memory.
+réponse en {n} seconde.|answer in {n} second.
+réponse en {n} secondes.|answer in {n} seconds.
+Une explication de faille prendra environ {n} minute sur cette machine.|Explaining a finding will take about {n} minute on this machine.
+Une explication de faille prendra environ {n} minutes sur cette machine.|Explaining a finding will take about {n} minutes on this machine.
+Lui poser une question simple|Ask it a simple question
+Modèles installés|Installed models
+Modèles à télécharger|Models to download
+Votre version d’Ollama ({n}) est trop ancienne pour ce modèle. Mettez à jour l’image Ollama du serveur.|Your version of Ollama ({n}) is too old for this model. Update the Ollama image of the server.
+Télécharger {name} sur le serveur ?|Download {name} on the server?

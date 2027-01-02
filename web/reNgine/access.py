@@ -56,6 +56,7 @@ _RULES = {
     'startScan.VulnerabilityLifecycle': _by('domain__project'),
     'startScan.VulnerabilityEvent': _by('lifecycle__domain__project'),
     'startScan.Exposure': _by('domain__project'),
+    'startScan.AIText': _by('project'),
     'startScan.Subdomain': _TARGET_OR_SCAN,
     'startScan.EndPoint': _TARGET_OR_SCAN,
     'startScan.Vulnerability': _TARGET_OR_SCAN,
@@ -157,6 +158,7 @@ _PAGE_OBJECTS = {
         'scan', 'scan_stop', 'scan_delete', 'journal', 'scan_list')},
     **{f'easm_{name}': ('exposure_id', 'startScan.Exposure') for name in (
         'exposition', 'exposition_recheck', 'exposition_state', 'exposition_confirm')},
+    'easm_ai_state': ('text_id', 'startScan.AIText'),
     'easm_single': ('single_id', 'startScan.SubScan'),
     'easm_domain': ('domain_id', 'targetApp.Domain'),
     'easm_engine': ('engine_id', 'scanEngine.EngineType'),

@@ -1,4 +1,4 @@
-FROM ollama/ollama:0.3.6
+FROM ollama/ollama:0.40.26
 
 # Enable NVIDIA GPU support
 ENV NVIDIA_VISIBLE_DEVICES all

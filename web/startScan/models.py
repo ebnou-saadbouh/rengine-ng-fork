@@ -1745,3 +1745,34 @@ class Lead(models.Model):
 
 	def __str__(self):
 		return self.name
+
+
+# === ASM fork: what the AI wrote, asked by a person ===
+
+AI_WAITING, AI_DONE, AI_FAILED = 'waiting', 'done', 'failed'
+
+
+class AIText(models.Model):
+	"""One text written by the chosen model: explanation of a finding, advice for an
+	address, summary of the report, or a try of the model. See reNgine/asm/ai/writing.py."""
+	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='ai_texts')
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+	kind = models.CharField(max_length=20)  # finding, address, report, try
+	about = models.CharField(max_length=400)  # id of the finding, name of the address...
+	language = models.CharField(max_length=5, default='fr')
+	status = models.CharField(max_length=10, default=AI_WAITING)
+	content = models.JSONField(default=dict, blank=True)
+	doubts = models.JSONField(default=list, blank=True)  # references the model wrote and that we never gave it
+	model = models.CharField(max_length=200, blank=True, default='')
+	is_local = models.BooleanField(default=True)
+	speed = models.FloatField(null=True, blank=True)  # tokens per second, when the server says it
+	error = models.CharField(max_length=300, blank=True, default='')
+	asked_by_name = models.CharField(max_length=150, blank=True, default='')
+	asked_at = models.DateTimeField(default=timezone.now)
+	started_at = models.DateTimeField(null=True, blank=True)
+	done_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		ordering = ['-asked_at', '-id']
+		indexes = [models.Index(fields=['project', 'kind', 'about'], name='asm_ai_text_about')]
+# === end ASM fork ===

@@ -248,3 +248,11 @@ def account(request, project):
         messages.success(request, _('Mot de passe changé.'))
         return go(project, 'account')
     return show(request, 'account.html', {'form': form}, '')
+
+
+@screen()
+def ai_state(request, project, text_id):
+    """A text asked to the AI: the page that waits for it reads this."""
+    from startScan.models import AIText
+    row = get_object_or_404(AIText, pk=text_id, project=project)
+    return as_json({'state': row.status})

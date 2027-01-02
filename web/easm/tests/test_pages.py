@@ -30,7 +30,8 @@ class PageTests(EasmCase):
 
     def ids(self, d):
         return {'lc_id': d['lifecycle'].id, 'host_id': d['sub'].id, 'domain_id': d['domain'].id, 'scan_id': d['scan'].id,
-                'single_id': d['subscan'].id, 'engine_id': self.engine.id, 'exposure_id': d['exposure'].id}
+                'single_id': d['subscan'].id, 'engine_id': self.engine.id, 'exposure_id': d['exposure'].id,
+                'text_id': d['aitext'].id}
 
     def pages(self, d, slug=None):
         """(name, address) of every page of project `d`."""

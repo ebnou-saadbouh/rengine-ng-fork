@@ -9,8 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from easm import data, stats, story
-from easm.base import DECIDE, RESULTS, SCAN, done, go, may, number, paginate, screen, show
+from easm import ai, data, stats, story
+from easm.base import DECIDE, RESULTS, SCAN, done, go, language, may, number, paginate, screen, show
 from easm.i18n import _, counted, stored
 from easm.templatetags.easm import AGE
 
@@ -217,7 +217,6 @@ def finding(request, project, lc_id):
     from reNgine.asm.recheck import IN_PROGRESS_MINUTES, can_be_confirmed, is_unsigned, why_not_recheckable
     from reNgine.asm.twins import also_by_ip, shown_under
     from scanEngine.models import EngineType
-    from startScan.models import LLMVulnerabilityReport
     if request.method == 'POST':
         return _decide(request, project, lc_id)
     expire_due_decisions(pk=lc_id, domain__project=project)
@@ -227,10 +226,6 @@ def finding(request, project, lc_id):
     same = data.findings(project).filter(name=lc.name).exclude(pk=lc.pk).filter(data.ACTIVE & data.UNDECIDED).order_by('subdomain_name', 'port')
     others = data.todo(project).filter(subdomain_name=lc.subdomain_name).exclude(pk=lc.pk).order_by('priority_tier')
     host = data.hosts(project).filter(name=lc.subdomain_name, target_domain=lc.domain).first()
-    generated = None
-    if v is not None and v.is_llm_used:
-        from urllib.parse import urlparse
-        generated = LLMVulnerabilityReport.objects.filter(url_path=urlparse(v.http_url or '').path, title=v.name).first()
     kev = None
     if v is not None and v.is_kev:
         from startScan.models import KevCatalog
@@ -249,7 +244,7 @@ def finding(request, project, lc_id):
         'engines': names, 'kev': kev, 'epss': round(100 * v.epss_score, 1) if v and v.epss_score is not None else None,
         'epss_date': max((a.score_date for a in answers.values() if a.epss is not None and a.score_date), default=None),
         'epss_waiting': bool(cves) and len(answers) < len(cves),
-        'generated': generated, 'is_info': data.every(project).filter(data.ACTIVE & data.UNDECIDED & data.INFO, pk=lc.pk).exists(),
+        'ai': ai.text_about(project, 'finding', lc.id), 'is_info': data.every(project).filter(data.ACTIVE & data.UNDECIDED & data.INFO, pk=lc.pk).exists(),
         'url': request.build_absolute_uri(request.path),
     }, 'findings')
 
@@ -286,20 +281,12 @@ def recheck(request, project, lc_id):
 @screen(act=RESULTS)
 def explain(request, project, lc_id):
     """Ask the chosen AI model what this finding means and how to fix it."""
-    from reNgine.tasks import llm_vulnerability_report
+    from reNgine.asm.ai import writing
     lc = get_object_or_404(data.every(project), pk=lc_id)
-    back = go(project, 'finding', lc_id, query='#explication')
-    if request.method != 'POST' or lc.last_vuln_id is None:
-        return back
-    try:
-        answer = llm_vulnerability_report.apply_async(args=(lc.last_vuln_id, None, True)).get(timeout=240)
-    except Exception:
-        answer = {}
-    if answer and answer.get('status'):
-        messages.success(request, _('Explication écrite. Elle doit être relue par une personne.'))
-    else:
-        messages.error(request, _('Le modèle d’IA n’a pas répondu. Vérifiez Réglages, Services externes.'))
-    return back
+    if request.method == 'POST':
+        writing.ask(project, 'finding', lc.id, request.user, language(request), lc.domain)
+        messages.success(request, _('Demande envoyée à l’IA.'))
+    return go(project, 'finding', lc_id, query='#explication')
 
 
 @screen()

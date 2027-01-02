@@ -14,7 +14,6 @@ sync_volumes() {
     "rengine_gf_patterns:/home/rengine/.gf:rengine-celery:rengine-celery-1"
     "rengine_wordlist:/home/rengine/wordlists:rengine-celery:rengine-celery-1"
     "rengine_github_repos:/home/rengine/github_repos:rengine-celery:rengine-celery-1"
-    "rengine_ollama_data:/home/rengine/.ollama:rengine-ollama:rengine-ollama-1"
   )
   
   for volume_mapping in "${volumes[@]}"; do

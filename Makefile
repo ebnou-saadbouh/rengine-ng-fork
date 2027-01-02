@@ -24,6 +24,7 @@ COMPOSE_FILE_BUILD	  := docker/docker-compose.build.yml
 COMPOSE_FILE_DEV      := docker/docker-compose.dev.yml
 COMPOSE_FILE_SETUP    := docker/docker-compose.setup.yml
 COMPOSE_FILE_GPU      := docker/docker-compose.gpu.yml
+COMPOSE_FILE_GPU_AMD  := docker/docker-compose.gpu-amd.yml
 SERVICES              := db web proxy redis celery celery-beat ollama
 
 # Check if 'docker compose' command is available, otherwise check for 'docker-compose'
@@ -62,7 +63,7 @@ define gpu_config
 			$(if $(filter amd,$(GPU_TYPE)), \
 				$(info Configuring for AMD GPU) \
 				$(eval DOCKER_RUNTIME := amd) \
-				$(eval COMPOSE_GPU_FILE := -f ${COMPOSE_FILE_GPU} --profile gpu), \
+				$(eval COMPOSE_GPU_FILE := -f ${COMPOSE_FILE_GPU_AMD} --profile gpu), \
 				$(info No supported GPU detected) \
 				$(eval COMPOSE_GPU_FILE :=) \
 			) \

@@ -8,8 +8,8 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from easm import actions, data, stats
-from easm.base import RESULTS, SCAN, TARGETS, go, may, number, paginate, screen, show
+from easm import actions, ai, data, stats
+from easm.base import RESULTS, SCAN, TARGETS, go, language, may, number, paginate, screen, show
 from easm.i18n import _, counted
 from easm.models import CANDIDATE, STATE_CHOICES, AssetNote
 from easm.views.findings import _safe
@@ -228,7 +228,7 @@ def asset(request, project, host_id):
         'offer': [(k, label) for k, label, _e in actions.ONE_ADDRESS], 'neighbours': neighbours[:20],
         'certificates': [c for c in stats.certificates(project) if c.subdomain.target_domain_id == host.target_domain_id and host.name in c.hosts],
         'busy': tests.filter(status__in=data.IN_PROGRESS).exists(), 'can_important': True,
-        'poll_state': _state(project),
+        'poll_state': _state(project), 'ai': ai.text_about(project, 'address', host.name),
     }, 'assets')
 
 
@@ -255,18 +255,13 @@ def test(request, project, host_id):
 
 @screen(act=SCAN)
 def advise(request, project, host_id):
+    """Ask the chosen AI model what to secure first on this address."""
+    from reNgine.asm.ai import writing
     from startScan.models import Subdomain
-    from easm.base import language
     host = get_object_or_404(Subdomain, pk=host_id, target_domain__project=project)
     if request.method == 'POST':
-        try:
-            done = actions.advise(host, language(request))
-        except Exception:
-            done = False
-        if done:
-            messages.success(request, _('Conseils écrits. Ils doivent être relus par une personne.'))
-        else:
-            messages.error(request, _('Le modèle d’IA n’a pas répondu. Vérifiez Réglages, Services externes.'))
+        writing.ask(project, 'address', host.name, request.user, language(request), host.target_domain)
+        messages.success(request, _('Demande envoyée à l’IA.'))
     return go(project, 'asset', host_id, query='#conseils')
 
 

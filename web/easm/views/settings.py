@@ -405,10 +405,12 @@ def _ollama(method, path, **kwargs):
 
 
 def _installed_models():
+    """(models, version of Ollama). The version is '' when it does not answer."""
     try:
-        return sorted(_ollama('GET', '/api/tags').json().get('models', []), key=lambda m: m['name']), True
+        models = _ollama('GET', '/api/tags').json().get('models', [])
+        return sorted(models, key=lambda m: m['name']), _ollama('GET', '/api/version').json().get('version') or '?'
     except Exception:
-        return [], False
+        return [], ''
 
 
 def _pull(model):
@@ -423,7 +425,8 @@ def _pull(model):
                     cache.set(key, {'model': model, 'error': str(step['error'])[:300]}, 600)
                     return
                 if step.get('total'):
-                    cache.set(key, {'model': model, 'percent': round(100 * step.get('completed', 0) / step['total'])}, 600)
+                    cache.set(key, {'model': model, 'percent': round(100 * step.get('completed', 0) / step['total']),
+                                    'done_size': step.get('completed', 0), 'size': step['total']}, 600)
                 if step.get('status') == 'success':
                     cache.set(key, {'model': model, 'done': True}, 120)
                     return
@@ -442,19 +445,18 @@ TOPICS = (('send_scan_status_notif', 'Début et fin des scans'), ('send_vuln_not
 
 @screen(see=CONFIG, act=CONFIG)
 def services(request, project):
-    from dashboard.models import NetlasAPIKey, OpenAiAPIKey
-    from reNgine.llm.config import DEFAULT_GPT_MODELS, RECOMMENDED_MODELS
+    from dashboard.models import NetlasAPIKey, OllamaSettings, OpenAiAPIKey
+    from easm import ai
+    from reNgine.llm.config import DEFAULT_GPT_MODELS
     from scanEngine.models import Notification, Proxy
     if request.method == 'POST':
         return _change_services(request, project)
-    models, online = _installed_models()
+    models, version = _installed_models()
     keys = {'openai': OpenAiAPIKey.objects.first(), 'netlas': NetlasAPIKey.objects.first()}
     row, proxy = Notification.objects.first(), Proxy.objects.first()
-    have = {m['name'].split(':')[0] for m in models}
     return show(request, 'services.html', {
-        'models': models, 'online': online, 'model': _model(), 'gpt': [m['name'] for m in DEFAULT_GPT_MODELS],
-        'offer': [{'name': f"{m['name']}:{t}", 'size': m['size_options'].get(t, '')} for m in RECOMMENDED_MODELS.values()
-                  if m['name'] not in have for t in m['tags'][:1] if 'uncensored' not in m['name'] and 'dolphin' not in m['name']],
+        'models': models, 'version': version, 'model': _model(), 'gpt': [m['name'] for m in DEFAULT_GPT_MODELS],
+        'think': OllamaSettings.objects.filter(think=True).exists(), 'offer': ai.offers(models, version), 'trial': ai.trial(project), 'other': ai.other_service(),
         'pull': cache.get('easm-model-pull'), 'keys': {k: ('…' + v.key[-4:] if v and v.key else '') for k, v in keys.items()},
         'channels': [{'key': k, 'name': n, 'on': bool(row and getattr(row, f'send_to_{k}')),
                       'fields': [{'name': f, 'label': label, 'set': bool(row and getattr(row, f))} for f, label in fields]} for k, n, fields in CHANNELS],
@@ -464,7 +466,7 @@ def services(request, project):
 
 
 def _change_services(request, project):
-    from dashboard.models import NetlasAPIKey, OllamaSettings, OpenAiAPIKey
+    from dashboard.models import NetlasAPIKey, OpenAiAPIKey
     from scanEngine.models import Notification, Proxy
     do, back = request.POST.get('do'), go(project, 'services')
     if do != 'proxy' and not may(request.user, SYSTEM):
@@ -482,12 +484,16 @@ def _change_services(request, project):
             row.save()
             messages.success(request, _('Clé enregistrée.'))
     elif do == 'model':
-        from reNgine.llm.config import DEFAULT_GPT_MODELS
+        from easm import ai
         name = (request.POST.get('model') or '').strip()[:500]
         if name:
-            OllamaSettings.objects.update_or_create(id=1, defaults={
-                'selected_model': name, 'use_ollama': all(m['name'] != name for m in DEFAULT_GPT_MODELS)})
+            ai.choose(name, bool(request.POST.get('think')))
             messages.success(request, _('Modèle choisi : {name}.', name=name))
+    elif do == 'ask':
+        from easm.base import language
+        from reNgine.asm.ai import writing
+        writing.ask(project, 'try', '', request.user, language(request))
+        return go(project, 'services', query='#ia')
     elif do == 'pull':
         name = (request.POST.get('model') or '').strip()
         if re.fullmatch(r'[A-Za-z0-9._\-/]+(:[A-Za-z0-9._\-]+)?', name):

@@ -1,4 +1,4 @@
-FROM ollama/ollama:0.3.6
+FROM ollama/ollama:0.40.26-rocm
 
 # Enable ROCm support
 ENV HSA_OVERRIDE_GFX_VERSION=9.0.0

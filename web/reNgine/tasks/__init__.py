@@ -48,6 +48,7 @@ from reNgine.tasks.asm_enrichment import (
     close_interrupted_scans,
     recheck_exposure,
     recheck_finding,
+    write_ai_text,
 )
 
 # Export all tasks
@@ -97,7 +98,8 @@ __all__ = [
     'subdomain_discovery',
     'theHarvester',
     'vulnerability_scan',
-    'waf_detection'
+    'waf_detection',
+    'write_ai_text',
 ] 
 
 def get_scan_tasks():
