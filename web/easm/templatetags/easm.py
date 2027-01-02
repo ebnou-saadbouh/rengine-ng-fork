@@ -360,6 +360,8 @@ _ICONS = {
     'settings': '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
     'find': '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
     'down': '<path d="m6 9 6 6 6-6"/>',
+    'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    'moon': '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
     'fold': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
 }
 

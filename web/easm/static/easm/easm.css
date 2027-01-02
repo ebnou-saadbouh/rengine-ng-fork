@@ -67,13 +67,13 @@ details.menu>summary::-webkit-details-marker{display:none}
 details.menu>summary:hover{background:var(--soft)}
 .ava{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:600;text-transform:uppercase}
 .pop{position:absolute;right:0;top:50px;z-index:30;width:290px;background:var(--panel);border:1px solid var(--bd);border-radius:8px;box-shadow:var(--shadow);padding:8px 0}
-.pop .who{padding:8px 16px 14px;border-bottom:1px solid var(--line);display:grid;gap:2px}
-.pop .set{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:14px}
+.pop .who{padding:8px 16px 14px;margin-bottom:8px;border-bottom:1px solid var(--line);display:grid;gap:2px}
 .pop a,.pop button.it{display:flex;align-items:center;width:100%;min-height:44px;padding:0 16px;color:var(--ink);text-decoration:none;background:none;border:0;text-align:left;cursor:pointer}
 .pop a:hover,.pop button.it:hover{background:var(--soft)}
 .seg{display:flex;gap:3px;padding:3px;border:1px solid var(--bd);border-radius:6px}
 .seg button{flex:1;min-height:36px;padding:0 12px;border:0;border-radius:4px;cursor:pointer;font-weight:600;font-size:14px;background:none}
 .seg button[aria-pressed=true]{background:var(--tab);color:var(--tabt)}
+.seg.s button{flex:0 0 40px;padding:0;display:grid;place-items:center}.seg button:not([aria-pressed=true]):hover{background:var(--soft)}
 main{padding:32px 40px 64px;display:flex;flex-direction:column;gap:24px;max-width:1500px}
 
 /* blocks */
