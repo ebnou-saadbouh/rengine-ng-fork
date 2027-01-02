@@ -1128,6 +1128,7 @@ Le site refuse nos requêtes, même sa page d'accueil (code {x}). À vérifier s
 Le site répond mal, impossible de conclure.|The website responds badly, no conclusion is possible.
 Le service répond et le même test ne trouve plus la faille.|The service responds and the same test no longer finds it.
 Erreur interne pendant la vérification.|Internal error during the check.
+Le scan s'est arrêté avant la fin. Cause la plus courante : l'outil ou l'ordinateur a redémarré.|The scan stopped before the end. Most common cause: the tool or the computer restarted.
 Cette adresse est hors du périmètre autorisé.|This address is outside the allowed scope.
 Le scan qui a vu cette adresse a été supprimé. Lancez « Vérifier le connu », puis réessayez.|The scan that saw this address was deleted. Run “Check what is known”, then try again.
 Aucun moteur ne contient ce test.|No engine contains this test.

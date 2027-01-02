@@ -5,6 +5,7 @@
   (the vulnerability scan already calls the enrichment logic inline at the end).
 - recheck_finding: run the same test again for one finding of the register.
 - recheck_exposure: look again at one exposure (port, certificate, domain).
+- close_interrupted_scans: every 10 minutes, end the scans cut by a restart.
 """
 
 from celery.utils.log import get_task_logger
@@ -56,3 +57,10 @@ def recheck_exposure(exposure_id, user_id=None):
     from startScan.models import Exposure
     row = Exposure.objects.select_related('domain__project', 'domain__domain_info').filter(pk=exposure_id).first()
     return recheck(row, author=get_user_model().objects.filter(pk=user_id).first()) if row else None
+
+
+@app.task(name='close_interrupted_scans', queue='report_queue')
+def close_interrupted_scans():
+    """Close the scans that a restart cut in the middle (see reNgine/asm/interrupted.py)."""
+    from reNgine.asm.interrupted import close_interrupted
+    return close_interrupted()

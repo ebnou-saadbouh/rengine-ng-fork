@@ -105,7 +105,7 @@ def authorized_scheduled_scans(user):
     from django_celery_beat.models import PeriodicTask
     from targetApp.models import Domain
 
-    tasks = PeriodicTask.objects.exclude(name='celery.backend_cleanup')
+    tasks = PeriodicTask.objects.exclude(name__in=('celery.backend_cleanup', 'close-interrupted-scans'))
     if _project_ids(user) is None:
         return tasks
     domain_ids = set(authorized(user, Domain).values_list('pk', flat=True))

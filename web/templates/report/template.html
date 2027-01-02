@@ -718,7 +718,7 @@
         <h4 class="subheading">Subdomains</h4>
         <p>
           During the reconnaissance phase, {{scan_object.get_subdomain_count}} subdomains were discovered.
-          Out of {{scan_object.get_subdomain_count}} subdomains, {{subdomain_alive_count}} returned HTTP status 200.
+          Out of {{scan_object.get_subdomain_count}} subdomains, {{subdomain_alive_count}} returned an HTTP response.
           {{interesting_subdomains.count}} interesting subdomains were also identified based on the interesting keywords used.
         </p>
         <h4>{{scan_object.get_subdomain_count}} subdomains identified on <span class="primary-color">{{scan_object.domain.name}}</span></h4>
@@ -868,12 +868,12 @@
         <p>
           This section reports the security issues found during the audit.
           <br>
-          A Total of {{scan_object.get_vulnerability_count}} were discovered in {{scan_object.domain.name}},
+          A Total of {{all_vulnerabilities_count}} were discovered in {{scan_object.domain.name}},
           {{scan_object.get_critical_vulnerability_count}} of them were Critical,
           {{scan_object.get_high_vulnerability_count}} of them were High Severity,
           {{scan_object.get_medium_vulnerability_count}} of them were Medium severity,
-          {% if is_ignore_info_vuln %}0{% else %}{{scan_object.get_info_vulnerability_count}}{% endif %} of them were Low severity, and
-          {{scan_object.get_info_vulnerability_count}} of them were Informational.
+          {{scan_object.get_low_vulnerability_count}} of them were Low severity, and
+          {% if is_ignore_info_vuln %}0{% else %}{{scan_object.get_info_vulnerability_count}}{% endif %} of them were Informational.
           {{scan_object.get_unknown_vulnerability_count}} of them were Unknown Severity.
         </p>
         <h4 class="subheading">Vulnerability Breakdown by Severity</h4>

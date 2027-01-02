@@ -69,3 +69,6 @@ get-docker.sh
 
 # Environment variables
 .env
+
+# Backups: they contain the data and the saved API keys
+/backups/

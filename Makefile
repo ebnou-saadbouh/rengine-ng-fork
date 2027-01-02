@@ -74,7 +74,7 @@ define gpu_config
 	$(eval export DOCKER_RUNTIME)
 endef
 
-.PHONY: certs up dev_up build_up build pull superuser_create superuser_delete superuser_changepassword migrate down stop restart remove_images test logs images prune help
+.PHONY: certs up dev_up build_up build pull superuser_create superuser_delete superuser_changepassword migrate down stop restart remove_images test backup restore logs images prune help
 
 pull:			## Pull pre-built Docker images from repository.
 	${DOCKER_COMPOSE_FILE_CMD} pull
@@ -185,6 +185,12 @@ remove_images:	## Remove all Docker images for reNgine-ng services.
 
 test:
 	${DOCKER_COMPOSE_FILE_CMD} exec celery poetry -C ${RENGINE_FOLDER} run python3 -m unittest tests/test_scan.py
+
+backup:			## Save the database in backups/. Use FILES=1 to also save the files of the scans.
+	@FILES=$(FILES) ./scripts/backup.sh
+
+restore:		## Put a backup back. Use FILE=backups/easm-....dump
+	@FILE="$(FILE)" ./scripts/restore.sh
 
 logs:			## Tail all containers logs with -n 1000 (useful for debug).
 	${DOCKER_COMPOSE_FILE_CMD} logs --follow --tail=1000 ${SERVICES}

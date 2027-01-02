@@ -45,6 +45,7 @@ from reNgine.tasks.asm_enrichment import (
     refresh_kev_catalog,
     enrich_vulnerabilities,
     build_scan_diff,
+    close_interrupted_scans,
     recheck_exposure,
     recheck_finding,
 )
@@ -52,6 +53,7 @@ from reNgine.tasks.asm_enrichment import (
 # Export all tasks
 __all__ = [
     'build_scan_diff',
+    'close_interrupted_scans',
     'crlfuzz_scan',
     'dalfox_xss_scan',
     'dir_file_fuzz',

@@ -56,6 +56,7 @@ STORED = (
     'Le site répond mal, impossible de conclure.',
     'Le service répond et le même test ne trouve plus la faille.',
     'Erreur interne pendant la vérification.',
+    "Le scan s'est arrêté avant la fin. Cause la plus courante : l'outil ou l'ordinateur a redémarré.",
     "{x} s'est arrêté en erreur (code {x}).",
     "{x} s'est arrêté en erreur (code {x}) : {x}",
     "{x} n'a pas pu démarrer : {x}",
