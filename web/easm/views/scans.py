@@ -8,8 +8,8 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from easm import actions, data
-from easm.base import RESULTS, SCAN, go, number, paginate, screen, show
+from easm import actions, ai, data
+from easm.base import RESULTS, SCAN, go, language, number, paginate, screen, show
 from easm.i18n import _, counted
 from easm.templatetags.easm import lasted
 
@@ -228,7 +228,29 @@ def scan(request, project, scan_id):
         'before': before, 'busy': row.scan_status in data.IN_PROGRESS, 'state': data_state(project),
         'tests': [data.TEST[t] for t in (row.tasks or []) if t in data.TEST],
         'singles': row.subscan_set.select_related('subdomain', 'engine').order_by('-start_scan_date')[:20], 'test_names': data.TEST,
+        'ai': ai.text_about(project, 'scan', row.id), 'alert': _alert(row),
     }, 'scans')
+
+
+def _alert(row):
+    """What happened to the message sent to the team after this scan, or None."""
+    from reNgine.asm.alerting import NAMES
+    diff = row.diff_as_current.order_by('-id').first()
+    if diff is None or not diff.alert:
+        return None
+    return {'sent': ', '.join(NAMES.get(x, x) for x in diff.alert.get('sent', ())),
+            'failed': ', '.join(f'{NAMES.get(k, k)} ({v})' for k, v in diff.alert.get('failed', {}).items())}
+
+
+@screen(act=RESULTS)
+def summarise(request, project, scan_id):
+    """Ask the chosen AI model to sum up this scan."""
+    from reNgine.asm.ai import writing
+    row = get_object_or_404(data.scans(project), pk=scan_id)
+    if request.method == 'POST' and row.diff_as_current.exists():
+        writing.ask(project, 'scan', row.id, request.user, language(request), row.domain, row)
+        messages.success(request, _('Demande envoyée à l’IA.'))
+    return go(project, 'scan', scan_id, query='#resume')
 
 
 @screen()

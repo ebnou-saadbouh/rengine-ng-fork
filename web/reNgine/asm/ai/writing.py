@@ -1,4 +1,5 @@
-"""What a person can ask the AI to write: explain a finding, advise on an address.
+"""What the AI can write: explain a finding, advise on an address, sum up a scan, report
+on the project.
 
 The model only receives facts that the tool already has. It reads, it writes, a person
 reads it again: it starts nothing, changes no priority and no state. Each answer follows
@@ -13,7 +14,7 @@ import logging
 import re
 from datetime import timedelta
 
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from reNgine.asm.ai import client
 
@@ -32,6 +33,15 @@ SHAPES = {
         ('close', True, 'what to close or restrict first, and why'),
         ('update', True, 'what to update or check on the server'),
         ('question', False, 'one question to ask the team that owns this server')),
+    'scan': (
+        ('changed', False, 'what this scan changed, in two or three sentences'),
+        ('first', True, 'what to handle first, most urgent first, each with its name, its address and the reason'),
+        ('limits', False, 'what this scan does not say, or an empty text if the facts give no limit')),
+    'report': (
+        ('state', False, 'where the organisation stands today, for a manager who is not technical, with the main figures'),
+        ('progress', False, 'what moved during the last 30 days, good and bad'),
+        ('first', True, 'the actions to decide for the coming weeks, most urgent first, each with its reason'),
+        ('limits', False, 'what these figures do not say: age of the last scan, answers still waited for')),
     'try': (('answer', False, 'one short sentence that says hello to the security team'),),
 }
 
@@ -86,8 +96,77 @@ def address_facts(host):
         ('Software seen', ', '.join(t.name for t in host.technologies.all()) or 'unknown'), ('Web server', _cut(host.webserver, 100) or 'unknown')]
 
 
+def _finding_line(lc, now=None):
+    v = lc.last_vuln
+    since = f', present for {(now - lc.first_seen_date).days} days' if now and lc.first_seen_date else ''
+    return (f"P{lc.priority_tier or 3} {lc.name or lc.vuln_key} on {lc.subdomain_name or '?'}{f' port {lc.port}' if lc.port else ''}"
+            f" (in the CISA KEV list: {'yes' if v and v.is_kev else 'no'}{since})")
+
+
+def _exposure_line(row):
+    from easm import expositions
+    left = expositions.days_left(row)
+    return f"{expositions.name(row)} on {row.host}" + (f', {left} days left' if left is not None and left >= 0 else '')
+
+
+def scan_facts(diff):
+    """Facts about one scan. Findings come from the register: what is really new, back or
+    fixed, not what two lists of results have in common."""
+    from reNgine.asm.alerting import new_exposures
+    from reNgine.asm.diff import is_incomplete
+    from reNgine.asm.lifecycle import changes_for_scan
+    changes, exposed = changes_for_scan(diff.current_scan_id), new_exposures(diff)
+    first = not diff.previous_scan_id
+    facts = [
+        ('Target', diff.domain.name),
+        ('Compared with', 'nothing, this is the first scan of this kind' if first else 'the previous scan of the same kind'),
+        ('The scan went to its end', 'no: a step failed, so what it did not see says nothing' if is_incomplete(diff) else 'yes'),
+        ('New findings', len(changes['new'])), ('Findings that are back', len(changes['reappeared'])),
+        ('Findings fixed, confirmed by a new test', len(changes['fixed'])),
+        ('Findings that no longer answer, not proved to be fixed', len(changes['not_exposed'])), ('New exposures', len(exposed))]
+    facts += [('New finding', _finding_line(lc)) for lc in changes['new'][:10]]
+    facts += [('Finding that is back', _finding_line(lc)) for lc in changes['reappeared'][:10]]
+    facts += [('New exposure', _exposure_line(x)) for x in exposed[:10]]
+    if not first:
+        ports, names = (diff.ports_detail or {}).get('opened') or [], (diff.subdomains_detail or {}).get('added') or []
+        facts += [('New open ports', f"{diff.ports_opened}: {', '.join(f'{ip}:{port}' for ip, port in ports[:15])}" if ports else 0),
+                  ('New addresses', f"{diff.subdomains_added}: {', '.join(names[:15])}" if names else 0)]
+    return facts
+
+
+def report_facts(project):
+    """Facts about the whole project today: the same figures as the page « Synthèse »."""
+    from easm import data
+    from startScan.models import LEAD_WAITING, Lead, VulnerabilityEvent
+    now = timezone.now()
+    month = now - timedelta(days=30)
+    todo = data.todo(project).select_related('last_vuln').order_by('priority_tier', '-severity', 'first_seen_date')
+    exposed, hosts = data.exposures_todo(project), data.hosts(project)
+    days, fixed = data.average(data.time_to_fix(project))
+    last = data.scans(project).filter(scan_status__in=(0, 2)).first()
+    recent = VulnerabilityEvent.objects.filter(lifecycle__in=data.findings(project).filter(status='fixed'), occurred_at__gte=month)
+    return [
+        ('Today', f'{now:%Y-%m-%d}'), ('Known addresses', hosts.count()), ('Addresses that answer', hosts.filter(data.UP).count()),
+        ('Findings to handle', todo.count()), ('Of which urgent (P1 or P2)', todo.filter(priority_tier__lte=2).count()),
+        ('Of which in the CISA KEV list', todo.filter(last_vuln__is_kev=True).count()),
+        ('Risks accepted by a person', data.findings(project).filter(data.ACTIVE, disposition='risk_accepted').count()),
+        ('New findings during the last 30 days', data.findings(project).exclude(data.INFO).filter(first_seen_date__gte=month).count()),
+        ('Findings fixed during the last 30 days', recent.values('lifecycle').distinct().count()),
+        ('Average days to fix a finding', f'{days} (on {fixed} findings)' if days is not None else 'unknown'),
+        ('Exposures to handle', exposed.count()),
+        ('Domains or IPs found that wait for a person to say if they are ours', Lead.objects.filter(project=project, answer=LEAD_WAITING).count()),
+        ('Last scan', f'{last.start_scan_date:%Y-%m-%d}{"" if last.scan_status == 2 else ", not complete"}' if last else 'never'),
+        *(('Finding to handle', _finding_line(lc, now)) for lc in todo[:12]),
+        *(('Exposure to handle', _exposure_line(x)) for x in exposed.order_by('end', 'host')[:12])]
+
+
 def _facts(row):
-    from startScan.models import Subdomain, VulnerabilityLifecycle
+    from startScan.models import ScanDiff, Subdomain, VulnerabilityLifecycle
+    if row.kind == 'scan':
+        diff = ScanDiff.objects.select_related('domain', 'current_scan').filter(current_scan=row.scan).first()
+        return diff and scan_facts(diff)
+    if row.kind == 'report':
+        return report_facts(row.project)
     if row.kind == 'finding':
         lc = VulnerabilityLifecycle.objects.select_related('last_vuln__subdomain').filter(pk=row.about, domain__project=row.project).first()
         return lc and finding_facts(lc)
@@ -105,11 +184,24 @@ def _as_lines(facts):
 REFERENCE = re.compile(r'CVE-\d{4}-\d{4,}|https?://[^\s)\]>"\']+', re.I)
 
 
-def doubts(content, facts):
-    """References that the model wrote and that were not in the facts."""
+NUMBER = re.compile(r'\d+(?:[.,:-]\d+)*')
+
+
+def _numbers(text):
+    """Every figure of a text, written the same way: « 94,0 » and « 94 » are equal."""
+    return {re.sub(r'(?<=\d)\.0+$', '', x.replace(',', '.')) for x in NUMBER.findall(text)}
+
+
+def doubts(content, facts, figures=False):
+    """References that the model wrote and that were not in the facts. With `figures`, also
+    the numbers: in a report, a number that we never gave is wrong until someone checks."""
     known = facts.lower()
-    written = REFERENCE.findall(json.dumps(content, ensure_ascii=False))
-    return list(dict.fromkeys(x.rstrip('.,;') for x in written if x.rstrip('.,;').lower() not in known))
+    text = ' '.join(x for value in content.values() for x in (value if isinstance(value, list) else [value]))
+    out = [x for x in (r.rstrip('.,;') for r in REFERENCE.findall(text)) if x.lower() not in known]
+    if figures:
+        ours = _numbers(known) | {piece.lstrip('0') for x in _numbers(known) for piece in re.split(r'[.:-]', x)}  # 2027-01-02 gives 2027 and 2
+        out += sorted(_numbers(REFERENCE.sub('', text)) - ours)
+    return list(dict.fromkeys(out))[:20]
 
 
 def _read(text, kind):
@@ -131,13 +223,13 @@ def _read(text, kind):
     return out
 
 
-def ask(project, kind, about, user, language='fr', domain=None):
+def ask(project, kind, about, user, language='fr', domain=None, scan=None):
     """Save the request and queue it. One at a time for the same subject."""
     from reNgine.tasks import write_ai_text
     from startScan.models import AIText
     if waiting := pending(project, kind, about):
         return waiting
-    row = AIText.objects.create(project=project, domain=domain, kind=kind, about=str(about), language=language, asked_by_name=user.username)
+    row = AIText.objects.create(project=project, domain=domain, scan=scan, kind=kind, about=str(about), language=language, asked_by_name=user.username)
     write_ai_text.delay(row.id)
     return row
 
@@ -173,13 +265,14 @@ def usual_minutes(model=None):
 def write(text_id):
     """Do the work. Never raises: a failure is written on the row."""
     from startScan.models import AI_DONE, AI_FAILED, AIText
-    row = AIText.objects.select_related('project', 'domain').filter(pk=text_id, status='waiting').first()
+    row = AIText.objects.select_related('project', 'domain', 'scan').filter(pk=text_id, status='waiting').first()
     if row is None:
         return None
     row.started_at = timezone.now()
     row.save(update_fields=['started_at'])
     try:
-        facts = _facts(row)
+        with translation.override('en'):
+            facts = _facts(row)
         if not facts:
             raise ValueError('the subject no longer exists')
         facts = _as_lines(facts)
@@ -191,7 +284,7 @@ def write(text_id):
         if not answer['status']:
             raise ValueError(answer['error'])
         row.content = _read(answer['text'], row.kind)
-        row.doubts = doubts(row.content, facts)
+        row.doubts = doubts(row.content, facts, figures=row.kind in ('scan', 'report'))
         row.status = AI_DONE
     except Exception as e:
         logger.error('AI text %s failed: %s', text_id, e)
@@ -203,3 +296,25 @@ def write(text_id):
     if row.status == AI_DONE:  # the page shows one text: the older ones are replaced
         _rows(row.project, row.kind, row.about).filter(asked_at__lt=row.asked_at).delete()
     return row.status
+
+
+def summarise_scan(diff_id):
+    """Write the summary of a scan by itself when it brought something new and when a model
+    is chosen. In French; a person can ask for another one in English on the page."""
+    from reNgine.asm.alerting import is_notable
+    from startScan.models import AIText, ScanDiff
+    diff = ScanDiff.objects.select_related('domain__project', 'current_scan').filter(pk=diff_id).first()
+    if diff is None or diff.domain.project is None or client.get_provider() is None or not is_notable(diff):
+        return None
+    scan = diff.current_scan
+    row = AIText.objects.create(project=diff.domain.project, domain=diff.domain, scan=scan, kind='scan', about=str(scan.id))
+    state = write(row.id)
+    if state == 'done':
+        row.refresh_from_db()
+        # Plain text for the message to the team and for the former interface.
+        diff.ai_digest = '\n'.join(
+            '\n'.join(f'{n}. {x}' for n, x in enumerate(value, 1)) if isinstance(value, list) else value
+            for value in (row.content.get(key) for key, *_x in SHAPES['scan']) if value)
+        diff.ai_digest_at = row.done_at
+        diff.save(update_fields=['ai_digest', 'ai_digest_at'])
+    return state

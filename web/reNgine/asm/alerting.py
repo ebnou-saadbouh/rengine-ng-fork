@@ -1,118 +1,165 @@
-"""ASM alerting: notify on notable attack-surface changes.
+"""One message to the team when a scan brought something new to look at.
 
-Reuses reNgine's native notification task (Discord/Slack/Telegram/Lark) via
-send_notif. One alert per notable diff (new vulns / open ports / subdomains),
-using the AI digest as the body when available, with a factual one-line
-fallback. Idempotent through ScanDiff.notified. Fail-soft: never raises, never
-breaks a scan. If no notification channel is configured in reNgine, the native
-send functions simply do nothing.
+Each channel turned on is tried (Slack, Discord, Telegram, Lark, e-mail) and its real
+answer is read: a message that did not arrive is never written « sent ». ScanDiff.alert
+keeps what happened per channel, so a new attempt only concerns the ones that failed.
+Nothing here can break a scan.
 """
-
 import logging
+
+import requests
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-TIER_LABEL = {1: 'KEV', 2: 'Exploitable', 3: 'Standard', 4: 'Faible'}
+TIMEOUT = 15
+NAMES = {'slack': 'Slack', 'discord': 'Discord', 'telegram': 'Telegram', 'lark': 'Lark', 'email': 'E-mail'}
+
+
+# --------------------------------------------------------------- is it worth it?
+
+def new_exposures(diff):
+    """Exposures that appeared, came back or got worse since this scan began."""
+    from startScan.models import EXPOSURE_ACTIVE, TO_HANDLE, Exposure
+    scan = diff.current_scan
+    return list(Exposure.objects.filter(
+        domain=diff.domain, status__in=EXPOSURE_ACTIVE, disposition=TO_HANDLE, events__kind__in=('seen', 'back', 'worse'),
+        events__at__gte=scan.start_scan_date).distinct().order_by('kind', 'host'))
+
+
+def is_notable(diff):
+    """True if this scan deserves a message: a finding really new or back, a new exposure,
+    a new port or a new address.
+
+    The first scan of a target has nothing to be compared with: all its addresses and
+    ports are new, so only urgent findings (P1, P2) and exposures count."""
+    from reNgine.asm.lifecycle import changes_for_scan
+    changes = changes_for_scan(diff.current_scan_id)
+    found = changes['new'] + changes['reappeared']
+    if new_exposures(diff):
+        return True
+    if not diff.previous_scan_id:
+        return any((lc.priority_tier or 3) <= 2 for lc in found)
+    return bool(found or diff.ports_opened or diff.subdomains_added)
+
+
+# ------------------------------------------------------------------ the message
+
+def scan_address(scan):
+    from django.conf import settings
+    from django.urls import reverse
+    name = getattr(settings, 'DOMAIN_NAME', '')
+    return f"https://{name}{reverse('easm_scan', args=[scan.domain.project.slug, scan.id])}" if name and scan.domain.project_id else ''
+
+
+def _some(title, lines, most=5):
+    if not lines:
+        return []
+    more = [f'- et {len(lines) - most} de plus'] if len(lines) > most else []
+    return ['', f'{title} ({len(lines)}) :', *(f'- {x}' for x in lines[:most]), *more]
 
 
 def build_alert_message(diff):
-    """Build the alert text: the AI digest if present, plus a factual line.
-
-    Vulnerability counts come from the lifecycle register (reliable: truly new /
-    reappeared / fixed / no longer exposed), not the raw diff; ports/subdomains
-    come from the diff.
-    """
+    """Facts first, from the register. The words of the AI come after, named as such."""
+    from django.utils import translation
+    from easm import expositions
     from reNgine.asm.diff import INCOMPLETE, is_incomplete
     from reNgine.asm.lifecycle import changes_for_scan
+    changes = changes_for_scan(diff.current_scan_id)
 
-    domain = diff.domain.name if diff.domain_id else ''
-    ch = changes_for_scan(diff.current_scan_id)
-    n_new, n_reap = len(ch['new']), len(ch['reappeared'])
-    n_fixed, n_gone = len(ch['fixed']), len(ch['not_exposed'])
-
-    lines = []
-    if diff.ai_digest:
-        lines.append(diff.ai_digest)
-        lines.append('')
-        lines.append('—')
-    lines.append(
-        f"Surface {domain} : {n_new} vulns vraiment nouvelles, {n_reap} réapparues, "
-        f"{n_fixed} corrigées, {n_gone} plus exposées ; +{diff.ports_opened} ports, "
-        f"+{diff.subdomains_added} sous-domaines."
-    )
-    tiers = [lc.priority_tier for lc in ch['new'] if lc.priority_tier]
-    if tiers:
-        lines.append(
-            f"Priorité max des nouvelles vulns : {TIER_LABEL.get(min(tiers), '?')}."
-        )
+    def name(lc):
+        kev = ', liste KEV : déjà exploitée ailleurs' if lc.last_vuln and lc.last_vuln.is_kev else ''
+        return f"P{lc.priority_tier or 3} {lc.name or lc.vuln_key}, {lc.subdomain_name or '?'}{f':{lc.port}' if lc.port else ''}{kev}"
+    lines = [f"{diff.domain.name} : {'premier scan' if not diff.previous_scan_id else 'changements depuis le scan précédent'}."]
     if is_incomplete(diff):
         lines.append(INCOMPLETE)
+    lines += _some('Failles nouvelles', [name(x) for x in changes['new']])
+    lines += _some('Failles de retour', [name(x) for x in changes['reappeared']])
+    with translation.override('fr'):
+        lines += _some('Expositions nouvelles', [f'{expositions.name(x)}, {x.host}' for x in new_exposures(diff)])
+    if diff.previous_scan_id and (diff.ports_opened or diff.subdomains_added):
+        lines += ['', f'Nouveaux ports : {diff.ports_opened}. Nouvelles adresses : {diff.subdomains_added}.']
+    if changes['fixed'] or changes['not_exposed']:
+        lines += ['', f"Corrigées : {len(changes['fixed'])}. Plus exposées : {len(changes['not_exposed'])}."]
+    if diff.ai_digest:
+        lines += ['', 'Avis de l’IA, à relire :', diff.ai_digest]
+    if address := scan_address(diff.current_scan):
+        lines += ['', address]
     return '\n'.join(lines)
 
 
-def send_email_alert(subject, body):
-    """Send the alert by email via Django's SMTP backend.
+# ------------------------------------------------------------------- the sending
 
-    No-op (not an error) when EMAIL_HOST or ASM_ALERT_EMAIL_RECIPIENTS are not
-    configured in the environment. Fail-soft.
-    """
+def _slack(row, text):
+    return requests.post(row.slack_hook_url, json={'text': text}, timeout=TIMEOUT)
+
+
+def _discord(row, text):
+    return requests.post(row.discord_hook_url, json={'content': text[:2000]}, timeout=TIMEOUT)
+
+
+def _telegram(row, text):
+    return requests.post(f'https://api.telegram.org/bot{row.telegram_bot_token}/sendMessage',
+                         json={'chat_id': row.telegram_bot_chat_id, 'text': text[:4096]}, timeout=TIMEOUT)
+
+
+def _lark(row, text):
+    return requests.post(row.lark_hook_url, timeout=TIMEOUT, json={
+        'msg_type': 'interactive', 'card': {'elements': [{'tag': 'div', 'text': {'content': text, 'tag': 'lark_md'}}]}})
+
+
+def channels():
+    """{name: function that sends a text} for what an administrator turned on."""
     from django.conf import settings
     from django.core.mail import send_mail
-
-    recipients = getattr(settings, 'ASM_ALERT_EMAIL_RECIPIENTS', []) or []
-    if not recipients or not getattr(settings, 'EMAIL_HOST', ''):
-        return {'sent': False, 'reason': 'email not configured'}
-    try:
-        send_mail(
-            subject=f'[ASM] {subject}',
-            message=body,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-            recipient_list=recipients,
-            fail_silently=False,
-        )
-        logger.info('ASM email alert sent to %s', recipients)
-        return {'sent': True, 'recipients': recipients}
-    except Exception as e:
-        logger.error('ASM email alert failed: %s', e)
-        return {'sent': False, 'reason': f'error: {e}'}
+    from scanEngine.models import Notification
+    row, out = Notification.objects.first(), {}
+    for name, send, needed in (('slack', _slack, ('slack_hook_url',)), ('discord', _discord, ('discord_hook_url',)),
+                               ('telegram', _telegram, ('telegram_bot_token', 'telegram_bot_chat_id')), ('lark', _lark, ('lark_hook_url',))):
+        if row and getattr(row, f'send_to_{name}') and all(getattr(row, f) for f in needed):
+            out[name] = lambda title, text, send=send: send(row, f'{title}\n{text}')
+    people = getattr(settings, 'ASM_ALERT_EMAIL_RECIPIENTS', None)
+    if people and getattr(settings, 'EMAIL_HOST', ''):
+        out['email'] = lambda title, text: send_mail(subject=title, message=text, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=people)
+    return out
 
 
-def send_alert_for_diff(scan_diff_id, force=False):
-    """Send a notification for a notable diff, once. Returns a small status dict.
+def deliver(title, text, skip=()):
+    """Try every channel turned on. Returns (names that got it, {name: reason of the failure}).
+    The reason never contains the address of the channel: it is a secret."""
+    sent, failed = [], {}
+    for name, send in channels().items():
+        if name in skip:
+            continue
+        try:
+            answer = send(title, text)
+            # E-mail has no answer to read: no error means that the mail server took it.
+            if name != 'email' and answer.status_code >= 300:
+                failed[name] = f'HTTP {answer.status_code}'
+            elif name == 'lark' and answer.json().get('code'):  # Lark answers 200 to a refusal
+                failed[name] = f"code {answer.json()['code']}"
+            else:
+                sent.append(name)
+        except Exception as e:
+            failed[name] = type(e).__name__
+    return sent, failed
 
-    force=True re-sends even if already notified (for testing). Fail-soft.
-    """
-    from reNgine.asm.ai.digest import is_notable
+
+def send_alert_for_diff(scan_diff_id):
+    """Tell the team about one scan, once per channel. Returns what remains to be sent:
+    {'sent': [...], 'failed': {...}}, or {'reason': ...} when there is nothing to do."""
     from startScan.models import ScanDiff
-    from reNgine.tasks.notification import send_notif
-
-    diff = ScanDiff.objects.filter(pk=scan_diff_id).first()
-    if diff is None:
-        return {'sent': False, 'reason': 'diff not found'}
-    if not force and diff.notified:
-        return {'sent': False, 'reason': 'already notified'}
+    diff = ScanDiff.objects.select_related('domain__project', 'current_scan__domain__project').filter(pk=scan_diff_id).first()
+    if diff is None or diff.notified:
+        return {'reason': 'already sent' if diff else 'deleted'}
+    if not channels():
+        return {'reason': 'no channel'}
     if not is_notable(diff):
-        return {'sent': False, 'reason': 'not notable'}
-
-    domain = diff.domain.name if diff.domain_id else ''
-    title = f'ASM — changements détectés sur {domain}'
-    message = build_alert_message(diff)
-
-    channels = []
-    # Native reNgine channels (Discord/Slack/Telegram/Lark); no-op if unset.
-    try:
-        send_notif.delay(message, scan_history_id=diff.current_scan_id, title=title)
-        channels.append('native')
-    except Exception as e:
-        logger.error('ASM alert (native) failed for diff %s: %s', diff.id, e)
-    # Email channel; no-op if SMTP/recipients unset.
-    if send_email_alert(title, message).get('sent'):
-        channels.append('email')
-
-    if not channels:
-        return {'sent': False, 'reason': 'no channel delivered'}
-
-    diff.notified = True
-    diff.save(update_fields=['notified'])
-    logger.info('ASM alert sent for diff %s (%s) via %s', diff.id, domain, channels)
-    return {'sent': True, 'channels': channels, 'title': title}
+        return {'reason': 'nothing new'}
+    before = diff.alert or {}
+    sent, failed = deliver(f'EASM : du nouveau sur {diff.domain.name}', build_alert_message(diff), skip=before.get('sent', ()))
+    diff.alert = {'sent': [*before.get('sent', ()), *sent], 'failed': failed, 'at': timezone.now().isoformat()}
+    diff.notified = not failed
+    diff.save(update_fields=['alert', 'notified'])
+    (logger.warning if failed else logger.info)('ASM alert for diff %s: sent %s, failed %s', diff.id, sent, failed)
+    return diff.alert

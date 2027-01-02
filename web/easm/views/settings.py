@@ -526,8 +526,14 @@ def _change_services(request, project):
         row.save()
         messages.success(request, _('Notifications enregistrées.'))
     elif do == 'try':
-        messages.success(request, _('Message d’essai envoyé aux canaux allumés.')) if _try_channels() else messages.error(
-            request, _('Aucun message n’est parti. Vérifiez les adresses et la connexion.'))
+        from reNgine.asm.alerting import NAMES, deliver
+        sent, failed = deliver(_('EASM : essai'), _('L’interface EASM peut envoyer des messages ici.'))
+        if sent:
+            messages.success(request, _('Message d’essai reçu par : {list}.', list=', '.join(NAMES[x] for x in sent)))
+        for name, reason in failed.items():
+            messages.error(request, _('{name} n’a pas accepté le message ({reason}). Vérifiez son adresse et la connexion du serveur.', name=NAMES[name], reason=reason))
+        if not sent and not failed:
+            messages.error(request, _('Aucun canal n’est allumé : enregistrez d’abord une adresse.'))
     elif do == 'proxy':
         row = Proxy.objects.first() or Proxy()
         row.proxies = '\n'.join(x.strip() for x in (request.POST.get('proxies') or '').splitlines() if x.strip())
@@ -535,21 +541,6 @@ def _change_services(request, project):
         row.save()
         messages.success(request, _('Proxy enregistré.'))
     return back
-
-
-def _try_channels():
-    from reNgine.utilities.notification import send_discord_message, send_lark_message, send_slack_message, send_telegram_message
-    from scanEngine.models import Notification
-    row, sent = Notification.objects.first(), 0
-    text = _('Essai : l’interface EASM peut envoyer des messages ici.')
-    for key, send in (('slack', send_slack_message), ('discord', send_discord_message), ('telegram', send_telegram_message), ('lark', send_lark_message)):
-        if row and getattr(row, f'send_to_{key}'):
-            try:
-                send(text)
-                sent += 1
-            except Exception:
-                continue
-    return sent
 
 
 @screen(see=CONFIG)

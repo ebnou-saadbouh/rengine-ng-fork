@@ -247,10 +247,9 @@ class AfterScanTests(RegisterCase):
         scan = self.scan(2, urls=(), process=False)
         told = {}
         with mock.patch.object(recheck, 'check_target', return_value=('absent', 'r', {'answered': True})), \
-                mock.patch('reNgine.asm.enrichment.enrich_scan'), \
+                mock.patch('reNgine.asm.enrichment.enrich_scan'), mock.patch('reNgine.asm.names.look'), \
                 mock.patch('reNgine.tasks.reporting.send_scan_notif'), \
-                mock.patch('reNgine.asm.alerting.send_alert_for_diff'), \
-                mock.patch('reNgine.asm.ai.digest.generate_and_store_digest',
+                mock.patch('reNgine.tasks.asm_enrichment.tell_about_scan.delay',
                            side_effect=lambda _: told.update(self.changes(scan))):
             report(ctx={'scan_history_id': scan.id, 'engine_id': self.engines[0].id})
         self.assertEqual((told, self.row().status), ({'fixed': 1}, 'fixed'))

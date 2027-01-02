@@ -64,7 +64,7 @@ class ScanCase(RegisterCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         for target in ('reNgine.celery_custom_task.RengineTask.notify', 'reNgine.tasks.reporting.send_scan_notif',
-                       'reNgine.asm.ai.digest.generate_and_store_digest', 'reNgine.asm.alerting.send_alert_for_diff'):
+                       'reNgine.tasks.asm_enrichment.tell_about_scan.delay', 'reNgine.asm.names.look'):
             patch = mock.patch(target)
             patch.start()
             self.addCleanup(patch.stop)

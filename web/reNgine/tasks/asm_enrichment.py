@@ -6,7 +6,8 @@
 - recheck_finding: run the same test again for one finding of the register.
 - recheck_exposure: look again at one exposure (port, certificate, domain).
 - close_interrupted_scans: every 10 minutes, end the scans cut by a restart.
-- write_ai_text: text asked to the AI by a person (explanation, advice).
+- write_ai_text: text asked to the AI by a person (explanation, advice, report).
+- tell_about_scan: summary of a scan by the AI, then the message to the team.
 """
 
 from celery.utils.log import get_task_logger
@@ -72,3 +73,24 @@ def write_ai_text(text_id):
     """Let the chosen AI model write one text (see reNgine/asm/ai/writing.py)."""
     from reNgine.asm.ai.writing import write
     return write(text_id)
+
+
+@app.task(name='tell_about_scan', queue='io_queue')
+def tell_about_scan(diff_id, attempt=1):
+    """After a scan that brought something new: the summary by the AI, then the message to
+    the team. A channel that did not answer is tried again 5 then 10 minutes later."""
+    from reNgine.asm import alerting
+    from reNgine.asm.ai import writing
+    if attempt == 1:
+        writing.summarise_scan(diff_id)
+    done = alerting.send_alert_for_diff(diff_id)
+    if done.get('failed') and attempt < 3:
+        tell_about_scan.apply_async(args=[diff_id, attempt + 1], countdown=300 * attempt)
+    return done
+
+
+@app.task(name='search_lookalikes', queue='io_queue')
+def search_lookalikes(search_id):
+    """Ask the DNS which names that look like ours exist (button)."""
+    from reNgine.asm.lookalikes import search
+    return search(search_id)

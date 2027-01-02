@@ -48,6 +48,8 @@ from reNgine.tasks.asm_enrichment import (
     close_interrupted_scans,
     recheck_exposure,
     recheck_finding,
+    search_lookalikes,
+    tell_about_scan,
     write_ai_text,
 )
 
@@ -99,6 +101,8 @@ __all__ = [
     'theHarvester',
     'vulnerability_scan',
     'waf_detection',
+    'search_lookalikes',
+    'tell_about_scan',
     'write_ai_text',
 ] 
 

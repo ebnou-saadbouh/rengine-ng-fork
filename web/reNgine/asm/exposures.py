@@ -6,7 +6,8 @@ decision of a person: close it, or say that it is intended.
 sync() compares the register with what the scans stored, without sending anything:
   - service: a port made for the inside of a company, found open (AssetPort);
   - certificate: expired, about to expire, self-signed, or made for another name;
-  - domain: registration over, or over soon (WHOIS).
+  - domain: registration over, or over soon (WHOIS);
+  - email, abandoned: what the DNS says of our names (see names.py).
 Since an end date gets closer without any scan, sync() also runs when a page opens.
 
 Like the vulnerabilities, nothing is closed because it was not seen: a port must have
@@ -23,6 +24,8 @@ from collections import defaultdict
 from datetime import timedelta
 
 from django.utils import timezone
+
+from reNgine.asm.names import EMAIL
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +131,12 @@ def _registration(domain, now):
              'problem': 'expired' if end <= now else 'expiring', 'since': now, 'seen': now}]
 
 
+def _names(domain):
+    from startScan.models import DnsFact
+    return [{'kind': f.kind, 'key': f'{f.kind}|{f.name}', 'host': f.name, 'port': None, 'problem': f.problem, 'facts': f.facts, 'end': None,
+             'since': f.seen_at, 'seen': f.seen_at} for f in DnsFact.objects.filter(domain=domain).exclude(problem='')]
+
+
 # -------------------------------------------------------------------- register
 
 def write(row, kind, at=None, author=None, **details):
@@ -146,18 +155,19 @@ def _due(row, now):
 
 
 # What gets worse by itself: an accepted « expires soon » is not an accepted « expired »...
-_WORSE = {('expiring', 'expired'), ('self_signed', 'expiring'), ('self_signed', 'expired'), ('mismatched', 'expiring'), ('mismatched', 'expired')}
+_WORSE = {('expiring', 'expired'), ('self_signed', 'expiring'), ('self_signed', 'expired'), ('mismatched', 'expiring'), ('mismatched', 'expired'),
+          *((mild, serious) for n, serious in enumerate(EMAIL) for mild in EMAIL[n + 1:]), ('dead_end', 'claimable'), ('dead_end', 'unregistered')}
 
 
 def sync_domain(domain, now=None):
     """Bring the register of one target up to date. Sends nothing outside."""
     from reNgine.asm.lifecycle import _one_writer
-    from startScan.models import EXPOSURE_BACK, EXPOSURE_FIXED, EXPOSURE_GONE, Certificate, Exposure
+    from startScan.models import EXPOSURE_BACK, EXPOSURE_FIXED, EXPOSURE_GONE, Certificate, DnsFact, Exposure
     now = now or timezone.now()
     new = []
     with _one_writer(domain.id):
         rows = {r.key: r for r in Exposure.objects.filter(domain=domain)}
-        facts = [*_services(domain, rows.values()), *_certificates(domain, now), *_registration(domain, now)]
+        facts = [*_services(domain, rows.values()), *_certificates(domain, now), *_registration(domain, now), *_names(domain)]
         present = set()
         for fact in facts:
             since, seen = fact.pop('since'), fact.pop('seen')
@@ -185,8 +195,10 @@ def sync_domain(domain, now=None):
                 row.save()
             present.add(row.key)
         for row in rows.values():
-            if row.key in present or not row.active or row.kind not in ('service', 'certificate', 'domain'):
+            if row.key in present or not row.active:
                 continue
+            if row.kind in ('email', 'abandoned') and not DnsFact.objects.filter(domain=domain, kind=row.kind, name=row.host, problem='').exists():
+                continue  # no new answer of the DNS: says nothing
             replaced = row.kind != 'certificate' or Certificate.objects.filter(
                 subdomain__target_domain=domain, subdomain__name__in=row.facts.get('hosts') or [row.host], seen_at__gt=row.last_seen).exists()
             row.status, row.closed_at = EXPOSURE_FIXED if replaced else EXPOSURE_GONE, now
@@ -308,8 +320,12 @@ def recheck(row, author=None):
         result = next((x for x in ('present', 'offline', 'silent') if x in answers), 'absent')
     elif row.kind == 'certificate':
         result = _look_certificate(row)
-    else:
+    elif row.kind == 'domain':
         result = _look_domain(row)
+    else:
+        from reNgine.asm import names
+        problem = names.look(row.domain, (row.kind,), row.host).get((row.kind, row.host))
+        result = 'silent' if problem is None else 'present' if problem else 'absent'
     now = timezone.now()
     row.refresh_from_db()
     row.checked_at, row.check_result = now, result

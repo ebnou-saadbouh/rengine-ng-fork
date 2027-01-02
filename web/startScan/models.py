@@ -1286,7 +1286,8 @@ class ScanDiff(models.Model):
 	ai_digest_at = models.DateTimeField(null=True, blank=True)
 
 	# Alerting bookkeeping
-	notified = models.BooleanField(default=False)
+	notified = models.BooleanField(default=False)  # every channel turned on got the message
+	alert = models.JSONField(default=dict, blank=True)  # {'sent': [channels], 'failed': {channel: reason}, 'at'}
 
 	class Meta:
 		ordering = ['-created_at']
@@ -1662,7 +1663,7 @@ class AssetPort(models.Model):
 EXPOSURE_SERVICE, EXPOSURE_CERTIFICATE, EXPOSURE_DOMAIN = 'service', 'certificate', 'domain'
 EXPOSURE_KINDS = (
 	(EXPOSURE_SERVICE, 'Service sensible'), (EXPOSURE_CERTIFICATE, 'Certificat'), (EXPOSURE_DOMAIN, 'Domaine'),
-	('email', 'Messagerie'), ('abandoned', 'Nom à l’abandon'))
+	('email', 'Protection e-mail'), ('abandoned', 'Nom abandonné'))
 EXPOSURE_OPEN, EXPOSURE_BACK, EXPOSURE_FIXED, EXPOSURE_GONE = 'open', 'reappeared', 'fixed', 'not_exposed'
 EXPOSURE_ACTIVE = (EXPOSURE_OPEN, EXPOSURE_BACK)
 EXPOSURE_STATUSES = ((EXPOSURE_OPEN, 'Présente'), (EXPOSURE_BACK, 'Réapparue'), (EXPOSURE_FIXED, 'Réglée'), (EXPOSURE_GONE, 'Plus visible'))
@@ -1718,6 +1719,22 @@ class ExposureEvent(models.Model):
 		ordering = ['at', 'id']
 
 
+class DnsFact(models.Model):
+	"""Last answer of the DNS about one of our names. See reNgine/asm/names.py."""
+	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, related_name='dns_facts')
+	kind = models.CharField(max_length=20)  # email, abandoned
+	name = models.CharField(max_length=300)
+	problem = models.CharField(max_length=40, blank=True, default='')  # '' when all is well
+	facts = models.JSONField(default=dict, blank=True)
+	seen_at = models.DateTimeField()
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['domain', 'kind', 'name'], name='asm_dns_fact_once')]
+
+	def __str__(self):
+		return f'{self.kind} {self.name}'
+
+
 # === ASM fork: what the discovery found and that nobody has recognised yet ===
 
 LEAD_WAITING, LEAD_OURS, LEAD_PROVIDER, LEAD_FOREIGN = 'waiting', 'ours', 'provider', 'not_ours'
@@ -1747,6 +1764,38 @@ class Lead(models.Model):
 		return self.name
 
 
+class Lookalike(models.Model):
+	"""A registered domain that looks like one of ours. See reNgine/asm/lookalikes.py."""
+	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='lookalikes')
+	name = models.CharField(max_length=300)
+	root = models.CharField(max_length=300)  # the domain of ours it looks like
+	how = models.CharField(max_length=20)    # same, ending, word, missing, double, swap, hyphen, near
+	mail = models.BooleanField(default=False)  # it can receive e-mail
+	site = models.BooleanField(default=False)  # it leads to a server
+	first_seen = models.DateTimeField(default=timezone.now)
+	last_seen = models.DateTimeField(default=timezone.now)
+	answer = models.CharField(max_length=10, blank=True, default='')  # '', ours, bad, harmless
+	answered_by_name = models.CharField(max_length=150, blank=True, default='')
+	answered_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['project', 'name'], name='asm_lookalike_once')]
+
+	def __str__(self):
+		return self.name
+
+
+class LookalikeSearch(models.Model):
+	"""The last search of a project, always asked by a person."""
+	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='+')
+	asked_by_name = models.CharField(max_length=150, blank=True, default='')
+	asked_at = models.DateTimeField(default=timezone.now)
+	done_at = models.DateTimeField(null=True, blank=True)
+	asked = models.PositiveIntegerField(default=0)   # names asked to the DNS
+	silent = models.PositiveIntegerField(default=0)  # the ones that got no answer
+	problem = models.CharField(max_length=10, blank=True, default='')  # liar, silent
+
+
 # === ASM fork: what the AI wrote, asked by a person ===
 
 AI_WAITING, AI_DONE, AI_FAILED = 'waiting', 'done', 'failed'
@@ -1754,10 +1803,12 @@ AI_WAITING, AI_DONE, AI_FAILED = 'waiting', 'done', 'failed'
 
 class AIText(models.Model):
 	"""One text written by the chosen model: explanation of a finding, advice for an
-	address, summary of the report, or a try of the model. See reNgine/asm/ai/writing.py."""
+	address, summary of a scan, report on the project, or a try of the model. See
+	reNgine/asm/ai/writing.py."""
 	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='ai_texts')
 	domain = models.ForeignKey(Domain, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
-	kind = models.CharField(max_length=20)  # finding, address, report, try
+	scan = models.ForeignKey(ScanHistory, on_delete=models.CASCADE, null=True, blank=True, related_name='+')  # goes away with it
+	kind = models.CharField(max_length=20)  # finding, address, scan, report, try
 	about = models.CharField(max_length=400)  # id of the finding, name of the address...
 	language = models.CharField(max_length=5, default='fr')
 	status = models.CharField(max_length=10, default=AI_WAITING)

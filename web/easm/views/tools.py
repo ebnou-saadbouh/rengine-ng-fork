@@ -5,11 +5,13 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
 
-from easm import data
-from easm.base import LOOKUP, REPORT, SCAN, as_json, go, may, number, screen, show
+from easm import ai, data, expositions
+from easm.base import LOOKUP, REPORT, SCAN, as_json, go, language, may, number, screen, show
 from easm.i18n import _
 
 CVE = re.compile(r'^CVE-\d{4}-\d{4,7}$', re.I)
@@ -229,7 +231,29 @@ def summary(request, project):
         'weeks': data.weekly(project), 'days': days, 'fixed': fixed, 'known': hosts.count(), 'up': hosts.filter(data.UP).count(),
         'last': data.scans(project).filter(scan_status=2).first(),
         'recent_fixed': data.findings(project).filter(status='fixed').order_by('-updated_at')[:15],
+        'exposed': expositions.dress(sorted(data.exposures_todo(project), key=expositions.weight)[:100]), 'ai': ai.text_about(project, 'report', ''),
     }, 'reports')
+
+
+@screen()
+def data_file(request, project):
+    """The whole register as JSON, for another tool (see easm/export.py)."""
+    import json
+    from easm import export
+    content = json.dumps(export.build(project, f'{request.scheme}://{request.get_host()}'), ensure_ascii=False, indent=1)
+    response = HttpResponse(content, content_type='application/json; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="easm-{project.slug}-{timezone.localdate():%Y-%m-%d}.json"'
+    return response
+
+
+@screen(act=REPORT)
+def write_summary(request, project):
+    """Ask the chosen AI model to put the figures of this page into words."""
+    from reNgine.asm.ai import writing
+    if request.method == 'POST':
+        writing.ask(project, 'report', '', request.user, language(request))
+        messages.success(request, _('Demande envoyée à l’IA.'))
+    return go(project, 'summary', query='#ia')
 
 
 # ---------------------------------------------------------------------- account

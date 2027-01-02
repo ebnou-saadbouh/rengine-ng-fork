@@ -159,6 +159,7 @@ _PAGE_OBJECTS = {
     **{f'easm_{name}': ('exposure_id', 'startScan.Exposure') for name in (
         'exposition', 'exposition_recheck', 'exposition_state', 'exposition_confirm')},
     'easm_ai_state': ('text_id', 'startScan.AIText'),
+    'easm_scan_summary': ('scan_id', 'startScan.ScanHistory'),
     'easm_single': ('single_id', 'startScan.SubScan'),
     'easm_domain': ('domain_id', 'targetApp.Domain'),
     'easm_engine': ('engine_id', 'scanEngine.EngineType'),

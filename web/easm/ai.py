@@ -6,7 +6,8 @@ from easm.i18n import _
 TITLES = {
     'meaning': 'En clair', 'risk': 'Ce que cela risque', 'fix': 'Comment corriger', 'check': 'Comment vérifier après',
     'close': 'À fermer ou limiter d’abord', 'update': 'À mettre à jour ou vérifier', 'question': 'À demander à l’équipe qui s’en occupe',
-    'answer': 'Réponse',
+    'changed': 'Ce qui a changé', 'first': 'À traiter en premier', 'limits': 'Ce que cela ne dit pas',
+    'state': 'Où nous en sommes', 'progress': 'Depuis 30 jours', 'answer': 'Réponse',
 }
 # Proposed on the page: (name for Ollama, title, what to know, oldest version of Ollama that runs it)
 OFFER = (

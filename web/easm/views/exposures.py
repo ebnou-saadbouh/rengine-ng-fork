@@ -52,7 +52,7 @@ def register(request, project):
         return _decide(request, project, rows, back)
     refresh(project)
     kind, everything, rows = _listed(request, project)
-    names = {'service': 'Services sensibles', 'certificate': 'Certificats', 'domain': 'Noms de domaine'}
+    names = {'service': 'Services sensibles', 'certificate': 'Certificats', 'domain': 'Noms de domaine', 'email': 'Protection e-mail', 'abandoned': 'Noms abandonnés'}
     return show(request, 'expositions.html', {
         'kind': kind, 'page': paginate(request, rows), 'total': len(rows), 'everything': len(everything),
         'kinds': [('', 'Toutes', len(everything))] + [(k, names[k], sum(x.kind == k for x in everything)) for k in names],
@@ -104,7 +104,7 @@ def record(request, project, exposure_id):
     known = dict(Subdomain.objects.filter(target_domain=row.domain, name__in=row.hosts).order_by('id').values_list('name', 'id'))
     can_expire = row.problem in ('expired', 'expiring') and row.kind in expositions.ACCEPT
     return show(request, 'exposition.html', {
-        'x': row, 'why': expositions.why(row), 'fix': expositions.fix(row), 'sentence': expositions.sentence(row), 'kind': expositions.KINDS.get(row.kind, ''),
+        'x': row, 'why': expositions.why(row), 'fix': expositions.fix(row), 'also': expositions.also(row), 'sentence': expositions.sentence(row), 'kind': expositions.KINDS.get(row.kind, ''),
         'places': [(h, known.get(h)) for h in row.hosts], 'history': expositions.history(row), 'default_end': _end(), 'can_expire': can_expire,
         'checking': _checking(row), 'check': expositions.CHECK.get(row.check_result), 'left_text': expositions.left_text(row) if row.active else '',
         # The tool could not tell: a person may say what they saw on the server.

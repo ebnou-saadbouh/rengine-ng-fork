@@ -8,7 +8,7 @@ from easm.i18n import _, counted
 from easm.templatetags.easm import day
 from reNgine.asm.exposures import DATABASE, FILES, INSIDE, REMOTE, SENSITIVE
 
-KINDS = {'service': 'Service sensible', 'certificate': 'Certificat', 'domain': 'Nom de domaine'}
+KINDS = {'service': 'Service sensible', 'certificate': 'Certificat', 'domain': 'Nom de domaine', 'email': 'Protection e-mail', 'abandoned': 'Nom abandonné'}
 STATUS = {'open': ('Présente', ''), 'reappeared': ('Réapparue', 'warn'), 'fixed': ('Réglée', 'ok'), 'not_exposed': ('Plus visible', 'off')}
 CHECK = {'present': ('Toujours là', 'bad'), 'absent': ('Plus là', 'ok'), 'silent': ('Pas de réponse', 'warn'),
          'offline': ('Notre propre connexion est coupée', 'off'), 'refused': ('Hors du périmètre autorisé', 'off')}
@@ -19,7 +19,11 @@ ANSWER = {'remediate': 'À traiter', 'intended': 'C’est voulu', 'let_expire': 
 NAME = {
     ('certificate', 'expired'): 'Certificat expiré', ('certificate', 'expiring'): 'Certificat à renouveler',
     ('certificate', 'self_signed'): 'Certificat signé par lui-même', ('certificate', 'mismatched'): 'Certificat fait pour un autre nom',
-    ('domain', 'expired'): 'Nom de domaine expiré', ('domain', 'expiring'): 'Nom de domaine à renouveler'}
+    ('domain', 'expired'): 'Nom de domaine expiré', ('domain', 'expiring'): 'Nom de domaine à renouveler',
+    ('email', 'spf_open'): 'SPF ouvert à tout le monde', ('email', 'no_dmarc'): 'Aucune règle DMARC', ('email', 'no_spf'): 'Aucune règle SPF',
+    ('email', 'spf_many'): 'Plusieurs règles SPF', ('email', 'spf_weak'): 'SPF sans règle de refus', ('email', 'dmarc_none'): 'DMARC sans effet',
+    ('abandoned', 'claimable'): 'Nom que quelqu’un peut reprendre', ('abandoned', 'unregistered'): 'Nom qui mène à un domaine libre',
+    ('abandoned', 'dead_end'): 'Nom qui ne mène plus à rien'}
 WHY = {
     REMOTE: 'Ce service permet de prendre la main sur un serveur. Ouvert à tout Internet, n’importe qui peut y essayer des mots de passe.',
     DATABASE: 'Une base de données ne devrait répondre qu’aux serveurs qui l’utilisent. Ouverte à tout Internet, une erreur de réglage suffit pour que ses données soient lues.',
@@ -30,7 +34,16 @@ WHY = {
     ('certificate', 'self_signed'): 'Aucune autorité ne garantit que ce site est bien le vôtre. Les navigateurs affichent une alerte, et vos visiteurs s’habituent à l’ignorer.',
     ('certificate', 'mismatched'): 'Le certificat est fait pour un autre nom que cette adresse. Les navigateurs affichent une alerte.',
     ('domain', 'expired'): 'Une autre personne peut acheter ce nom, puis recevoir vos e-mails et imiter votre site.',
-    ('domain', 'expiring'): 'Si ce nom n’est pas renouvelé, une autre personne peut l’acheter, recevoir vos e-mails et imiter votre site.'}
+    ('domain', 'expiring'): 'Si ce nom n’est pas renouvelé, une autre personne peut l’acheter, recevoir vos e-mails et imiter votre site.',
+    ('email', 'spf_open'): 'La règle SPF de ce domaine autorise tous les serveurs du monde à envoyer des e-mails en votre nom.',
+    ('email', 'no_dmarc'): 'Rien ne dit aux messageries quoi faire d’un faux e-mail envoyé avec ce domaine. Un faux message peut arriver chez vos clients avec votre nom.',
+    ('email', 'no_spf'): 'Aucune liste ne dit quels serveurs ont le droit d’envoyer des e-mails pour ce domaine.',
+    ('email', 'spf_many'): 'Ce domaine publie plusieurs règles SPF. Les messageries n’en acceptent qu’une : elles les ignorent toutes.',
+    ('email', 'spf_weak'): 'La règle SPF ne dit pas quoi faire des serveurs qui ne sont pas dans la liste. Elle n’arrête donc rien.',
+    ('email', 'dmarc_none'): 'La règle DMARC observe seulement (p=none). Un faux e-mail envoyé avec ce domaine n’est pas bloqué.',
+    ('abandoned', 'claimable'): 'Ce nom vous appartient, mais il mène à un service en ligne supprimé. Un inconnu peut recréer ce service : il déciderait alors de ce que votre nom affiche.',
+    ('abandoned', 'unregistered'): 'Ce nom vous appartient, mais il mène à un domaine que personne ne possède. Celui qui l’achète décide de ce que votre nom affiche.',
+    ('abandoned', 'dead_end'): 'Ce nom vous appartient, mais il mène à une adresse qui n’existe plus. C’est souvent un oubli après la fin d’un service.'}
 FIX = {
     REMOTE: 'Fermer ce port sur Internet et passer par un VPN. Si ce n’est pas possible, le limiter à quelques adresses IP connues.',
     DATABASE: 'Fermer ce port sur Internet et n’autoriser que les serveurs qui en ont besoin.',
@@ -41,7 +54,17 @@ FIX = {
     ('certificate', 'self_signed'): 'Installer un certificat signé par une autorité reconnue, ou retirer ce site d’Internet.',
     ('certificate', 'mismatched'): 'Demander un certificat qui contient ce nom, ou retirer cette adresse.',
     ('domain', 'expired'): 'Le renouveler tout de suite chez votre bureau d’enregistrement.',
-    ('domain', 'expiring'): 'Le renouveler chez votre bureau d’enregistrement, et activer le renouvellement automatique.'}
+    ('domain', 'expiring'): 'Le renouveler chez votre bureau d’enregistrement, et activer le renouvellement automatique.',
+    ('email', 'spf_open'): 'Remplacer « +all » par « -all » dans la règle SPF, après avoir listé vos vrais serveurs d’envoi.',
+    ('email', 'no_dmarc'): 'Publier une règle DMARC. Commencer par « p=none » avec une adresse de rapport, puis passer à « p=quarantine » et « p=reject » quand vos vrais envois sont reconnus.',
+    ('email', 'no_spf'): 'Publier une règle SPF qui liste vos serveurs d’envoi et finit par « -all ».',
+    ('email', 'spf_many'): 'Réunir toutes les règles SPF en une seule.',
+    ('email', 'spf_weak'): 'Finir la règle SPF par « -all ».',
+    ('email', 'dmarc_none'): 'Lire les rapports DMARC, corriger les envois légitimes qui échouent, puis passer à « p=quarantine » et « p=reject ».',
+    ('abandoned', 'claimable'): 'Supprimer ce nom de votre DNS, ou recréer vous-même le service.',
+    ('abandoned', 'unregistered'): 'Supprimer ce nom de votre DNS, ou acheter ce domaine si vous en avez besoin.',
+    ('abandoned', 'dead_end'): 'Supprimer ce nom de votre DNS s’il ne sert plus.'}
+PARKED = ('Ce domaine ne reçoit aucun e-mail. S’il n’en envoie pas non plus, deux règles suffisent : SPF « v=spf1 -all » et DMARC « v=DMARC1; p=reject ».')
 
 
 def _key(row):
@@ -65,6 +88,8 @@ def weight(row):
         return 0, left
     if row.kind == 'service':
         return {REMOTE: 1, DATABASE: 1}.get(_key(row), 3), row.first_seen.timestamp()
+    if row.kind in ('email', 'abandoned'):
+        return {'claimable': 0, 'unregistered': 0, 'spf_open': 1, 'dmarc_none': 5, 'dead_end': 5}.get(row.problem, 3), row.first_seen.timestamp()
     return 2 if left is not None and left < 15 else 4, left if left is not None else 9999
 
 
@@ -82,7 +107,14 @@ def why(row):
 
 
 def fix(row):
+    if row.kind == 'email' and not row.facts.get('mx') and not row.facts.get('spf'):
+        return _(PARKED)
     return _(FIX.get(_key(row), ''))
+
+
+def also(row):
+    """The other problems of the same domain: one exposure, several things to fix."""
+    return [{'name': name(row, p), 'fix': _(FIX.get((row.kind, p), ''))} for p in row.facts.get('problems') or [] if p != row.problem]
 
 
 def sentence(row):
@@ -93,6 +125,8 @@ def sentence(row):
             return _('Réglée, d’après {name}, le {day}.', name=by.author_name, day=day(row.closed_at))
         return {'service': _('Le port a été regardé de nouveau le {day} : il est fermé.', day=day(row.closed_at)),
                 'certificate': _('Un autre certificat est en place depuis le {day}.', day=day(row.closed_at)),
+                'email': _('Les règles du domaine ont été relues le {day} : elles sont bonnes.', day=day(row.closed_at)),
+                'abandoned': _('Revérifié le {day} : ce nom mène quelque part, ou il n’est plus dans le DNS.', day=day(row.closed_at)),
                 'domain': _('Le nom est renouvelé, constaté le {day}.', day=day(row.closed_at))}.get(row.kind, _('Réglée le {day}.', day=day(row.closed_at)))
     if row.status == 'not_exposed':
         return _('Le site ne montre plus ce certificat depuis le {day}. Personne n’a vu de certificat de remplacement.', day=day(row.closed_at))

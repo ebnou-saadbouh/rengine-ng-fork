@@ -52,7 +52,7 @@ def collect():
     """{text: file where it is written}"""
     out = {}
     for path in sorted(HERE.rglob('*.py')):
-        if not {'tests', 'migrations'} & set(path.parts) and path.name != 'texts.py':
+        if not {'tests', 'migrations', 'management'} & set(path.parts) and path.name != 'texts.py':
             for text in _python(path):
                 out.setdefault(text, path.name)
     for path in sorted(HERE.rglob('*.html')):

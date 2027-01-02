@@ -385,7 +385,6 @@ Adresses apparues ou disparues|Addresses that appeared or disappeared
 Noms sensibles|Sensitive names
 Joindre les fichiers de résultats|Attach the result files
 Joindre les erreurs techniques|Attach technical errors
-Essai : l’interface EASM peut envoyer des messages ici.|Test: the EASM interface can send messages here.
 Seul le super-administrateur peut changer un super-administrateur.|Only the super administrator can change a super administrator.
 Le nom est obligatoire.|The name is required.
 Ce fichier dépasse 50 Mo.|This file is larger than 50 MB.
@@ -450,8 +449,6 @@ Modèle supprimé.|Model deleted.
 Le modèle n’a pas pu être supprimé.|The model could not be deleted.
 Notifications enregistrées.|Notifications saved.
 Adresse GitHub non reconnue.|GitHub address not recognised.
-Message d’essai envoyé aux canaux allumés.|Test message sent to the channels that are on.
-Aucun message n’est parti. Vérifiez les adresses et la connexion.|No message was sent. Check the addresses and the connection.
 Proxy enregistré.|Proxy saved.
 {name} reste éteint : il manque une information.|{name} stays off: some information is missing.
 Qui possède ce domaine ou cette IP ?|Who owns this domain or IP?
@@ -1628,3 +1625,100 @@ Modèles installés|Installed models
 Modèles à télécharger|Models to download
 Votre version d’Ollama ({n}) est trop ancienne pour ce modèle. Mettez à jour l’image Ollama du serveur.|Your version of Ollama ({n}) is too old for this model. Update the Ollama image of the server.
 Télécharger {name} sur le serveur ?|Download {name} on the server?
+Ce que cela ne dit pas|What this does not say
+Où nous en sommes|Where we stand
+Depuis 30 jours|Over the last 30 days
+EASM : essai|EASM: test
+L’interface EASM peut envoyer des messages ici.|The EASM interface can send messages here.
+Message d’essai reçu par : {list}.|Test message received by: {list}.
+{name} n’a pas accepté le message ({reason}). Vérifiez son adresse et la connexion du serveur.|{name} did not accept the message ({reason}). Check its address and the connection of the server.
+Aucun canal n’est allumé : enregistrez d’abord une adresse.|No channel is on: save an address first.
+Écrit par {model} le {day}.|Written by {model} on {day}.
+Résumé écrit par l’IA|Summary written by the AI
+L’IA écrit ce résumé toute seule quand un scan apporte du nouveau. Vous pouvez aussi le demander.|The AI writes this summary by itself when a scan brings something new. You can also ask for it.
+Demander un résumé|Ask for a summary
+Message à l’équipe|Message to the team
+Envoyé : {list}|Sent: {list}
+Pas arrivé : {list}|Not delivered: {list}
+Vérifier le canal|Check the channel
+La situation en mots, écrite par l’IA|The situation in words, written by the AI
+L’IA met en phrases les chiffres de cette page, pour une personne qui ne connaît pas la technique. Les chiffres et les tableaux, eux, viennent toujours de l’outil.|The AI puts the figures of this page into sentences, for someone who is not technical. The figures and the tables always come from the tool.
+Demander le texte|Ask for the text
+Expositions à traiter|Exposures to handle
+# Names and e-mail
+Ce domaine ne reçoit aucun e-mail. S’il n’en envoie pas non plus, deux règles suffisent : SPF « v=spf1 -all » et DMARC « v=DMARC1; p=reject ».|This domain receives no e-mail. If it sends none either, two rules are enough: SPF "v=spf1 -all" and DMARC "v=DMARC1; p=reject".
+Protection e-mail|E-mail protection
+Nom abandonné|Abandoned name
+SPF ouvert à tout le monde|SPF open to everyone
+Aucune règle DMARC|No DMARC rule
+Aucune règle SPF|No SPF rule
+Plusieurs règles SPF|Several SPF rules
+SPF sans règle de refus|SPF that refuses nothing
+DMARC sans effet|DMARC without effect
+Nom que quelqu’un peut reprendre|Name that someone can take over
+Nom qui mène à un domaine libre|Name that leads to a free domain
+Nom qui ne mène plus à rien|Name that leads nowhere
+La règle SPF de ce domaine autorise tous les serveurs du monde à envoyer des e-mails en votre nom.|The SPF rule of this domain allows every server in the world to send e-mail in your name.
+Rien ne dit aux messageries quoi faire d’un faux e-mail envoyé avec ce domaine. Un faux message peut arriver chez vos clients avec votre nom.|Nothing tells mail services what to do with a fake e-mail sent with this domain. A fake message can reach your customers under your name.
+Aucune liste ne dit quels serveurs ont le droit d’envoyer des e-mails pour ce domaine.|No list says which servers may send e-mail for this domain.
+Ce domaine publie plusieurs règles SPF. Les messageries n’en acceptent qu’une : elles les ignorent toutes.|This domain publishes several SPF rules. Mail services accept only one: they ignore them all.
+La règle SPF ne dit pas quoi faire des serveurs qui ne sont pas dans la liste. Elle n’arrête donc rien.|The SPF rule does not say what to do with servers that are not in the list. So it stops nothing.
+La règle DMARC observe seulement (p=none). Un faux e-mail envoyé avec ce domaine n’est pas bloqué.|The DMARC rule only watches (p=none). A fake e-mail sent with this domain is not blocked.
+Ce nom vous appartient, mais il mène à un service en ligne supprimé. Un inconnu peut recréer ce service : il déciderait alors de ce que votre nom affiche.|This name is yours, but it leads to an online service that was deleted. A stranger can create that service again, and would then decide what your name shows.
+Ce nom vous appartient, mais il mène à un domaine que personne ne possède. Celui qui l’achète décide de ce que votre nom affiche.|This name is yours, but it leads to a domain that nobody owns. Whoever buys it decides what your name shows.
+Ce nom vous appartient, mais il mène à une adresse qui n’existe plus. C’est souvent un oubli après la fin d’un service.|This name is yours, but it leads to an address that no longer exists. It is often forgotten after a service ends.
+Remplacer « +all » par « -all » dans la règle SPF, après avoir listé vos vrais serveurs d’envoi.|Replace "+all" with "-all" in the SPF rule, after listing your real sending servers.
+Publier une règle DMARC. Commencer par « p=none » avec une adresse de rapport, puis passer à « p=quarantine » et « p=reject » quand vos vrais envois sont reconnus.|Publish a DMARC rule. Start with "p=none" and a report address, then move to "p=quarantine" and "p=reject" once your real messages are recognised.
+Publier une règle SPF qui liste vos serveurs d’envoi et finit par « -all ».|Publish an SPF rule that lists your sending servers and ends with "-all".
+Réunir toutes les règles SPF en une seule.|Merge all the SPF rules into one.
+Finir la règle SPF par « -all ».|End the SPF rule with "-all".
+Lire les rapports DMARC, corriger les envois légitimes qui échouent, puis passer à « p=quarantine » et « p=reject ».|Read the DMARC reports, fix the legitimate messages that fail, then move to "p=quarantine" and "p=reject".
+Supprimer ce nom de votre DNS, ou recréer vous-même le service.|Remove this name from your DNS, or create the service again yourself.
+Supprimer ce nom de votre DNS, ou acheter ce domaine si vous en avez besoin.|Remove this name from your DNS, or buy that domain if you need it.
+Supprimer ce nom de votre DNS s’il ne sert plus.|Remove this name from your DNS if it is no longer used.
+Les règles du domaine ont été relues le {day} : elles sont bonnes.|The rules of the domain were read again on {day}: they are good.
+Revérifié le {day} : ce nom mène quelque part, ou il n’est plus dans le DNS.|Checked again on {day}: this name leads somewhere, or it is no longer in the DNS.
+Noms abandonnés|Abandoned names
+Serveurs qui reçoivent (MX)|Receiving servers (MX)
+Mène à|Leads to
+Pour un autre outil de l’entreprise :|For another tool of the company:
+tout le registre (JSON)|the whole register (JSON)
+Chaque ligne garde le même identifiant et donne son état : l’autre outil peut ouvrir un ticket, puis le fermer.|Each line keeps the same identifier and gives its state: the other tool can open a ticket, then close it.
+# Look-alike names
+Noms ressemblants|Look-alike names
+Une lettre qui se ressemble|A letter that looks the same
+Une autre extension|Another extension
+Un mot ajouté|An added word
+Une lettre oubliée|A missing letter
+Une lettre en double|A doubled letter
+Deux lettres inversées|Two letters swapped
+Un tiret ajouté|An added hyphen
+Une touche voisine du clavier|A neighbouring key
+Le réseau de ce serveur donne une réponse pour tous les noms, même inventés. Rien ne peut être conclu d’ici.|The network of this server answers for every name, even invented ones. Nothing can be concluded from here.
+La plupart des questions sont restées sans réponse. Vérifiez la connexion du serveur, puis cherchez de nouveau.|Most questions got no answer. Check the connection of the server, then search again.
+Suspect|Suspicious
+Sans danger|Harmless
+{n} nom classé.|{n} name sorted.
+{n} noms classés.|{n} names sorted.
+À classer|To sort
+Des domaines que quelqu’un a enregistrés et que l’on peut confondre avec les vôtres. Ils servent parfois à imiter un site ou à envoyer de faux e-mails.|Domains that someone registered and that can be confused with yours. They are sometimes used to imitate a site or to send fake e-mail.
+Chercher de nouveau|Search again
+Chercher maintenant|Search now
+Recherche en cours : l’outil demande au DNS si ces noms existent. Rien n’est envoyé à ces domaines.|Search in progress: the tool asks the DNS whether these names exist. Nothing is sent to these domains.
+Aucune recherche pour le moment|No search yet
+Aucun nom ici|No name here
+Recherche en cours|Search in progress
+Rien à classer|Nothing to sort
+L’outil écrit les noms proches des vôtres (une lettre en moins, une autre extension, un mot ajouté) et demande au DNS lesquels existent. Vous décidez ensuite.|The tool writes the names close to yours (a missing letter, another extension, an added word) and asks the DNS which ones exist. Then you decide.
+Dernière recherche {when} : {n} noms demandés.|Last search {when}: {n} names asked.
+proche de {name}|close to {name}
+Vu depuis le {day}|Seen since {day}
+classé par {name}|sorted by {name}
+Peut recevoir des e-mails|Can receive e-mail
+Mène à un serveur|Leads to a server
+Enregistré seulement|Registered only
+{n} nom|{n} name
+{n} noms|{n} names
+Que faire des noms suspects ?|What to do with suspicious names?
+Donnez cette liste à l’équipe qui gère la messagerie, pour refuser les e-mails venant de ces noms. Si un site vous imite, signalez-le à son hébergeur et au bureau d’enregistrement du nom.|Give this list to the team in charge of e-mail, to refuse messages from these names. If a site imitates you, report it to its host and to the registrar of the name.
+Copier la liste|Copy the list

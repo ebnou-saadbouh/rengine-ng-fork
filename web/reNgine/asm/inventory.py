@@ -79,8 +79,9 @@ def remember(scan_id):
 
 def forget(domain_id, name):
     """A person removes an address: nothing of it is kept."""
-    from startScan.models import Asset, Exposure, Subdomain
+    from startScan.models import Asset, DnsFact, Exposure, Subdomain
     Subdomain.objects.filter(target_domain_id=domain_id, name=name).delete()
+    DnsFact.objects.filter(domain_id=domain_id, name=name, kind='abandoned').delete()
     Asset.objects.filter(domain_id=domain_id, name=name).delete()
     Exposure.objects.filter(domain_id=domain_id, host=name, kind__in=('service', 'abandoned')).delete()
 

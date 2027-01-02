@@ -99,8 +99,9 @@ def report(ctx=None, description=None):
             logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
         try:
             # Inventory that outlives the scans, then what is exposed or about to expire.
-            from reNgine.asm import exposures, inventory, leads
+            from reNgine.asm import exposures, inventory, leads, names
             inventory.remember(scan_id)
+            names.look(scan.domain)
             exposures.after_scan(scan_id)
             leads.sync(scan.domain.project)
         except Exception as e:
@@ -121,17 +122,13 @@ def report(ctx=None, description=None):
             diff = None
             logger.error(f'ASM scan diff failed for scan {scan_id}: {e}')
         try:
-            from reNgine.asm.ai.digest import generate_and_store_digest
+            # Summary by the AI, then the message to the team: in another queue, because a
+            # local model may need minutes and a channel may not answer.
+            from reNgine.tasks.asm_enrichment import tell_about_scan
             if diff is not None:
-                generate_and_store_digest(diff.id)
+                tell_about_scan.delay(diff.id)
         except Exception as e:
-            logger.error(f'ASM digest failed for scan {scan_id}: {e}')
-        try:
-            from reNgine.asm.alerting import send_alert_for_diff
-            if diff is not None:
-                send_alert_for_diff(diff.id)
-        except Exception as e:
-            logger.error(f'ASM alert failed for scan {scan_id}: {e}')
+            logger.error(f'ASM message failed for scan {scan_id}: {e}')
     # === end ASM fork ===
 
     # Send scan status notif

@@ -11,7 +11,7 @@ GROUPS = (
     ('inventory', 'Inventaire', 'assets', (
         ('assets', 'Adresses', ''), ('domains', 'Domaines', ''), ('certificates', 'Certificats', ''), ('ports', 'Ports et services', ''),
         ('pages', 'Pages', ''), ('shots', 'Captures', ''), ('map', 'Carte', ''), ('traces', 'Traces publiques', ''))),
-    ('discovery', 'Découverte', 'scans', (('leads', 'À examiner', ''), ('scans', 'Lancer un scan', ''), ('rhythm', 'Rythme', ''), ('history', 'Historique', ''))),
+    ('discovery', 'Découverte', 'scans', (('leads', 'À examiner', ''), ('lookalikes', 'Noms ressemblants', ''), ('scans', 'Lancer un scan', ''), ('rhythm', 'Rythme', ''), ('history', 'Historique', ''))),
     ('stats', 'Statistiques', 'stats', (('charts', 'Correction', ''), ('exposure', 'Exposition', ''), ('watch', 'Surveillance', ''))),
     ('reports', 'Rapports', 'reports', None),
     ('settings', 'Réglages', 'settings', (

@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from easm import actions, data
-from easm.base import CONFIG, SCAN, TARGETS, done, go, may, number, paginate, screen, show
+from easm.base import CONFIG, SCAN, TARGETS, as_json, done, go, may, number, paginate, screen, show
 from easm.i18n import _, counted
 from easm.models import APPROVED, CANDIDATE, DEPENDENCY, AssetNote
 from easm.views.exposures import refresh
@@ -90,6 +90,57 @@ def _follow(request, project, rows, allow=False):
         messages.warning(request, _('À nous, mais hors du périmètre autorisé : {names}. Retrouvez-les dans « Déjà répondues » pour les ajouter.', names=', '.join(outside)))
     if refused:
         messages.warning(request, _('Non ajouté : {names}.', names=' ; '.join(f'{n} ({_(why)})' for n, why in refused[:20])))
+
+
+# ------------------------------------------------------------------ look-alikes
+
+HOW = {'same': 'Une lettre qui se ressemble', 'ending': 'Une autre extension', 'word': 'Un mot ajouté', 'missing': 'Une lettre oubliée', 'double': 'Une lettre en double',
+       'swap': 'Deux lettres inversées', 'hyphen': 'Un tiret ajouté', 'near': 'Une touche voisine du clavier'}
+VERDICTS = (('bad', 'Suspect'), ('ours', 'À nous'), ('harmless', 'Sans danger'))
+PROBLEMS = {'liar': 'Le réseau de ce serveur donne une réponse pour tous les noms, même inventés. Rien ne peut être conclu d’ici.',
+            'silent': 'La plupart des questions sont restées sans réponse. Vérifiez la connexion du serveur, puis cherchez de nouveau.'}
+
+
+@screen(act=TARGETS)
+def lookalikes(request, project):
+    """Registered domains that look like ours. The DNS is asked, never the domains."""
+    from reNgine.asm import lookalikes as finder
+    from startScan.models import Lookalike, LookalikeSearch
+    from targetApp.models import Domain
+    mine = Lookalike.objects.filter(project=project)
+    if request.method == 'POST':
+        back = go(project, 'lookalikes', query=f'?{request.GET.urlencode()}' if request.GET else '')
+        if request.POST.get('do') == 'search':
+            finder.ask(project, request.user)
+            return back
+        ids, answer = request.POST.getlist('id'), request.POST.get('answer')
+        if ':' in request.POST.get('one', ''):  # the buttons of one line
+            one, answer = request.POST['one'].split(':', 1)
+            ids = [one]
+        rows = mine.filter(pk__in=[i for i in map(number, ids) if i])
+        if answer != '' and answer not in dict(VERDICTS):
+            messages.error(request, _('Choix invalide.'))
+        elif n := rows.update(answer=answer, answered_by_name=request.user.username, answered_at=timezone.now()):
+            messages.success(request, counted(n, '{n} nom classé.', '{n} noms classés.'))
+        else:
+            messages.error(request, _('Aucune ligne sélectionnée.'))
+        return back
+    view = request.GET.get('view') if request.GET.get('view') in dict(VERDICTS) else ''
+    page = paginate(request, mine.filter(answer=view).order_by('-mail', '-site', 'root', 'name'))
+    for row in page.object_list:
+        row.why = _(HOW.get(row.how, ''))
+    last = LookalikeSearch.objects.filter(project=project).order_by('-id').first()
+    return show(request, 'lookalikes.html', {
+        'page': page, 'total': page.paginator.count, 'view': view, 'verdicts': VERDICTS, 'last': last, 'running': finder.running(project),
+        'picks': [('', 'À classer', mine.filter(answer='').count())] + [(k, label, mine.filter(answer=k).count()) for k, label in VERDICTS],
+        'problem': PROBLEMS.get(last.problem, '') if last else '', 'block': '\n'.join(mine.filter(answer='bad').order_by('name').values_list('name', flat=True)),
+        'has_domains': Domain.objects.filter(project=project).exists()}, 'scans')
+
+
+@screen()
+def lookalikes_state(request, project):
+    from reNgine.asm import lookalikes as finder
+    return as_json({'state': 'busy' if finder.running(project) else 'idle'})
 
 
 # ---------------------------------------------------------------------- rhythm
