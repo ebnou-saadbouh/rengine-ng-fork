@@ -25,7 +25,7 @@ from reNgine.asm import scope
 from reNgine.definitions import FAILED_TASK, RUNNING_TASK, SUCCESS_TASK
 from scanEngine.models import EngineType, InterestingLookupModel
 from startScan.models import (AIText, 
-    Command, DirectoryFile, DirectoryScan, Dork, Email, Employee, EndPoint, Exposure, IpAddress,
+    Command, DirectoryFile, DirectoryScan, Dork, Email, Employee, EndPoint, Exposure, IpAddress, Lead,
     MetaFinderDocument, Port, ScanActivity, ScanHistory, ScopePolicy, ScopeRule, Subdomain,
     SubScan, Technology, Vulnerability, VulnerabilityLifecycle,
 )
@@ -297,7 +297,7 @@ class PageTests(TwoProjects):
         'startScan.ScanHistory': 'scan', 'startScan.Vulnerability': 'vuln', 'targetApp.Domain': 'domain',
         'targetApp.Organization': 'org', 'django_celery_beat.PeriodicTask': 'task',
         'startScan.VulnerabilityLifecycle': 'lifecycle', 'startScan.Subdomain': 'sub', 'startScan.SubScan': 'subscan',
-        'startScan.Exposure': 'exposure', 'startScan.AIText': 'aitext',
+        'startScan.Exposure': 'exposure', 'startScan.AIText': 'aitext', 'startScan.Lead': 'lead',
     }
 
     def test_every_page_with_an_id_is_declared(self):
@@ -315,6 +315,7 @@ class PageTests(TwoProjects):
         self.b['exposure'] = Exposure.objects.create(domain=self.b['domain'], kind='service', key='x', host='b.example', port=22,
                                                      problem='22', first_seen=now, last_seen=now)
         self.b['aitext'] = AIText.objects.create(project=self.b['project'], kind='try')
+        self.b['lead'] = Lead.objects.create(project=self.b['project'], name='203.0.113.0/24', kind='range', first_seen=timezone.now(), last_seen=timezone.now())
         client = self.login(self.pentester)
         with mock.patch('startScan.views.run_command') as run, mock.patch('targetApp.views.run_command') as run2:
             for name, (argument, label) in access._PAGE_OBJECTS.items():

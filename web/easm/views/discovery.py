@@ -6,23 +6,39 @@ from django.utils import timezone
 from easm import actions, data
 from easm.base import CONFIG, SCAN, TARGETS, as_json, done, go, may, number, paginate, screen, show
 from easm.i18n import _, counted
-from easm.models import APPROVED, CANDIDATE, DEPENDENCY, AssetNote
+from easm.models import APPROVED, CANDIDATE, DEPENDENCY
 from easm.views.exposures import refresh
+from easm.views.networks import add_typed, after_answer, mark
 
 WHY = {'certificate': 'Nommé dans le même certificat que {via}.', 'shared_certificate': 'Nommé dans un certificat partagé avec beaucoup d’autres domaines, dont {via}.',
        'extension': 'Même nom que {via}, avec une autre extension.', 'whois': 'Enregistré par le même titulaire que {via}, d’après le registre des domaines.',
-       'address': 'Le serveur de {via} répond à cette adresse.'}
+       'address': 'Le serveur de {via} répond à cette adresse.',
+       'range': 'Le registre des adresses IP la donne à « {via} », un nom comme le vôtre.', 'range_inside': 'Contient des adresses derrière vos noms : {via}.',
+       'range_many': 'Plusieurs de vos adresses sont dans cette petite plage, donnée à « {via} ».',
+       'range_owner': 'Donnée au même titulaire, « {via} », d’après le registre des adresses IP.',
+       'range_as': 'Annoncée sur Internet par le réseau {via}, un nom comme le vôtre.', 'typed': 'Ajoutée par {via}.'}
 LINK = {3: 'Lien fort', 2: 'Lien moyen', 1: 'Lien faible'}
 ANSWERS = (('ours', 'À nous'), ('provider', 'Prestataire'), ('not_ours', 'Pas à nous'))
 
 
+def reasons(row):
+    return [_(WHY.get(r['why'], ''), via=r.get('via') or '?') for r in row.reasons]
+
+
 @screen(act=TARGETS)
 def leads(request, project):
+    from reNgine.asm import networks
     from reNgine.asm.leads import reply
-    from startScan.models import LEAD_WAITING, Lead
+    from startScan.models import LEAD_WAITING, Lead, NetworkSearch
     from targetApp.models import Domain
     mine = Lead.objects.filter(project=project)
     if request.method == 'POST':
+        if request.POST.get('do') == 'registries':
+            networks.ask(project, request.user)
+            return go(project, 'leads')
+        if request.POST.get('do') == 'range':
+            row = add_typed(request, project, request.POST.get('range'))
+            return go(project, 'range', row.id) if row else go(project, 'leads', query='?view=ranges')
         ids, answer = request.POST.getlist('id'), request.POST.get('answer')
         if ':' in request.POST.get('one', ''):  # the buttons of one line
             one, answer = request.POST['one'].split(':', 1)
@@ -39,7 +55,9 @@ def leads(request, project):
             for row in rows:
                 reply(row, answer, request.user)
                 if row.kind == 'ip':  # the address is already in the inventory: same answer there
-                    _mark(request, project, row.name, {'ours': APPROVED, 'provider': DEPENDENCY}.get(answer, CANDIDATE))
+                    mark(request, project, row.name, {'ours': APPROVED, 'provider': DEPENDENCY}.get(answer, CANDIDATE))
+                elif row.kind == 'range':
+                    after_answer(request, project, row, answer)
             if answer == LEAD_WAITING:
                 messages.success(request, _('La question est posée de nouveau.'))
             elif answer == 'ours' and any(r.kind == 'domain' for r in rows):
@@ -47,25 +65,25 @@ def leads(request, project):
             else:
                 text = rows[0].name if len(rows) == 1 else counted(len(rows), '{n} élément', '{n} éléments')
                 done(request, f'{text} : {_(dict(ANSWERS)[answer]).lower()}.', reverse('easm_leads', args=[project.slug]), id=[r.pk for r in rows], answer=LEAD_WAITING)
+                if answer == 'ours' and len(rows) == 1 and rows[0].kind == 'range':
+                    return go(project, 'range', rows[0].pk)  # the next step is there
         return back
     refresh(project)
-    answered = request.GET.get('view') == 'answered'
-    rows = mine.exclude(answer=LEAD_WAITING).order_by('-answered_at', 'name') if answered else mine.filter(answer=LEAD_WAITING).order_by('-strength', 'kind', 'name')
+    answered, ranges = request.GET.get('view') == 'answered', request.GET.get('view') == 'ranges'
+    ours = mine.filter(kind='range', answer='ours')
+    rows = ours.order_by('name') if ranges else mine.exclude(answer=LEAD_WAITING).order_by('-answered_at', 'name') if answered else mine.filter(answer=LEAD_WAITING).order_by('-strength', 'kind', 'name')
     followed = set(Domain.objects.filter(project=project).values_list('name', flat=True))
     page = paginate(request, rows)
+    owners = networks.owners([r.name for r in page.object_list if r.kind == 'ip'])
     for row in page.object_list:
-        row.whys = [_(WHY.get(r['why'], ''), via=r.get('via') or '?') for r in row.reasons]
+        row.whys, row.net = reasons(row), owners.get(row.name)
         row.link, row.word = LINK.get(row.strength, ''), dict(ANSWERS).get(row.answer, '')
         row.missing = row.answer == 'ours' and row.kind == 'domain' and row.name not in followed
     return show(request, 'leads.html', {
-        'page': page, 'total': page.paginator.count, 'answered': answered, 'waiting': mine.filter(answer=LEAD_WAITING).count(),
+        'page': page, 'total': page.paginator.count, 'answered': answered or ranges, 'ranges': ranges, 'n_ranges': ours.count(),
+        'asking': networks.running(project), 'asked': NetworkSearch.objects.filter(project=project, lead=None).order_by('-id').first(),
+        'has_ips': bool(networks.addresses(project)), 'waiting': mine.filter(answer=LEAD_WAITING).count(),
         'n_answered': mine.exclude(answer=LEAD_WAITING).count(), 'answers': ANSWERS, 'scanned': data.scans(project).filter(scan_status=2).exists()}, 'scans')
-
-
-def _mark(request, project, name, state):
-    row, _new = AssetNote.objects.get_or_create(project=project, name=name)
-    row.state, row.updated_by, row.updated_by_name = state, request.user, request.user.username
-    row.save()
 
 
 def _follow(request, project, rows, allow=False):

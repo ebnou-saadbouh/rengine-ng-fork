@@ -38,6 +38,7 @@ Scan terminé
   → Inventaire       (toute adresse vue une fois reste connue)        reNgine/asm/inventory.py
   → DNS              (SPF, DMARC, noms abandonnés)                    reNgine/asm/names.py
   → Expositions      (ce qui est ouvert ou va expirer)                reNgine/asm/exposures.py
+  → Plages IP        (à qui sont nos adresses : registres publics)    reNgine/asm/networks.py
   → Diff             (vs scan précédent réussi du MÊME moteur)         reNgine/asm/diff.py
   → Résumé par l'IA  (si changement notable et un modèle est choisi)  reNgine/asm/ai/writing.py
   → Message          (si changement notable : canaux natifs + email)  reNgine/asm/alerting.py
@@ -64,6 +65,11 @@ un outil qui ne trouve rien. Le code de fin de chaque outil est donc lu, et l'é
 déjà trouvé est gardé. Cela vaut aussi pour les étapes internes, jamais affichées quand tout va
 bien (visite des sites, Nmap). Fins normales, non signalées : un site éteint, un port fermé, un
 nom qui n'existe plus, une gravité sans aucun test Nuclei.
+
+**Attente par port** : Naabu 2.3.5 lit un nombre sans unité comme des **secondes** (corrigé par ses
+auteurs dans la [version 2.7.0](https://github.com/projectdiscovery/naabu/releases)). reNgine écrivait
+`-timeout 5000` : chaque port silencieux attendait la limite du système. Le fork écrit `5000ms`.
+Mesuré sur un faux site derrière un pare-feu, 105 ports : 17 s, contre plus de 95 s (essai arrêté).
 
 Naabu cherche l'adresse IP des noms avec des **serveurs DNS publics**, pas ceux de la machine. S'il
 n'en trouve aucune, il ne teste aucun port. C'est signalé pour un test d'une seule adresse, ou si
@@ -140,7 +146,9 @@ découvertes, jamais une faille « corrigée ». Leurs codes restent lisibles da
   **sous-scan** (le nom du sous-domaine est contrôlé) et outils WAF/CMS.
 - **Refus par défaut** : si le périmètre ne peut pas être vérifié, la cible est
   refusée, avec la raison affichée. (Exception voulue à la règle « fail-soft ».)
-- Limite : la règle porte sur les **noms**, pas sur les IP ou hébergeurs derrière.
+- Une règle est un nom (`societe.example` et ses sous-domaines), une IP ou une plage
+  (`203.0.113.0/24`, /16 au plus).
+- Limite : une règle sur un **nom** ne contrôle pas les IP ou hébergeurs derrière.
 - Modèles `ScopePolicy` (strict on/off) + `ScopeRule` (motif + référence du
   mandat). `/admin/` → **Scope policies / Scope rules**.
 - `reNgine/asm/scope.py` ; hooks dans `initiate_scan` et
@@ -293,7 +301,39 @@ lesquels existent (`reNgine/asm/lookalikes.py`).
 - Limites : un nom acheté mais pas encore utilisé dans le DNS n'est pas vu ; un nom de moins de
   5 lettres est comparé seulement par lettres ressemblantes, extension et mot ajouté.
 
-### 3.13 Export pour un autre outil
+### 3.13 Plages IP de l'entreprise
+**Découverte → À examiner → Chercher nos plages IP**, et tout seul après chaque scan réussi
+(`reNgine/asm/networks.py`). Comme Microsoft Defender EASM, dont la
+[découverte](https://learn.microsoft.com/azure/external-attack-surface-management/what-is-discovery)
+part aussi des blocs d'adresses, des numéros AS et du titulaire WHOIS.
+
+1. Nos noms mènent à des adresses IP. L'outil demande aux **registres publics** à qui elles sont
+   (RDAP, RFC 9082/9083 ; le bon registre est donné par la liste de l'IANA, RFC 9224), et à
+   [RIPEstat](https://stat.ripe.net/docs/data_api) quel réseau (AS) les annonce.
+2. Si le titulaire porte **un nom comme le nôtre** (nos domaines, ou l'organisation du WHOIS), la
+   plage arrive dans « À examiner », avec les autres plages du même titulaire.
+3. Une personne répond : à nous, prestataire, pas à nous. **Avant, aucune machine de la plage n'est
+   cherchée.** Une plage déjà connue peut aussi être écrite à la main (« Nos plages IP »).
+4. Après « À nous », le bouton **Chercher les machines** essaie une cinquantaine de ports courants
+   sur chaque adresse (Naabu, 150 connexions à la fois, 4 096 adresses au plus). Les machines
+   inconnues sont listées avec leurs ports et leur nom DNS inversé.
+5. Une personne choisit lesquelles ajouter aux adresses à scanner.
+
+| Raison affichée | Lien |
+|---|---|
+| Contient nos adresses, et son titulaire a un nom comme le nôtre | fort |
+| Donnée au même titulaire, d'après le registre | moyen |
+| Annoncée par un réseau (AS) dont le nom est comme le nôtre | moyen |
+| Au moins 3 de nos adresses dans une plage de 32 adresses ou moins | faible |
+
+- Ce qui sort d'ici : des adresses IP, des numéros AS, des identifiants publics d'organisation.
+  Jamais un nom de domaine ni le nom du projet. Les noms de personnes ne sont pas gardés.
+- Un registre muet ne change rien. Une réponse est gardée 30 jours. 60 adresses au plus par recherche.
+- Limites : une plage plus grande que /16 (IPv4) ou /32 (IPv6) n'est pas proposée (c'est celle d'un
+  opérateur) ; une plage donnée au nom de l'opérateur, sans le nôtre, ne se devine pas : l'écrire à
+  la main ; en IPv6, les machines ne se cherchent pas (trop d'adresses).
+
+### 3.14 Export pour un autre outil
 Un fichier JSON avec toutes les failles et expositions d'un projet, pour ouvrir puis fermer des
 tickets dans un outil interne.
 - Page : **Rapports → tout le registre (JSON)**. Commande :
@@ -420,8 +460,8 @@ n'est retiré de l'ancienne, on passe de l'une à l'autre quand on veut.
   d'affichage : rien n'est effacé, et une faille P1 ou P2 reste toujours dans « À traiter ».
 - **À traiter → Expositions** : ce qui est ouvert à Internet ou va expirer, sans être une faille :
   services sensibles, certificats, noms de domaine, e-mail, noms abandonnés. Pas de P1 à P4 ici.
-- **Découverte** : « À examiner » (ce qui a été trouvé autour de nos domaines : rien n'est testé
-  avant une réponse), « Noms ressemblants », lancer un scan, rythme, historique.
+- **Découverte** : « À examiner » (ce qui a été trouvé autour de nos domaines, plages IP comprises :
+  rien n'est testé avant une réponse), « Noms ressemblants », lancer un scan, rythme, historique.
 - **Inventaire** : adresses, domaines, certificats, ports, carte, captures, pages, traces publiques. Chaque adresse
   reçoit un statut (à nous, prestataire, à surveiller, à confirmer, à vérifier), repris des
   états d'inventaire de Microsoft Defender EASM.
@@ -480,6 +520,7 @@ faille du catalogue KEV, la date fixée par la CISA.
 | `0088_alert` | résultat du message de chaque canal, résumé d'un scan par l'IA |
 | `0089_dns_facts` | `DnsFact` (ce que le DNS a répondu), deux nouvelles sortes d'expositions |
 | `0090_lookalikes` | `Lookalike` et `LookalikeSearch` (noms ressemblants) |
+| `0091_networks` | `Network` (à qui est une plage) et `NetworkSearch` (recherches) |
 | `easm/0001_initial` | `AssetNote` : statut, équipe et note d'une adresse (nouvelle interface) |
 
 Le conteneur web les applique à chaque démarrage. À la main : `… manage.py migrate`
@@ -512,18 +553,18 @@ selon quatre critères : exposition publique, présence dans KEV, exploitation a
 impact technique.
 
 **Fait depuis** : inventaire permanent, découverte avec réponse humaine, rythme au choix,
-expositions, e-mail et noms abandonnés, noms ressemblants, texte écrit par l'IA, export JSON,
+expositions, e-mail et noms abandonnés, noms ressemblants, plages IP, texte écrit par l'IA, export JSON,
 messages avec réponse de chaque canal, sauvegarde et restauration.
 
 **Reste à faire** :
 1. **Lien direct avec l'outil interne de correction** : il faut son nom et sa documentation. En
-   attendant, l'export JSON (3.13) donne tout.
+   attendant, l'export JSON (3.14) donne tout.
 2. **VPS externe** : installation et protection.
 3. Trier la collection **geeknik** : garder les tests utiles et sans danger.
 4. **Nettoyage technique** : restes de l'audit, versions des bibliothèques à fixer.
 
 **À vérifier sur un vrai réseau**, impossible sur le banc d'essai fermé : découverte de nouveaux
-sous-domaines, WHOIS, qualité des textes d'un vrai modèle d'IA, envoi par les vrais canaux.
+sous-domaines, WHOIS, registres des adresses IP, qualité des textes d'un vrai modèle d'IA, envoi par les vrais canaux.
 
 **Idées, non décidées** : signal d'exploit public par CVE, historique EPSS, priorité des
 failles sans CVE par les tags nuclei, surveillance des journaux de certificats (CT).

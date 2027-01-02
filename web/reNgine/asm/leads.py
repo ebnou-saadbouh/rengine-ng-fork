@@ -1,4 +1,4 @@
-"""« À examiner »: domains and IPs that look linked to the project.
+"""« À examiner »: domains, IPs and ranges of IPs that look linked to the project.
 
 Discovery starts from what is known and looks around it, like the other EASM tools
 (learn.microsoft.com/azure/external-attack-surface-management/what-is-discovery: WHOIS,
@@ -10,6 +10,7 @@ Everything is deduced from what the scans and the WHOIS lookups already stored:
   - our name under another extension, in the same certificate         strong
   - a domain that reverse WHOIS gives for our name                   medium
   - an IP that answers for one of our names                          strong
+  - a range that the registries give to a name like ours             see networks.py
 
 An address under a domain that a person added needs no answer: the domain was one.
 """
@@ -54,6 +55,7 @@ def registered(name):
 
 def search(project):
     """{name: {'kind', 'reasons': [{'why', 'via', 'strength'}]}}, read from the database."""
+    from reNgine.asm import networks
     from reNgine.asm.exposures import current_certificates
     from startScan.models import Subdomain
     from targetApp.models import Domain
@@ -86,11 +88,14 @@ def search(project):
                 add(registered(name), 'whois', d.name, MEDIUM)
     # IPs found behind our names, kept as addresses of their own by the port scan.
     rows = Subdomain.objects.filter(target_domain__project=project).exclude(target_domain__name__in=[n for n in ours if is_ip(n)])
+    answered = networks.answered(project.pk)
     for name in rows.filter(name__regex=r'^[0-9.]+$|:').order_by().values_list('name', flat=True).distinct():
-        if is_ip(name) and name not in ours:
+        if is_ip(name) and name not in ours and not networks.answer_for(name, answered):  # its range was answered
             owner = (Subdomain.objects.filter(target_domain__project=project, ip_addresses__address=name)
                      .exclude(name=name).order_by('name').values_list('name', flat=True).first())
             add(name, 'address', owner or '', STRONG if owner else MEDIUM, kind='ip')
+    for name, reasons in networks.suggest(project).items():
+        out[name] = {'kind': 'range', 'reasons': reasons}
     return dict(out)
 
 
@@ -130,9 +135,10 @@ def reply(row, answer, author, note=''):
 
 
 def refused_names(project_id):
-    """Names a person answered « Pas à nous » to: the scans leave them alone."""
+    """Names a person answered « Pas à nous » to: the scans leave them alone. The
+    addresses of a range are kept aside by `unanswered_ip`."""
     from startScan.models import LEAD_FOREIGN, Lead
-    return list(Lead.objects.filter(project_id=project_id, answer=LEAD_FOREIGN).values_list('name', flat=True))
+    return list(Lead.objects.filter(project_id=project_id, answer=LEAD_FOREIGN).exclude(kind='range').values_list('name', flat=True))
 
 
 def unanswered_ip(host, domain_id, chosen=None):
@@ -145,11 +151,14 @@ def unanswered_ip(host, domain_id, chosen=None):
     if not is_ip(host):
         return False
     from easm.models import APPROVED, AssetNote
-    from startScan.models import LEAD_OURS, Lead, Subdomain
+    from reNgine.asm.networks import answer_for, answered
+    from startScan.models import LEAD_OURS, LEAD_WAITING, Lead, Subdomain
     from targetApp.models import Domain
     project = Domain.objects.filter(pk=domain_id).values_list('project_id', flat=True).first()
+    # What was said of this address counts more than what was said of its range.
+    said = Lead.objects.filter(project_id=project, name=host).exclude(answer=LEAD_WAITING).first() or answer_for(host, answered(project))
     return not (
         Domain.objects.filter(project_id=project, name=host).exists()
-        or Lead.objects.filter(project_id=project, name=host, answer=LEAD_OURS).exists()
+        or (said and said.answer == LEAD_OURS)
         or AssetNote.objects.filter(project_id=project, name=host, state=APPROVED).exists()
         or (chosen and Subdomain.objects.filter(pk=chosen, name=host).exists()))

@@ -8,6 +8,8 @@
 - close_interrupted_scans: every 10 minutes, end the scans cut by a restart.
 - write_ai_text: text asked to the AI by a person (explanation, advice, report).
 - tell_about_scan: summary of a scan by the AI, then the message to the team.
+- look_networks: ask the public registries who owns our addresses.
+- sweep_network: look for the machines of a range that a person said is ours.
 """
 
 from celery.utils.log import get_task_logger
@@ -94,3 +96,17 @@ def search_lookalikes(search_id):
     """Ask the DNS which names that look like ours exist (button)."""
     from reNgine.asm.lookalikes import search
     return search(search_id)
+
+
+@app.task(name='look_networks', queue='io_queue')
+def look_networks(search_id):
+    """Ask the public registries who owns our addresses (after a scan, or button)."""
+    from reNgine.asm.networks import look
+    return look(search_id)
+
+
+@app.task(name='sweep_network', queue='io_queue')
+def sweep_network(search_id):
+    """Look for the machines of a range of ours (button)."""
+    from reNgine.asm.networks import sweep
+    return sweep(search_id)

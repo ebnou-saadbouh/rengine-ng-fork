@@ -193,6 +193,7 @@ def _past(host):
 
 @screen(act=TARGETS)
 def asset(request, project, host_id):
+    from reNgine.asm import networks
     from startScan.models import EndPoint, SubScan, Subdomain
     any_row = get_object_or_404(Subdomain, pk=host_id, target_domain__project=project)
     host = (data.hosts(project).filter(target_domain=any_row.target_domain, name=any_row.name)
@@ -207,6 +208,9 @@ def asset(request, project, host_id):
     pages = EndPoint.objects.filter(same_name)
     tests = SubScan.objects.filter(subdomain__name=host.name, subdomain__target_domain=host.target_domain).select_related('engine').order_by('-start_scan_date')
     ips = [i for i in host.ip_addresses.all()]
+    owners = networks.owners([i.address for i in ips])
+    for ip in ips:
+        ip.net = owners.get(ip.address)
     neighbours = data.hosts(project).filter(pk__in=_having(project, ip_addresses__in=ips)).exclude(pk=host.pk).order_by('name') if ips else []
     found = {}
     for row in Subdomain.objects.filter(target_domain=host.target_domain, name=host.name).prefetch_related('directories__directory_files').order_by('-id'):

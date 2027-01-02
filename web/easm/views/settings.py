@@ -113,8 +113,7 @@ def engine(request, project, engine_id=None):
 # ------------------------------------------------------------------------ scope
 
 def _patterns(text):
-    """(rules, refused) typed in a form. The guard compares names and single IP
-    addresses, not ranges: a small range becomes one rule per address."""
+    """(rules, refused) typed in a form: names, IP addresses, ranges of addresses."""
     import ipaddress
     good, refused = [], []
     for word in re.split(r'[\s,;]+', (text or '').lower()):
@@ -122,10 +121,10 @@ def _patterns(text):
             continue
         try:
             net = ipaddress.ip_network(word, strict=False)
-            if net.num_addresses > 64:
+            if net.prefixlen < {4: 16, 6: 32}[net.version]:
                 refused.append(word)
             else:
-                good += [str(ip) for ip in net]
+                good.append(str(net) if net.num_addresses > 1 else str(net.network_address))
             continue
         except ValueError:
             pass
@@ -152,7 +151,7 @@ def scope(request, project):
             added = 0
             patterns, refused = _patterns(request.POST.get('patterns'))
             if refused:
-                messages.error(request, _('Forme non reconnue ou plage de plus de 64 adresses : {names}.', names=', '.join(refused)))
+                messages.error(request, _('Forme non reconnue, ou plage plus grande que /16 : {names}.', names=', '.join(refused)))
             for pattern in patterns:
                 _r, new = ScopeRule.objects.get_or_create(project=project, pattern=pattern, defaults={'mandate_reference': why})
                 added += new

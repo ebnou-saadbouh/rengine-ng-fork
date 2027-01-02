@@ -9,7 +9,7 @@ import socket
 import struct
 from collections import namedtuple
 
-A, NS, CNAME, SOA, MX, TXT, AAAA = 1, 2, 5, 6, 15, 16, 28
+A, NS, CNAME, SOA, PTR, MX, TXT, AAAA = 1, 2, 5, 6, 12, 15, 16, 28
 # exists: False when the server says that the name does not exist (NXDOMAIN, RFC 2308).
 # For a name with an alias, it speaks of the end of the chain: `alias` gives the chain.
 Answer = namedtuple('Answer', 'exists values alias')
@@ -69,7 +69,7 @@ def _read(data, asked, number, kind):
         if what == CNAME and kind != CNAME:
             alias.append(_name(data, at)[0])
         elif what == kind:
-            if kind in (CNAME, NS, SOA):
+            if kind in (CNAME, NS, SOA, PTR):
                 values.append(_name(data, at)[0])
             elif kind == MX:
                 values.append(_name(data, at + 2)[0])

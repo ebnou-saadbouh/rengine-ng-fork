@@ -21,7 +21,7 @@ GROUPS = (
 )
 # Pages that belong to an entry of the menu without being one.
 UNDER = {'finding': 'findings', 'exposition': 'expositions', 'asset': 'assets', 'domain': 'domains', 'scan': 'history', 'journal': 'history',
-         'scan_list': 'history', 'single': 'history', 'planned': 'rhythm', 'engine': 'engines', 'engine_new': 'engines', 'summary': 'reports',
+         'scan_list': 'history', 'single': 'history', 'planned': 'rhythm', 'range': 'leads', 'engine': 'engines', 'engine_new': 'engines', 'summary': 'reports',
          'threats': 'platform', 'settings': 'scope'}
 # Pages shown beside a list when they are opened from it.
 SIDE = ('finding', 'exposition', 'asset', 'domain')

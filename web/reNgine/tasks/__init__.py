@@ -49,6 +49,8 @@ from reNgine.tasks.asm_enrichment import (
     recheck_exposure,
     recheck_finding,
     search_lookalikes,
+    look_networks,
+    sweep_network,
     tell_about_scan,
     write_ai_text,
 )
@@ -102,6 +104,8 @@ __all__ = [
     'vulnerability_scan',
     'waf_detection',
     'search_lookalikes',
+    'look_networks',
+    'sweep_network',
     'tell_about_scan',
     'write_ai_text',
 ] 

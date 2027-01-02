@@ -297,7 +297,7 @@ class SettingsTests(EasmCase):
     def test_scope(self):
         self.post('scope', do='add', patterns='good.example *.wild.example 203.0.113.8/30 10.0.0.0/8 a;b', reference='REF-1')
         rules = set(ScopeRule.objects.values_list('pattern', flat=True))
-        self.assertEqual(rules, {'good.example', '*.wild.example', '203.0.113.8', '203.0.113.9', '203.0.113.10', '203.0.113.11'})
+        self.assertEqual(rules, {'good.example', '*.wild.example', '203.0.113.8/30'})
         self.post('scope', do='mode', strict='1')
         self.assertTrue(ScopePolicy.objects.get(project=self.a['project']).strict_mode)
         self.assertContains(self.c.get(self.url('scope') + '?try=www.good.example'), 'good.example')

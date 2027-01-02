@@ -10,7 +10,7 @@ from easm import urls
 from easm.models import AssetNote
 from easm.tests.base import EasmCase
 from reNgine import access
-from startScan.models import VulnerabilityLifecycle
+from startScan.models import Lead, NetworkSearch, VulnerabilityLifecycle
 from startScan.tests.test_access_control import MARK
 
 # Pages kept for some roles: (pentester, auditor)
@@ -27,11 +27,17 @@ class PageTests(EasmCase):
     def setUp(self):
         super().setUp()
         self.discovered()
+        now = timezone.now()
+        for d in (self.a, self.b):
+            d['range'] = Lead.objects.create(project=d['project'], name='203.0.113.0/24', kind='range', answer='ours', first_seen=now, last_seen=now,
+                                             answered_at=now, answered_by_name='a', reasons=[{'why': 'range', 'via': d['project'].slug, 'strength': 3}])
+            NetworkSearch.objects.create(project=d['project'], lead=d['range'], asked_by_name='a', done_at=now, asked=254,
+                                         machines=[{'ip': '203.0.113.9', 'ports': [443, 3306], 'name': f'vieux.{d["project"].slug}.example'}])
 
     def ids(self, d):
         return {'lc_id': d['lifecycle'].id, 'host_id': d['sub'].id, 'domain_id': d['domain'].id, 'scan_id': d['scan'].id,
                 'single_id': d['subscan'].id, 'engine_id': self.engine.id, 'exposure_id': d['exposure'].id,
-                'text_id': d['aitext'].id}
+                'text_id': d['aitext'].id, 'lead_id': d['range'].id}
 
     def pages(self, d, slug=None):
         """(name, address) of every page of project `d`."""

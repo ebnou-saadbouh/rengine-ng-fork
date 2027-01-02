@@ -99,11 +99,13 @@ def report(ctx=None, description=None):
             logger.error(f'ASM lifecycle failed for scan {scan_id}: {e}')
         try:
             # Inventory that outlives the scans, then what is exposed or about to expire.
-            from reNgine.asm import exposures, inventory, leads, names
+            from reNgine.asm import exposures, inventory, leads, names, networks
             inventory.remember(scan_id)
             names.look(scan.domain)
             exposures.after_scan(scan_id)
             leads.sync(scan.domain.project)
+            if status == SUCCESS_TASK:
+                networks.ask(scan.domain.project)  # in its own task: the registries may be slow
         except Exception as e:
             logger.error(f'ASM inventory failed for scan {scan_id}: {e}')
     if not subscan and status == SUCCESS_TASK:

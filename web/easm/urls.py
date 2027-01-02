@@ -2,7 +2,7 @@
 also be declared in reNgine/access.py, otherwise it is refused."""
 from django.urls import path
 
-from easm.views import assets, discovery, exposures, findings, home, scans, settings, tools
+from easm.views import assets, discovery, exposures, findings, home, networks, scans, settings, tools
 
 urlpatterns = [
     path('', home.door, name='easm_home'),
@@ -48,6 +48,9 @@ urlpatterns = [
     path('<slug:slug>/scans/', scans.launch, name='easm_scans'),
     path('<slug:slug>/scans/history/', scans.history, name='easm_history'),
     path('<slug:slug>/discovery/', discovery.leads, name='easm_leads'),
+    path('<slug:slug>/discovery/state/', networks.registries_state, name='easm_registries_state'),
+    path('<slug:slug>/range/<int:lead_id>/', networks.ip_range, name='easm_range'),
+    path('<slug:slug>/range/<int:lead_id>/state/', networks.range_state, name='easm_range_state'),
     path('<slug:slug>/discovery/rhythm/', discovery.rhythm, name='easm_rhythm'),
     path('<slug:slug>/scans/planned/', scans.planned, name='easm_planned'),
     path('<slug:slug>/scans/<int:scan_id>/', scans.scan, name='easm_scan'),

@@ -425,7 +425,6 @@ Compte désactivé.|Account turned off.
 Choisissez un rôle.|Choose a role.
 Vous ne pouvez pas retirer votre propre rôle d’administrateur.|You cannot remove your own administrator role.
 C’est le dernier projet : créez-en un autre d’abord.|This is the last project: create another one first.
-Forme non reconnue ou plage de plus de 64 adresses : {names}.|Format not recognised, or range of more than 64 addresses: {names}.
 {n} règle ajoutée.|{n} rule added.
 {n} règles ajoutées.|{n} rules added.
 Règle enregistrée.|Rule saved.
@@ -933,7 +932,6 @@ Domaines couverts|Domains covered
 Supprimer cette règle ?|Delete this rule?
 Aucune règle.|No rule.
 Noms ou adresses IP|Names or IP addresses
-« societe.example » autorise aussi tous ses sous-domaines.|“societe.example” also allows all its subdomains.
 Référence de l’accord écrit|Written agreement reference
 Vérifier un nom|Check a name
 Nom ou IP|Name or IP
@@ -1731,3 +1729,62 @@ Le serveur d’IA ne répond pas. Vérifiez qu’il est démarré.|The AI server
 Ce modèle n’est pas installé sur le serveur d’IA.|This model is not installed on the AI server.
 Le service d’IA refuse la clé.|The AI service refuses the key.
 Le service d’IA reçoit trop de demandes, ou le crédit est épuisé.|The AI service receives too many requests, or the credit is used up.
+Le registre des adresses IP la donne à « {via} », un nom comme le vôtre.|The IP address registry gives it to “{via}”, a name like yours.
+Contient des adresses derrière vos noms : {via}.|Contains addresses behind your names: {via}.
+Plusieurs de vos adresses sont dans cette petite plage, donnée à « {via} ».|Several of your addresses are in this small range, given to “{via}”.
+Donnée au même titulaire, « {via} », d’après le registre des adresses IP.|Given to the same holder, “{via}”, according to the IP address registry.
+Annoncée sur Internet par le réseau {via}, un nom comme le vôtre.|Announced on the Internet by the network {via}, a name like yours.
+Ajoutée par {via}.|Added by {via}.
+Naabu, le programme qui cherche les machines, n’a pas terminé. Ce qu’il a trouvé avant est gardé. Regardez Réglages, Programmes de scan, puis cherchez de nouveau.|Naabu, the program that looks for machines, did not finish. What it found before is kept. Check Settings, Scan programs, then search again.
+La recherche n’est pas partie : cette plage n’est pas à vous, ou elle est hors du périmètre autorisé.|The search did not start: this range is not yours, or it is outside the authorised scope.
+Cette plage est trop grande. Le maximum est /16 en IPv4 et /32 en IPv6.|This range is too large. The maximum is /16 in IPv4 and /32 in IPv6.
+Cette plage n’existe pas sur Internet : c’est une plage privée ou réservée.|This range does not exist on the Internet: it is private or reserved.
+Votre rôle ne permet pas de lancer un test.|Your role does not allow you to start a test.
+Écrivez une plage comme 203.0.113.0/24.|Write a range like 203.0.113.0/24.
+Recherche arrêtée. Ce qui était trouvé est gardé.|Search stopped. What was found is kept.
+Répondez d’abord que cette plage est à vous.|First answer that this range is yours.
+Cette plage est trop grande pour une seule recherche.|This range is too large for a single search.
+Votre rôle ne permet pas de changer le périmètre.|Your role does not allow you to change the scope.
+Cette plage est hors du périmètre autorisé.|This range is outside the authorised scope.
+Plage ajoutée au périmètre autorisé.|Range added to the authorised scope.
+{n} machine ajoutée. Choisissez maintenant comment la regarder.|{n} machine added. Now choose how to look at it.
+{n} machines ajoutées. Choisissez maintenant comment les regarder.|{n} machines added. Now choose how to look at them.
+Forme non reconnue, ou plage plus grande que /16 : {names}.|Format not recognised, or range larger than /16: {names}.
+Chercher nos plages IP|Look for our IP ranges
+Recherche en cours : l’outil demande aux registres publics à qui sont vos adresses IP. Rien n’est envoyé à ces adresses.|Search in progress: the tool asks the public registries who owns your IP addresses. Nothing is sent to these addresses.
+Les registres publics n’ont pas répondu. Vérifiez la connexion du serveur, puis cherchez de nouveau.|The public registries did not answer. Check the server’s connection, then search again.
+Nos plages IP|Our IP ranges
+Ajouter une plage que vous connaissez|Add a range you know
+Votre opérateur ou votre équipe réseau vous donne cette information.|Your provider or your network team can give you this information.
+Aucune plage pour le moment|No range yet
+« Chercher nos plages IP » demande aux registres publics à qui sont les adresses derrière vos noms. Ce qui ressemble à votre entreprise arrive dans « À examiner ».|“Look for our IP ranges” asks the public registries who owns the addresses behind your names. What looks like your company arrives in “To review”.
+Plage IP|IP range
+D’après le registre, cette adresse est à « {name} ».|According to the registry, this address belongs to “{name}”.
+Voir ses machines|See its machines
+Cette plage est-elle à vous ?|Is this range yours?
+Tant que vous n’avez pas répondu « À nous », l’outil ne regarde rien d’autre dans cette plage que vos noms déjà connus.|Until you answer “Ours”, the tool looks at nothing else in this range than your names already known.
+Cette plage est à vous, mais elle est hors du périmètre autorisé. Aucun test ne peut partir.|This range is yours, but it is outside the authorised scope. No test can start.
+Ajouter au périmètre autorisé|Add to the authorised scope
+Machines de cette plage|Machines in this range
+Recherche en cours : {n} adresses regardées sur {total}.|Search in progress: {n} addresses checked out of {total}.
+Cette plage est trop grande pour une seule recherche (4 096 adresses IPv4 au maximum). Ajoutez dans « Nos plages IP » les morceaux que vous utilisez.|This range is too large for a single search (4,096 IPv4 addresses at most). Add the parts you use in “Our IP ranges”.
+L’outil essaie {doors} ports courants sur chaque adresse, pour trouver les machines que personne n’a déclarées. Cela prend {n} min au plus.|The tool tries {doors} common ports on each address, to find the machines nobody declared. It takes {n} min at most.
+Chercher les machines|Look for machines
+Dernière recherche {when}, par {name}.|Last search {when}, by {name}.
+{n} machine répond|{n} machine answers
+{n} machines répondent|{n} machines answer
+Répond sur {n} ports : sans doute un pare-feu qui répond à tout|Answers on {n} ports: probably a firewall that answers everything
+Déjà connue|Already known
+Inconnue jusqu’ici|Unknown until now
+Ajouter aux adresses à scanner|Add to the addresses to scan
+Aucune machine n’a répondu|No machine answered
+Sur ces ports et depuis ce serveur, toute la plage est restée silencieuse. Un pare-feu peut cacher des machines.|On these ports and from this server, the whole range stayed silent. A firewall can hide machines.
+D’après les registres publics|According to the public registries
+Nom dans le registre|Name in the registry
+Plage déclarée|Declared range
+Réseau qui l’annonce|Network that announces it
+Lu le|Read on
+Pas encore demandé|Not asked yet
+Vos adresses dans cette plage|Your addresses in this range
+Votre réponse|Your answer
+« societe.example » autorise aussi tous ses sous-domaines. « 203.0.113.0/24 » autorise les 256 adresses de cette plage.|“societe.example” also allows all its subdomains. “203.0.113.0/24” allows the 256 addresses of this range.

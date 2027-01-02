@@ -11,10 +11,11 @@ Fail-closed: this is an authorization control, so if the policy cannot be read
 the target is refused, with the reason logged and shown to the operator.
 
 What is NOT checked: the IP addresses and third-party hosts a subdomain resolves
-to. A rule covers names, not the infrastructure behind them.
+to. A rule on a name covers that name, not the infrastructure behind it.
 """
 
 import logging
+from ipaddress import ip_network
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
@@ -24,16 +25,29 @@ def _normalize(host):
     return (host or '').strip().lower().rstrip('.')
 
 
+def _range(text):
+    """203.0.113.0/24, or one IP as a range of one address; None for a name."""
+    try:
+        return ip_network(text.strip('[]'), strict=False)
+    except ValueError:
+        return None
+
+
 def matches(name, pattern):
-    """True if a domain name is covered by a scope pattern.
+    """True if a name, an IP or a range of IPs is covered by a scope pattern.
 
     - 'example.com'    matches 'example.com' and any '*.example.com' subdomain.
     - '*.example.com'  matches 'example.com' and its subdomains (leading '*.' stripped).
+    - '203.0.113.0/24' matches the IPs of that range, and any smaller range inside it.
     """
     name = _normalize(name)
     pattern = _normalize(pattern)
     if not name or not pattern:
         return False
+    wide = _range(pattern)
+    if wide is not None:
+        asked = _range(name)
+        return asked is not None and asked.version == wide.version and asked.subnet_of(wide)
     if pattern.startswith('*.'):
         pattern = pattern[2:]
     return name == pattern or name.endswith('.' + pattern)

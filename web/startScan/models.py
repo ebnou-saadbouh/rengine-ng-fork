@@ -1746,7 +1746,7 @@ class Lead(models.Model):
 	before a person answers « À nous »; see reNgine/asm/leads.py."""
 	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='leads')
 	name = models.CharField(max_length=300)
-	kind = models.CharField(max_length=10, default='domain')  # domain, ip
+	kind = models.CharField(max_length=10, default='domain')  # domain, ip, range
 	reasons = models.JSONField(default=list, blank=True)  # [{'why': code, 'via': name, 'strength': 1..3}]
 	strength = models.PositiveSmallIntegerField(default=1)  # 3 strong, 2 medium, 1 weak
 	first_seen = models.DateTimeField()
@@ -1794,6 +1794,46 @@ class LookalikeSearch(models.Model):
 	asked = models.PositiveIntegerField(default=0)   # names asked to the DNS
 	silent = models.PositiveIntegerField(default=0)  # the ones that got no answer
 	problem = models.CharField(max_length=10, blank=True, default='')  # liar, silent
+
+
+# === ASM fork: who the IP addresses belong to, from the public registries ===
+
+class Network(models.Model):
+	"""A range of addresses as its registry describes it, kept so as to ask only once.
+	See reNgine/asm/networks.py."""
+	first = models.CharField(max_length=45)
+	last = models.CharField(max_length=45)
+	name = models.CharField(max_length=255, blank=True, default='')   # the one of the registry: EXAMPLE-NET
+	owner = models.CharField(max_length=255, blank=True, default='')
+	about = models.JSONField(default=list, blank=True)  # the texts that name the owner, compared with our names
+	handle = models.CharField(max_length=100, blank=True, default='')  # the organisation, in the registry
+	server = models.CharField(max_length=200, blank=True, default='')
+	country = models.CharField(max_length=10, blank=True, default='')
+	asn = models.PositiveBigIntegerField(null=True, blank=True)  # None: not asked, 0: announced by nobody
+	as_name = models.CharField(max_length=255, blank=True, default='')
+	others = models.JSONField(null=True, blank=True)     # other ranges of the same owner; None: not asked
+	announced = models.JSONField(null=True, blank=True)  # ranges announced by the same AS; None: not asked
+	looked_at = models.DateTimeField()
+
+	class Meta:
+		constraints = [models.UniqueConstraint(fields=['first', 'last'], name='asm_network_once')]
+
+	def __str__(self):
+		return f'{self.first} - {self.last}'
+
+
+class NetworkSearch(models.Model):
+	"""The last questions to the registries (no lead), or the last search for the machines
+	of one range (lead), always asked by a person."""
+	project = models.ForeignKey('dashboard.Project', on_delete=models.CASCADE, related_name='+')
+	lead = models.ForeignKey(Lead, on_delete=models.CASCADE, null=True, blank=True, related_name='searches')
+	asked_by_name = models.CharField(max_length=150, blank=True, default='')
+	asked_at = models.DateTimeField(default=timezone.now)
+	done_at = models.DateTimeField(null=True, blank=True)
+	asked = models.PositiveIntegerField(default=0)   # addresses
+	silent = models.PositiveIntegerField(default=0)  # the ones a registry did not answer about
+	problem = models.CharField(max_length=10, blank=True, default='')  # silent, tool, scope
+	machines = models.JSONField(default=list, blank=True)  # [{'ip', 'ports', 'name'}]
 
 
 # === ASM fork: what the AI wrote, asked by a person ===
